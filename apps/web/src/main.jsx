@@ -777,6 +777,7 @@ function App() {
             onBack={closePersonProfile}
             onSelect={openPersonProfile}
             onEdit={() => setModal({ type: "personEdit", person: selected })}
+            onAddRelative={(person) => setModal({ type: "person", person })}
             onNotice={setNotice}
             onDelete={() => deletePerson(selected)}
             canManage={isAdmin}
@@ -1643,7 +1644,7 @@ function PersonRelationCard({ label, person, onSelect }) {
   </div>;
 }
 
-function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEdit, onNotice, onDelete, canManage }) {
+function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEdit, onNotice, onDelete, canManage, onAddRelative }) {
   const parents = people.filter((item) => person.parentIds?.includes(item.id));
   const father = parents.find((item) => item.gender === "male");
   const mother = parents.find((item) => item.gender === "female");
@@ -1651,6 +1652,9 @@ function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEd
   const children = people
     .filter((item) => item.parentIds?.includes(person.id))
     .sort((first, second) => first.generation - second.generation || first.name.localeCompare(second.name, "vi"));
+  const siblings = people.filter((item) => item.id !== person.id && item.parentIds?.some((id) => person.parentIds?.includes(id)));
+  const addChild = () => onAddRelative({ parentIds: [person.id], generation: person.generation + 1, branch: person.branch || "" });
+  const addSibling = () => onAddRelative({ parentIds: [...(person.parentIds || [])], generation: person.generation, branch: person.branch || "" });
   const shareProfile = () => {
     const url = new URL(window.location.href);
     url.searchParams.set("member", person.id);
@@ -1747,7 +1751,12 @@ function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEd
               </div>
             </div>
             <div className="person-children-heading"><h3>Con</h3><span>{children.length}</span></div>
+             {canManage && <button type="button" className="button subtle" onClick={addChild}>＋ Thêm con</button>}
             {children.length ? <div className="person-children-list">{children.map((child) => <PersonRelationCard key={child.id} label={child.gender === "female" ? "Con gái" : "Con trai"} person={child} onSelect={onSelect} />)}</div> : <p className="person-relation-empty">Chưa cập nhật thông tin con.</p>}
+             <div className="person-children-heading"><h3>Anh / chị / em</h3><span>{siblings.length}</span></div>
+             {canManage && <button type="button" className="button subtle" onClick={addSibling}>＋ Thêm anh / chị / em</button>}
+             <div className="person-children-list">{siblings.map((item) => <PersonRelationCard key={item.id} label={item.parentIds?.length === 2 && person.parentIds?.length === 2 && item.parentIds.every((id) => person.parentIds.includes(id)) ? "Cùng cha mẹ" : "Có chung cha hoặc mẹ"} person={item} onSelect={onSelect} />)}</div>
+             {canManage && <button type="button" className="button subtle" onClick={onEdit}>Chỉnh sửa cha / mẹ và hôn phối</button>}
           </section>
         </aside>
       </div>
