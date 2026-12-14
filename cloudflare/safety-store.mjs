@@ -1,3 +1,4 @@
+// Social identity backup preservation v1
 // D1 compound select compatibility v3
 // Safety storage hardening v2
 import { ensureContactSchema } from './contact-worker.mjs';
@@ -17,14 +18,15 @@ export const columns = Object.fromEntries(Object.entries({
  public_messages:'id name email subject message created_at read',
  contact_meta:'message_id phone category status note version updated_at', contact_files:'id message_id name mime size data sha256', contact_directory:'id name email phone address hours version',
  users:'id name email password_hash role status created_at must_change_password last_login_at', membership_requests:'id name email password_hash reason status created_at',
+ auth_identities:'id provider subject user_id created_at', auth_membership_links:'id provider subject request_id created_at',
  activity_logs:'seq id actor action created_at',
  safety_trash:'person_id deleted_at actor_id actor_name reason',
  safety_person_history:'id person_id actor_id actor_name action before_json after_json created_at',
  safety_events:'id kind created_at actor_id actor_name details'
 }).map(([t,c])=>[t,c.split(' ')]));
 export const CONTENT = ['family_settings','people','events','posts','albums','album_media','media_payload','discussions','discussion_replies','contributions','public_messages','contact_meta','contact_files','contact_directory','safety_trash'];
-export const PRESERVED = ['users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events'];
-const INTERNAL = new Set(['sessions','rate_limits','contact_revision','contact_restore_points','safety_control','safety_context','safety_guards','safety_person_versions','safety_restore_points','safety_restore_chunks','d1_migrations']);
+export const PRESERVED = ['auth_identities','auth_membership_links','users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events'];
+const INTERNAL = new Set(['auth_flows','auth_join_grants','sessions','rate_limits','contact_revision','contact_restore_points','safety_control','safety_context','safety_guards','safety_person_versions','safety_restore_points','safety_restore_chunks','d1_migrations']);
 const numeric = new Set('seq generation lunar reminder is_public lunar_leap count size read version must_change_password'.split(' '));
 export const q = s => '"' + s.replaceAll('"','""') + '"';
 export const sha256 = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(n=>n.toString(16).padStart(2,'0')).join('');

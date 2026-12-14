@@ -34,6 +34,8 @@ import { ToolbarMailbox, ToolbarAccount } from "./ToolbarControls.jsx";
 import { SafetyCenter } from "./SafetyCenter.jsx";
 // Heritage menu integration v1
 import { PublicNavigation, MemberQuickNavigation } from "./HeritageNavigation.jsx";
+// Social membership integration v1
+import { SocialRegistration, SocialAuthButtons, SocialReturnNotice, socialInitialSection } from "./SocialRegistration.jsx";
 
 const navigation = [
   { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
@@ -813,7 +815,7 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="plan-card"><span>{isAdmin ? "KHÔNG GIAN DÒNG HỌ" : "KẾT NỐI CỘI NGUỒN"}</span><strong>{family.people.length} <small>thành viên</small></strong><div className="plan-progress"><i style={{ width: `${Math.min(family.people.length / 2, 100)}%` }} /></div><button onClick={() => navigateToSection(isAdmin ? "website" : "tree")}>{isAdmin ? "Quản lý không gian" : "Mở phả đồ"} <span>→</span></button></div>
-          <button className="sidebar-password" onClick={() => setModal({ type: "password" })}><Icon>key</Icon> Đổi mật khẩu</button>
+          {auth.user.passwordEnabled !== false && <button className="sidebar-password" onClick={() => setModal({ type: "password" })}><Icon>key</Icon> Đổi mật khẩu</button>}
           <button className="profile-button" onClick={() => logout().catch((cause) => setError(cause.message))} title="Đăng xuất">
             <span className="profile-avatar">{auth.user.name.charAt(0)}</span>
             <span><strong>{auth.user.name}</strong><small>{isAdmin ? "Quản trị viên" : "Thành viên"}</small></span>
@@ -1673,7 +1675,7 @@ function AdminApprovalsPage({ onNotice, onError, onPublished }) {
   return <div className="approval-grid phase32-approvals">
     <section className="card approval-card">
       <div className="card-heading"><div><h2>Yêu cầu gia nhập</h2><p>Duyệt tài khoản trước khi xem dữ liệu nội bộ.</p></div><span className="task-count">{requests.length} chờ duyệt</span></div>
-      {loading ? <p>Đang tải…</p> : requests.length ? requests.map((request) => <article className="approval-row" key={request.id}><div><strong>{request.name}</strong><small>{request.email}</small><p>{request.reason || "Không kèm lời nhắn."}</p></div><div><button className="button primary" disabled={busy} onClick={() => review(`/api/admin/membership-requests/${request.id}/approve`, "Đã duyệt thành viên.")}>Duyệt</button><button className="button danger" disabled={busy} onClick={() => review(`/api/admin/membership-requests/${request.id}/reject`, "Đã từ chối yêu cầu.")}>Từ chối</button></div></article>) : <EmptyState icon="✓" title="Không còn yêu cầu" description="Yêu cầu gia nhập mới sẽ xuất hiện tại đây." />}
+      {loading ? <p>Đang tải…</p> : requests.length ? requests.map((request) => <article className="approval-row" key={request.id}><div><strong>{request.name}</strong><small>{request.email}</small>{request.authProvider && request.authProvider !== "email" && <small>{request.authProvider === "google" ? "Xác thực Google" : "Xác thực Apple"}</small>}<p>{request.reason || "Không kèm lời nhắn."}</p></div><div><button className="button primary" disabled={busy} onClick={() => review(`/api/admin/membership-requests/${request.id}/approve`, "Đã duyệt thành viên.")}>Duyệt</button><button className="button danger" disabled={busy} onClick={() => review(`/api/admin/membership-requests/${request.id}/reject`, "Đã từ chối yêu cầu.")}>Từ chối</button></div></article>) : <EmptyState icon="✓" title="Không còn yêu cầu" description="Yêu cầu gia nhập mới sẽ xuất hiện tại đây." />}
     </section>
     <section className="card approval-card">
       <div className="card-heading"><div><h2>Câu chuyện chờ duyệt</h2><p>Chỉ nội dung được duyệt mới xuất hiện trên trang công khai.</p></div><span className="task-count">{stories.length} chờ duyệt</span></div>
@@ -1858,7 +1860,7 @@ function LegacyPublicSite({ family, posts, siteName, siteIntro, theme, onBack, o
 
 function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bootstrapRequired = false, bootstrapEnabled = false, bootstrapTokenRequired = false, loadError = "", onAuthenticate, onJoin, onContact, onBack }) {
   const sections = ["Trang chủ", "Về dòng họ", "Sự kiện", "Tin tức", "Ký ức & Phả ký", "Liên hệ"];
-  const [section, setSection] = useState("Trang chủ");
+  const [section, setSection] = useState(() => onBack ? "Trang chủ" : socialInitialSection());
   const [openPostId, setOpenPostId] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1907,6 +1909,7 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
       </div>
     </header>
     <main className="public-content">
+      {!preview && <SocialReturnNotice />}
       {siteName.includes("Demo") && <div className="demo-label" role="note">BẢN MÔ PHỎNG · Không sử dụng thông tin người thật</div>}
       {error && <div className="public-form-message error" role="alert">{error}</div>}
       {notice && <div className="public-form-message success" role="status">{notice}</div>}
@@ -1928,14 +1931,15 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
       {section === "Sự kiện" && <section className="public-section"><span className="eyebrow">LỊCH DÒNG HỌ</span><h1>Sự kiện & ngày giỗ</h1><PublicEventRows events={events} /></section>}
       {["Tin tức","Ký ức & Phả ký"].includes(section) && <section className="public-section">{openPostId ? <PublicPostArticle postId={openPostId} onBack={() => setOpenPostId("")} /> : <><span className="eyebrow">CHUYỆN DÒNG HỌ</span><h1>{section}</h1><PublicPostList posts={section === "Ký ức & Phả ký" ? posts.filter(p=>p.category==="Phả ký") : posts.filter(p=>p.category!=="Phả ký")} onOpen={setOpenPostId} /></>}</section>}
       {section === "Liên hệ" && <PublicContact templeAddress={templeAddress} />}
-      {section === "Yêu cầu gia nhập" && <section className="public-section public-form-section"><span className="eyebrow">KHU VỰC THÀNH VIÊN</span><h1>Yêu cầu gia nhập</h1><p>Ban quản trị sẽ xét duyệt yêu cầu trước khi tài khoản có thể xem phả đồ và dữ liệu nội bộ.</p><form onSubmit={(event) => submit(event, onJoin)}>
+      {section === "Yêu cầu gia nhập" && <section className="public-section public-form-section"><span className="eyebrow">KHU VỰC THÀNH VIÊN</span><h1>Yêu cầu gia nhập</h1><p>Ban quản trị sẽ xét duyệt yêu cầu trước khi tài khoản có thể xem phả đồ và dữ liệu nội bộ.</p><SocialRegistration preview={preview}><form onSubmit={(event) => submit(event, onJoin)}>
         <label className="form-label">Họ tên *<input name="name" required minLength="2" maxLength="120" /></label>
         <label className="form-label">Email *<input name="email" type="email" required maxLength="200" /></label>
         <label className="form-label">Tạo mật khẩu *<input name="password" type="password" required minLength="12" autoComplete="new-password" /><small>Tối thiểu 12 ký tự; mật khẩu chỉ dùng cho tài khoản của bạn.</small></label>
         <label className="form-label">Lời nhắn xác minh<textarea name="reason" rows="3" maxLength="1000" placeholder="Chi họ hoặc thông tin giúp Ban quản trị nhận diện mối liên hệ." /></label>
         <button className="button primary" disabled={busy || !onJoin}>{busy ? "Đang gửi…" : "Gửi yêu cầu xét duyệt"}</button>
-      </form></section>}
+      </form></SocialRegistration></section>}
       {(section === "Đăng nhập" || section === "Thiết lập quản trị") && <section className="public-section public-form-section"><span className="eyebrow">{isBootstrap ? "BƯỚC KHỞI TẠO" : "KHU VỰC THÀNH VIÊN"}</span><h1>{section}</h1><p>{isBootstrap ? "Tạo tài khoản quản trị đầu tiên. Sau đó, mọi tài khoản thành viên đều cần được duyệt." : "Đăng nhập bằng tài khoản đã được Ban quản trị phê duyệt."}</p>
+        {!isBootstrap && <SocialAuthButtons intent="login" preview={preview} />}
         {isBootstrap && !bootstrapEnabled ? <div className="public-form-message error">Máy chủ chưa bật khởi tạo quản trị an toàn. Hãy cấu hình ADMIN_BOOTSTRAP_TOKEN rồi thử lại.</div> : <form onSubmit={(event) => submit(event, (values) => onAuthenticate(isBootstrap ? "bootstrap" : "login", values))}>
           {isBootstrap && <label className="form-label">Họ tên quản trị viên *<input name="name" required minLength="2" maxLength="120" /></label>}
           <label className="form-label">Email hoặc tên đăng nhập *<input name="email" type={isBootstrap ? "email" : "text"} required autoComplete="username" /></label>
