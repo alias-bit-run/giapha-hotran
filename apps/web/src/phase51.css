@@ -29,3 +29,27 @@
   .app-shell .page-heading h1 {font-size:1.45rem;overflow-wrap:anywhere;}
   .app-shell .tree-select {grid-template-columns:minmax(0,1fr)!important;}
 }
+
+
+/* Rounded form dialogs: keep scrolling away from outer corners. */
+.modal-backdrop .archive-form-modal {
+  display:flex; flex-direction:column; min-height:0;
+  border-radius:16px; overflow:hidden; padding:0;
+  max-height:min(92vh, calc(100dvh - 24px));
+}
+.archive-form-modal > .modal-header {
+  flex:0 0 auto; margin:0; padding:18px 20px 12px;
+}
+.archive-form-modal > .archive-modal-body {
+  flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden;
+  overscroll-behavior:contain; padding:12px 20px;
+  scrollbar-gutter:stable;
+}
+.archive-form-modal > .modal-footer {
+  flex:0 0 auto; margin:0; padding:12px 20px 16px;
+}
+@media(max-width:620px) {
+  .archive-form-modal > .modal-header,
+  .archive-form-modal > .archive-modal-body,
+  .archive-form-modal > .modal-footer {padding-left:14px;padding-right:14px;}
+}
