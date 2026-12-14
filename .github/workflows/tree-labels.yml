@@ -1,0 +1,77 @@
+name: Tree generation label verification
+on:
+  push:
+    branches: [main, fix/tree-generation-label-spacing]
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/tree-label-browser-test.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/tree-labels.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tree-labels-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: API, contact and calendar regression tests
+        run: |
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/contact.test.mjs
+          npm test -w apps/web
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Reproduce generation 4 overlap using the original CSS
+        run: |
+          git show 4ef8cbf5da028d3b6f74b3eda0fccf1520d551a1:apps/web/src/phase43.css > apps/web/src/phase43.css
+          npm run build
+          TREE_LABEL_EXPECT_OVERLAP=1 node scripts/tree-label-browser-test.mjs
+          git restore --source=HEAD -- apps/web/src/phase43.css
+      - name: Build the corrected application
+        run: npm run build
+      - name: Verify label clearance, connectors and tree controls on desktop and mobile
+        run: node scripts/tree-label-browser-test.mjs
+      - name: Ensure tests did not modify tracked application source
+        run: |
+          git diff --check
+          git diff --exit-code
+          git rev-parse HEAD > tree-label-artifacts/verified-commit.txt
+      - name: Verify deployed CSS using GET requests only
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 4
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {writeFileSync} from 'node:fs';
+          const origin='https://giapha-hotran.hotran.workers.dev';
+          let last='';
+          for(let attempt=0;attempt<24;attempt++){
+            try{
+              const get=path=>fetch(origin+path,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(8000)});
+              const health=await get('/api/health');assert.equal(health.status,200);assert.equal((await health.json()).status,'ok');
+              const home=await get('/');assert.equal(home.status,200);const html=await home.text();
+              const cssPath=html.match(/href="(\/assets\/index-[^"]+\.css)"/)?.[1];assert.ok(cssPath);
+              const css=await get(cssPath);assert.equal(css.status,200);assert.match(await css.text(),/--tree-generation-clearance/);
+              const guard=await get('/api/admin/contact-messages');assert.equal(guard.status,401);
+              const result={passed:true,commit:process.env.GITHUB_SHA,health:200,treeLabelCSSPresent:true,unauthenticatedInbox:401,productionWrites:false};
+              writeFileSync('tree-label-artifacts/production-readonly.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));process.exit(0);
+            }catch(e){last=String(e.message);await new Promise(resolve=>setTimeout(resolve,5000));}
+          }
+          throw Error('Production CSS not verified: '+last);
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tree-generation-label-evidence
+          path: tree-label-artifacts/
+          retention-days: 7
