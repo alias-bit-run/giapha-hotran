@@ -1,4 +1,5 @@
 /* Pure diagnostics. Reports never mutate or infer missing family facts. */
+import { descendantSurnameIssue } from './data-policy.mjs';
 export const foldName = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 export function parentIdsOf(person) {
   const raw = person?.parentIds ?? person?.parent_ids ?? [];
@@ -15,6 +16,8 @@ export function reviewGenealogy(people, { year = new Date().getUTCFullYear(), li
   };
   for (const p of active) {
     const id = String(p.id), raw = p.parentIds ?? p.parent_ids ?? [], parents = parentIdsOf(p);
+    const surnameIssue = descendantSurnameIssue(p);
+    if (surnameIssue) add(surnameIssue.code, surnameIssue.severity, [id], surnameIssue.message);
     let validParents = Array.isArray(raw); if (typeof raw === 'string') { try { validParents = Array.isArray(JSON.parse(raw)); } catch { validParents = false; } }
     if (!validParents || parents.some(x => typeof x !== 'string')) add('parent_format', 'error', [id], 'Dữ liệu cha/mẹ không đúng cấu trúc. Cần kiểm tra bản gốc trước khi sửa.');
     if (parents.length > 2) add('parent_count', 'warning', [id], 'Có hơn hai liên kết cha/mẹ trong cấu trúc cũ; cần phân loại cha mẹ ruột, nuôi hoặc giám hộ.');
