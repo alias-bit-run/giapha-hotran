@@ -1,11 +1,11 @@
 name: Platform foundation verification
 on:
   push:
-    branches: [feature/platform-safety-relationships]
-    paths: ['.github/workflows/platform-foundation.yml','scripts/safety-ready.json']
+    branches: [main, feature/platform-safety-relationships]
+    paths: ['apps/web/**','cloudflare/**','scripts/safety-*.mjs','package*.json','wrangler.jsonc','.github/workflows/platform-foundation.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: platform-foundation-${{ github.ref }}
   cancel-in-progress: true
@@ -22,10 +22,6 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: Integrate exact safety entrypoints on feature branch
-        run: |
-          node scripts/integrate-safety.mjs
-          node scripts/harden-safety.mjs
       - name: Safety, encryption, concurrency and recovery tests
         run: |
           set -euo pipefail
@@ -51,35 +47,18 @@ jobs:
         run: |
           node scripts/contact-browser-test.mjs
           node scripts/toolbar-browser-test.mjs
-      - name: Commit verified integration only to feature branch
+      - name: Verify tests did not alter tracked application source
         run: |
-          test "$GITHUB_REF" = 'refs/heads/feature/platform-safety-relationships'
           git diff --check
-          git diff --exit-code -- package-lock.json
-          git add apps/web/src/main.jsx apps/web/src/AccountSecurity.jsx apps/web/src/backup-crypto.mjs cloudflare/safety-worker.mjs cloudflare/safety-store.mjs cloudflare/safety.test.mjs wrangler.jsonc
-          if ! git diff --cached --quiet; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Integrate verified safety dashboard and guarded profile recovery'
-            git push origin HEAD:feature/platform-safety-relationships
-          fi
+          git diff --exit-code -- apps/web/src cloudflare package-lock.json wrangler.jsonc
           git rev-parse HEAD > safety-artifacts/verified-commit.txt
-      - name: Record tracked source only for isolated diagnosis
-        if: always()
-        run: |
-          mkdir -p source-evidence
-          git ls-files -z | tar --null -T - -cf - | tar -xf - -C source-evidence
-          git rev-parse HEAD > source-evidence/SOURCE-COMMIT.txt
+      - name: Verify deployed release with anonymous GET requests only
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        run: node scripts/safety-production-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: safety-verification
           path: safety-artifacts/
           retention-days: 7
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: foundation-source
-          path: source-evidence/
-          include-hidden-files: true
-          retention-days: 1
