@@ -2,22 +2,75 @@ name: Heritage menu verification
 on:
   push:
     branches: [feature/heritage-menu-icons]
-    paths: ['.github/workflows/menu-icons.yml']
+    paths: ['.github/workflows/menu-icons.yml', 'scripts/menu-ready.json']
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: heritage-menu-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  inspect:
+  verify:
+    if: github.ref == 'refs/heads/feature/heritage-menu-icons'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          mkdir menu-source
-          git archive HEAD | tar -x -C menu-source
-          git rev-parse HEAD > menu-source/SOURCE-COMMIT.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-node@v4
         with:
-          name: menu-source
-          path: menu-source/
-          include-hidden-files: true
-          retention-days: 1
+          node-version: '24'
+          cache: npm
+      - name: Integrate approved frontend navigation on feature branch only
+        run: node scripts/integrate-heritage-menu.mjs
+      - run: npm ci
+      - name: SVG rendering and existing safety regression
+        run: |
+          set -euo pipefail
+          mkdir -p menu-artifacts
+          node --test scripts/menu-icons.test.mjs | tee menu-artifacts/icons-tests.txt
+          node --test cloudflare/safety*.test.mjs cloudflare/data-policy.test.mjs
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/contact.test.mjs
+          npm test -w apps/web
+      - name: Build application
+        run: npm run build
+      - name: Install isolated browsers
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium webkit
+      - name: Menu actions, layouts and permissions on local D1
+        run: node scripts/menu-icons-browser-test.mjs
+        timeout-minutes: 7
+      - name: Existing public, inbox, toolbar and safety regression
+        run: |
+          node scripts/public-mobile-browser-test.mjs
+          node scripts/contact-browser-test.mjs
+          node scripts/toolbar-browser-test.mjs
+          node scripts/safety-browser-runner.mjs
+          node scripts/tree-label-browser-test.mjs
+        timeout-minutes: 7
+      - name: Commit only checked integration files to the feature branch
+        run: |
+          git diff --check
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          const files=execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
+          assert.ok(files.every(p=>['apps/web/src/main.jsx','scripts/contact-browser-test.mjs'].includes(p)),'Unexpected modified source');
+          JS
+          git add apps/web/src/main.jsx scripts/contact-browser-test.mjs
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Integrate verified heritage menus without changing data or permission filters'
+            git push origin HEAD:feature/heritage-menu-icons
+          fi
+          git rev-parse HEAD > menu-artifacts/verified-commit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heritage-menu-evidence
+          path: menu-artifacts/
+          retention-days: 7
