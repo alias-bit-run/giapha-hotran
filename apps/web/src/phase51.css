@@ -53,3 +53,25 @@
   .archive-form-modal > .archive-modal-body,
   .archive-form-modal > .modal-footer {padding-left:14px;padding-right:14px;}
 }
+
+
+/* Consistent typography and control heights in add/edit dialogs. */
+.modal-backdrop .archive-form-modal .form-label {
+  font-family:inherit; font-size:13px !important; font-weight:600; line-height:1.5;
+}
+.modal-backdrop .archive-form-modal .archive-modal-body input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),
+.modal-backdrop .archive-form-modal .archive-modal-body select,
+.modal-backdrop .archive-form-modal .archive-modal-body textarea {
+  font-family:inherit !important; font-size:14px !important; font-weight:400 !important; line-height:1.5;
+}
+.modal-backdrop .archive-form-modal .archive-modal-body input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),
+.modal-backdrop .archive-form-modal .archive-modal-body select {min-height:44px;box-sizing:border-box;}
+.modal-backdrop .archive-form-modal .archive-modal-body input::placeholder,
+.modal-backdrop .archive-form-modal .archive-modal-body textarea::placeholder {font:inherit;opacity:1;}
+.modal-backdrop .archive-form-modal .modal-header h2 {font-size:20px;line-height:1.3;}
+.modal-backdrop .archive-form-modal .modal-footer .button {font-size:14px !important;}
+@media (max-width:800px) {
+  .modal-backdrop .archive-form-modal .archive-modal-body input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),
+  .modal-backdrop .archive-form-modal .archive-modal-body select,
+  .modal-backdrop .archive-form-modal .archive-modal-body textarea {font-size:16px !important;}
+}
