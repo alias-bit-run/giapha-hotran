@@ -1,0 +1,76 @@
+name: Toolbar controls verification
+on:
+  push:
+    branches: [main, fix/toolbar-controls]
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/toolbar-*.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/toolbar-controls.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: toolbar-controls-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Existing API and contact safety regression
+        run: |
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/contact.test.mjs
+          npm test -w apps/web
+      - name: Production frontend build
+        run: npm run build
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Existing contact browser flows
+        run: node scripts/contact-browser-test.mjs
+        timeout-minutes: 5
+      - name: Toolbar drag and action browser tests
+        run: node scripts/toolbar-browser-test.mjs
+        timeout-minutes: 5
+      - name: Confirm tests did not alter tracked source
+        run: |
+          git diff --check
+          git diff --exit-code -- apps/web/src package-lock.json wrangler.jsonc
+          git rev-parse HEAD > toolbar-artifacts/verified-commit.txt
+      - name: Verify deployed toolbar without modifying production data
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {writeFileSync} from 'node:fs';
+          const base='https://giapha-hotran.hotran.workers.dev';
+          const get=path=>fetch(base+path,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
+          let last='';
+          for(let i=0;i<30;i++){
+            try{
+              const health=await get('/api/health');assert.equal(health.status,200);assert.equal((await health.json()).status,'ok');
+              const denied=await get('/api/admin/contact-messages/summary');assert.equal(denied.status,401);
+              const home=await get('/');assert.equal(home.status,200);const html=await home.text();
+              const path=html.match(/src="(\/assets\/index-[^"]+\.js)"/)?.[1];assert.ok(path);
+              const script=await get(path);assert.equal(script.status,200);const bundle=await script.text();
+              for(const marker of ['toolbar-avatar','toolbar-mail-count','reading-slider','giapha:inbox-refresh'])assert.ok(bundle.includes(marker),'Missing deployed '+marker);
+              const evidence={passed:true,commit:process.env.GITHUB_SHA,checkedAt:new Date().toISOString(),health:200,unauthenticatedInboxSummary:401,toolbarFrontendPresent:true,productionWrites:false};
+              writeFileSync('toolbar-artifacts/production-readonly.json',JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));process.exit(0);
+            }catch(e){last=e.message;await new Promise(r=>setTimeout(r,5000));}
+          }
+          throw Error('Production toolbar verification failed: '+last);
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: toolbar-test-evidence
+          path: |
+            toolbar-artifacts/
+            contact-artifacts/
+          retention-days: 7

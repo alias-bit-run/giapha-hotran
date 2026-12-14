@@ -1,9 +1,119 @@
-import React,{createContext,useContext,useEffect,useState} from 'react';
-const defaults={size:18,senior:false,contrast:false,background:true};
-const Context=createContext(null);
-export function DisplayProvider({children}){
- const [prefs,setPrefs]=useState(()=>{try{const p=JSON.parse(localStorage.getItem('giapha.display.v1')||'{}');return {size:Number.isInteger(p.size)&&p.size>=14&&p.size<=32?p.size:18,senior:p.senior===true,contrast:p.contrast===true,background:p.background!==false}}catch{return defaults}});
- useEffect(()=>{const root=document.documentElement;root.style.setProperty('--reading-size',`${prefs.size}px`);root.dataset.senior=String(prefs.senior);root.dataset.contrast=String(prefs.contrast);root.dataset.decor=String(prefs.background);try{localStorage.setItem('giapha.display.v1',JSON.stringify(prefs))}catch{}},[prefs]);
- return <Context.Provider value={[prefs,setPrefs]}>{children}</Context.Provider>;
+import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import './toolbar-controls.css';
+
+const KEY = 'giapha.display.v1';
+const defaults = { size: 18, senior: false, contrast: false, background: true };
+const Context = createContext(null);
+const clampSize = value => Math.max(14, Math.min(32, Math.round(Number(value) || 18)));
+function normalize(value) {
+  const p = value && typeof value === 'object' ? value : {};
+  return { size: clampSize(p.size), senior: p.senior === true, contrast: p.contrast === true, background: p.background !== false };
 }
-export function DisplaySettings(){const [p,set]=useContext(Context);const update=(v)=>set(old=>({...old,...v}));return <div className="display-tools" role="group" aria-label="Cài đặt hiển thị"><label className="font-slider"><span aria-hidden="true">A</span><input type="range" min="14" max="32" step="1" value={p.size} aria-label="Cỡ chữ" onChange={e=>update({size:Number(e.target.value)})}/><span aria-hidden="true">A</span><output>{p.size}px</output></label><details className="display-options"><summary>Cài đặt chữ</summary><div className="display-options-panel"><label><input type="checkbox" checked={p.senior} onChange={e=>update(e.target.checked?{senior:true,size:22,contrast:true,background:false}:{senior:false})}/> Giao diện dễ đọc</label><label><input type="checkbox" checked={p.contrast} onChange={e=>update({contrast:e.target.checked})}/> Tương phản cao</label><label><input type="checkbox" checked={p.background} onChange={e=>update({background:e.target.checked})}/> Nền Long – Phượng</label><button type="button" onClick={()=>set({...defaults})}>Khôi phục mặc định</button></div></details></div>}
+function loadPreferences() {
+  try { return normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); }
+  catch { return { ...defaults }; }
+}
+
+export function DisplayProvider({ children }) {
+  const [prefs, setPrefs] = useState(loadPreferences);
+  const current = useRef(prefs);
+  current.current = prefs;
+  const update = useCallback(change => setPrefs(old => {
+    const next = normalize(typeof change === 'function' ? change(old) : change);
+    return Object.keys(defaults).every(key => old[key] === next[key]) ? old : next;
+  }), []);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--reading-size', `${prefs.size}px`);
+    root.dataset.senior = String(prefs.senior);
+    root.dataset.contrast = String(prefs.contrast);
+    root.dataset.decor = String(prefs.background);
+  }, [prefs]);
+
+  // Persist committed preferences, never on each pointer-move event.
+  useEffect(() => {
+    const timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} }, 250);
+    return () => clearTimeout(timer);
+  }, [prefs]);
+  useEffect(() => {
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(current.current)); } catch {} };
+    const sync = event => { if (event.key === KEY) { try { update(normalize(JSON.parse(event.newValue || '{}'))); } catch {} } };
+    window.addEventListener('pagehide', save);
+    window.addEventListener('storage', sync);
+    return () => { window.removeEventListener('pagehide', save); window.removeEventListener('storage', sync); };
+  }, [update]);
+  const value = useMemo(() => [prefs, update], [prefs, update]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+function FontSizeControl({ size, onCommit }) {
+  const [draft, setDraft] = useState(size);
+  const input = useRef(null);
+  const dragging = useRef(false);
+  const commit = useRef(onCommit);
+  commit.current = onCommit;
+  const id = useId();
+
+  useEffect(() => { if (!dragging.current) setDraft(size); }, [size]);
+  useEffect(() => {
+    const finish = () => {
+      if (!dragging.current) return;
+      dragging.current = false;
+      commit.current(clampSize(input.current?.value));
+    };
+    window.addEventListener('pointerup', finish, true);
+    window.addEventListener('pointercancel', finish, true);
+    window.addEventListener('blur', finish);
+    return () => {
+      window.removeEventListener('pointerup', finish, true);
+      window.removeEventListener('pointercancel', finish, true);
+      window.removeEventListener('blur', finish);
+    };
+  }, []);
+
+  function change(event) {
+    const next = clampSize(event.currentTarget.value);
+    setDraft(next);
+    // Keyboard and assistive input take effect immediately. During dragging,
+    // only the small control changes; the whole page reflows once on release.
+    if (!dragging.current) onCommit(next);
+  }
+  function step(delta) {
+    const next = clampSize(draft + delta);
+    setDraft(next);
+    onCommit(next);
+  }
+  return <div className="font-slider reading-slider" role="group" aria-label="Điều chỉnh cỡ chữ">
+    <button type="button" className="reading-step" aria-label="Giảm cỡ chữ" title="Giảm cỡ chữ" disabled={draft <= 14} onClick={() => step(-1)}>A−</button>
+    <input ref={input} id={id} type="range" min="14" max="32" step="1" value={draft} aria-label="Cỡ chữ" aria-valuetext={`${draft} pixel`} aria-describedby={`${id}-help`} onChange={change} onPointerDown={event => { if (event.button === 0) dragging.current = true; }} onBlur={() => { dragging.current = false; onCommit(clampSize(input.current?.value)); }} title="Kéo để chọn; thả tay để áp dụng cỡ chữ" />
+    <button type="button" className="reading-step" aria-label="Tăng cỡ chữ" title="Tăng cỡ chữ" disabled={draft >= 32} onClick={() => step(1)}>A+</button>
+    <output htmlFor={id}>{draft}px</output>
+    <span id={`${id}-help`} className="visually-hidden">Kéo để chọn rồi thả tay để áp dụng. Có thể dùng phím mũi tên hoặc nút tăng, giảm.</span>
+  </div>;
+}
+
+export function DisplaySettings() {
+  const [p, set] = useContext(Context);
+  const details = useRef(null);
+  const update = values => set(old => ({ ...old, ...values }));
+  useEffect(() => {
+    const outside = event => { if (details.current?.open && !details.current.contains(event.target)) details.current.open = false; };
+    const escape = event => { if (event.key === 'Escape' && details.current?.open) { details.current.open = false; details.current.querySelector('summary')?.focus(); } };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, []);
+  return <div className="display-tools reading-controls" role="group" aria-label="Cài đặt hiển thị">
+    <FontSizeControl size={p.size} onCommit={size => update({ size })} />
+    <details ref={details} className="display-options">
+      <summary>Cài đặt chữ</summary>
+      <div className="display-options-panel">
+        <label><input type="checkbox" checked={p.senior} onChange={event => update(event.target.checked ? { senior: true, size: 22, contrast: true, background: false } : { senior: false })} /> Giao diện dễ đọc</label>
+        <label><input type="checkbox" checked={p.contrast} onChange={event => update({ contrast: event.target.checked })} /> Tương phản cao</label>
+        <label><input type="checkbox" checked={p.background} onChange={event => update({ background: event.target.checked })} /> Nền Long – Phượng</label>
+        <button type="button" onClick={() => set({ ...defaults })}>Khôi phục mặc định</button>
+      </div>
+    </details>
+  </div>;
+}

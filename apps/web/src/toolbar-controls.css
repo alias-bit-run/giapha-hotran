@@ -1,0 +1,30 @@
+/* Control geometry stays fixed while choosing a reading size. Browser zoom remains supported. */
+.display-tools.reading-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:14px;line-height:1.4;min-width:0;max-width:100%;}
+.reading-controls .reading-slider{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;flex:0 0 auto;width:272px;max-width:100%;height:44px;margin:0;font:400 14px/1.4 var(--app-font-family);}
+.reading-controls .reading-slider .reading-step{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;box-sizing:border-box;padding:0;font:600 16px/1 var(--app-font-family);border:1px solid #d7c4a7;border-radius:8px;background:#fffaf1;color:#573624;cursor:pointer;}
+.reading-controls .reading-slider .reading-step:disabled{opacity:.5;cursor:default;}
+.reading-controls .reading-slider input[type=range]{width:120px!important;min-width:120px;max-width:120px!important;height:44px;min-height:44px!important;margin:0!important;padding:0!important;border:0;background:transparent;flex:0 0 120px;accent-color:#a67c43;touch-action:pan-y;cursor:ew-resize;}
+.reading-controls .reading-slider output{width:44px;min-width:44px;flex:0 0 44px;text-align:center;font:600 14px/1.4 var(--app-font-family);font-variant-numeric:tabular-nums;}
+.reading-controls .display-options{font:400 14px/1.4 var(--app-font-family);}
+.reading-controls .display-options summary{box-sizing:border-box;min-height:44px;padding:12px;font:600 14px/1.4 var(--app-font-family);}
+.reading-controls .display-options-panel{font-size:16px;line-height:1.5;z-index:100;max-width:calc(100vw - 24px);}
+.reading-controls .display-options-panel button{font:600 16px/1.4 var(--app-font-family);}
+.reading-controls :is(button,input,summary):focus-visible,.topbar :is(.toolbar-mailbox,.toolbar-avatar,.toolbar-account-panel button):focus-visible{outline:3px solid #986326!important;outline-offset:3px;}
+.app-shell .topbar{position:relative;min-height:68px;height:auto;gap:12px;padding:12px 20px;overflow:visible;}
+.app-shell .topbar .breadcrumb{font-size:16px;line-height:1.5;min-width:0;flex:1 1 190px;}
+.app-shell .topbar .topbar-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;min-width:0;max-width:100%;margin-left:auto;}
+.app-shell .topbar-actions>.icon-button{min-height:44px;font-size:14px;}
+.app-shell .topbar :is(.toolbar-mailbox,.toolbar-avatar){position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:44px;height:44px;margin:0;padding:8px;border:1px solid #d9cbb9;border-radius:10px;color:#634734;background:#fffaf1;cursor:pointer;font:600 16px/1.3 var(--app-font-family);}
+.app-shell .topbar :is(.toolbar-mailbox,.toolbar-avatar):hover,.app-shell .toolbar-avatar[aria-expanded=true],.app-shell .toolbar-mailbox[aria-current=page]{background:#efe2cb;border-color:#ad8650;}
+.app-shell .toolbar-mailbox .toolbar-mail-count{position:absolute;top:-7px;right:-6px;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;display:grid;place-items:center;border:2px solid white;border-radius:12px;background:#8a3028;color:white;font:700 11px/1 var(--app-font-family);}
+.app-shell .toolbar-avatar>span{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;background:#eadfcd;border-radius:50%;}
+.app-shell .toolbar-avatar>small{font-size:12px;margin-left:4px;}
+.toolbar-account{position:relative;flex:none;}
+.toolbar-account-panel{position:absolute;top:calc(100% + 10px);right:0;z-index:110;width:300px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:18px;border:1px solid #cdb68f;border-radius:14px;background:#fffaf1;color:#33271f;box-shadow:0 12px 30px #32171333;font:400 16px/1.5 var(--app-font-family);}
+.toolbar-account-panel>strong,.toolbar-account-panel>span,.toolbar-account-panel>small{display:block;overflow-wrap:anywhere;}
+.toolbar-account-panel>strong{font-size:17px;}.toolbar-account-panel>small{font-size:14px;color:#715a43;margin:4px 0 14px;}
+.toolbar-account-panel>button{display:block;width:100%;min-height:44px;text-align:left;box-sizing:border-box;padding:10px 12px;margin-top:8px;background:#fff;border:1px solid #ddcdb4;border-radius:8px;color:#403026;cursor:pointer;font:600 16px/1.4 var(--app-font-family);}
+.toolbar-account-panel>button:disabled{opacity:.6;cursor:wait;}.toolbar-account-panel>.toolbar-sign-out{color:#852e26;}.toolbar-account-panel>p{font-size:14px;color:#852e26;}
+@media(max-width:800px){.app-shell .topbar{padding:12px;}.app-shell .topbar .topbar-actions{width:100%;justify-content:flex-start;}.app-shell .topbar .reading-controls{flex:1 1 100%;}.app-shell .toolbar-account{margin-left:auto;}.reading-controls .display-options-panel{position:fixed;top:100px;right:12px;max-height:calc(100dvh - 120px);overflow:auto;}}
+@media(prefers-reduced-motion:reduce){.reading-controls *,.toolbar-account *{transition:none!important;}}
+[data-contrast=true] .toolbar-account-panel{background:#fff;border-color:#333;color:#111;}
