@@ -1,0 +1,4 @@
+Phase 5.4 - deployment candidate, not production certified.
+Changes: bounded binary image upload; reject asymmetric spouse links on restore; align backup and image upload UI with Worker capabilities; add CHECK-DEPLOY.bat (no remote writes).
+Run CHECK-DEPLOY.bat on Windows with Node 24 and internet access. It installs locked dependencies, builds, runs tests and performs Wrangler dry-run. Do not deploy if any step fails. Existing remote D1 must be backed up before migration; never reimport demo SQL remotely. See README-CLOUDFLARE.txt.
+Limitations: npm offline installation failed (uncached yauzl); frontend build, browser tests, actual D1 and remote deployment not verified. Full route coverage and concurrent relationship updates remain unresolved.

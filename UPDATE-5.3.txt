@@ -1,0 +1,5 @@
+Phase 5.3 - deployment and stability candidate
+- Content-only JSON backup no longer exports password hashes or account/community records. Older backups remain accepted by restore.
+- Unknown API paths return 404 instead of preview 501; this does not implement missing endpoints.
+- TEST-LOCAL.bat no longer imports demo data automatically.
+- 11 backend test groups passed on SQLite adapter; frontend build failed because vite is not installed. No remote changes.

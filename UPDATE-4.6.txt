@@ -1,0 +1,7 @@
+Phase 4.6 - cumulative source from 4.5.
+Existing D1: apply cloudflare/migration-4.6.sql ONLY, never reimport demo SQL.
+Local: npx wrangler d1 execute giapha-hotran-db --local --file=cloudflare/migration-4.6.sql
+Remote (only after backup and local acceptance): replace --local with --remote.
+Test: node cloudflare/test.mjs cloudflare/demo-d1.sql
+Build: npm install; npm run build (see package.json).
+Images: JPEG/PNG/WebP, album max 500000 bytes, inline max 700000 base64 characters. No video. JSON backup includes sensitive hashes and media hex, excludes sessions/rate limits; not a consistent snapshot under concurrent writes. Restore via Wrangler D1 SQL export/import to a separate database, not this JSON. No browser restore implemented. Frontend unchanged and not browser-tested. Bulk edits and full deployment remain pending.

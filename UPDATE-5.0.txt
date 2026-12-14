@@ -1,0 +1,9 @@
+PHASE 5.0 - RELEASE CANDIDATE (not final acceptance)
+Based on Phase 4.6. Added bulk province and website settings PATCH.
+Eight automated test groups pass using SQLite simulation of D1.
+Existing remote database: do not import demo-d1.sql again.
+Before deployment, apply cloudflare/migration-4.6.sql if not already applied.
+Run npm ci, npm run build, node cloudflare/test.mjs cloudflare/demo-d1.sql,
+and npx wrangler deploy --dry-run. Test locally before remote deployment.
+Outstanding: restore UI, full browser/mobile and real D1 validation, remaining API audit.
+No remote database was modified. Backup JSON contains sensitive data and password hashes.

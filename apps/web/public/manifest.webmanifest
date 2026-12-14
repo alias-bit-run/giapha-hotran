@@ -1,0 +1,19 @@
+{
+  "name": "Gia phả dòng họ",
+  "short_name": "Gia phả",
+  "description": "Gìn giữ cội nguồn và kết nối các thế hệ.",
+  "lang": "vi",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f6f3",
+  "theme_color": "#301519",
+  "icons": [
+    {
+      "src": "/icons/family-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

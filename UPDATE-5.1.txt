@@ -1,0 +1,5 @@
+Phase 5.1 Mobile & UI Fix
+Includes 5.0 RC and restore fix. Adds responsive CSS for navigation, forms, dialogs, tables and tree controls. No remote database changes.
+Use Node 24+, npm ci, npm run build, then node cloudflare/test.mjs cloudflare/demo-d1.sql.
+For existing local database, do not import demo again. See README-CLOUDFLARE.txt and migration-4.6.sql if not already applied.
+Do not deploy before browser and remote validation. Restore replaces selected content; download a backup first.

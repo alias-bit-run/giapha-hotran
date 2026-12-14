@@ -1,0 +1,31 @@
+/* Phase 5.1: final responsive overrides, preserving heritage colors. */
+.main-area,.page-content,.public-content,.card,.modal {min-width:0;}
+.responsive-table,.tree-directory {max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}
+.modal {max-width:100%;overflow-wrap:anywhere;}
+.modal input,.modal select,.modal textarea {max-width:100%;min-width:0;}
+.public-content img,.modal img {max-width:100%;height:auto;}
+@media screen and (max-width:800px) {
+  .app-shell {padding-bottom:env(safe-area-inset-bottom)!important;}
+  .app-shell .sidebar {padding-top:max(10px,env(safe-area-inset-top))!important;}
+  .app-shell .sidebar.mobile-open .side-nav {max-height:55dvh;min-height:0;overscroll-behavior:contain;}
+  .app-shell .sidebar .nav-item {min-height:44px;height:auto;white-space:normal;}
+  .app-shell .page-content,.public-content {padding-inline:max(12px,env(safe-area-inset-left))!important;}
+  .app-shell .topbar {padding:10px 12px;gap:10px;}
+  .breadcrumb,.topbar-actions,.heading-actions,.card-heading,.members-table-toolbar,.member-table-filters,.members-table-footer {min-width:0;flex-wrap:wrap;gap:8px;}
+  .app-shell .button,.public-site .button,.modal .button {min-height:44px;white-space:normal;max-width:100%;}
+  .app-shell input:not([type=checkbox]):not([type=radio]):not([type=range]),.app-shell select,.app-shell textarea,.public-site input:not([type=checkbox]):not([type=radio]),.public-site textarea,.modal input:not([type=checkbox]):not([type=radio]),.modal select,.modal textarea {font-size:16px!important;max-width:100%;min-width:0;}
+  .modal-backdrop {padding:12px!important;align-items:center;}
+  .modal-backdrop .modal {width:100%!important;max-width:100%!important;max-height:calc(100dvh - 24px)!important;overflow-y:auto;overscroll-behavior:contain;}
+  .modal-header,.modal-footer {flex-wrap:wrap;gap:8px;}
+  .modal-footer .button {flex:1 1 120px;}
+  .app-shell .tree-canvas {width:100%;max-width:100%;touch-action:pan-x pan-y pinch-zoom!important;overscroll-behavior:contain;}
+  .app-shell .tree-zoom-controls button {min-width:44px;min-height:44px;}
+  .app-shell .tree-empty {min-width:0;}
+  .public-brand,.public-brand>span {min-width:0;overflow-wrap:anywhere;}
+  .public-nav nav button {min-height:44px;}
+}
+@media screen and (max-width:380px) {
+  .app-shell .stat-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .app-shell .page-heading h1 {font-size:1.45rem;overflow-wrap:anywhere;}
+  .app-shell .tree-select {grid-template-columns:minmax(0,1fr)!important;}
+}

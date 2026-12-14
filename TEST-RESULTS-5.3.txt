@@ -1,0 +1,85 @@
+(node:5182) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS: health, public privacy, auth guard, CSRF, bootstrap secret, single admin, secure cookie, 200 people, write blocked, logout, wrong password, login
+PASS: inbox, pending requests, contributions, discussions, album metadata, activity CSV, read status, auth and CSRF
+PASS: post and event CRUD, auth, CSRF, validation
+PASS: person CRUD, cycle guard, referenced deletion guard
+PASS: account creation, forced password change, member access guard, disable, unlock, reset
+PASS: membership submission, approval/rejection, contact, contributions, discussion/replies, duplicate approval guard, permissions, 200 people, foreign keys
+PASS: album creation, image upload/read/delete, import validation, JSON backup, auth, foreign keys
+PASS: bulk province, settings, validation and authentication
+PASS: restore preview, auth, cycle rejection, restore and retained session
+PASS: bounded JSON input, malformed input, API and asset security headers
+PASS: content-only backup excludes credentials, unknown route handling and auth
+
+> test
+> node --test src/lunar.test.js
+
+TAP version 13
+# Subtest: đối chiếu các mốc âm lịch đã biết (Tết, Trung thu, Giỗ Tổ, tháng nhuận)
+ok 1 - đối chiếu các mốc âm lịch đã biết (Tết, Trung thu, Giỗ Tổ, tháng nhuận)
+  ---
+  duration_ms: 6.267951
+  type: 'test'
+  ...
+# Subtest: đổi hai chiều dương ↔ âm đúng cho mọi ngày 1900–2199
+ok 2 - đổi hai chiều dương ↔ âm đúng cho mọi ngày 1900–2199
+  ---
+  duration_ms: 762.513813
+  type: 'test'
+  ...
+# Subtest: từ chối ngày không tồn tại
+ok 3 - từ chối ngày không tồn tại
+  ---
+  duration_ms: 0.25534
+  type: 'test'
+  ...
+# Subtest: giỗ âm lịch lặp hằng năm: lần kế tiếp và ngày hôm nay
+ok 4 - giỗ âm lịch lặp hằng năm: lần kế tiếp và ngày hôm nay
+  ---
+  duration_ms: 1.309686
+  type: 'test'
+  ...
+# Subtest: giỗ ngày 30 gặp tháng thiếu thì lùi về 29; tháng nhuận không tồn tại thì tính tháng thường
+ok 5 - giỗ ngày 30 gặp tháng thiếu thì lùi về 29; tháng nhuận không tồn tại thì tính tháng thường
+  ---
+  duration_ms: 0.320035
+  type: 'test'
+  ...
+# Subtest: sự kiện dương lịch: một lần, lặp hằng năm, 29/2 và sự kiện đã qua
+ok 6 - sự kiện dương lịch: một lần, lặp hằng năm, 29/2 và sự kiện đã qua
+  ---
+  duration_ms: 0.680174
+  type: 'test'
+  ...
+# Subtest: sắp xếp: sắp tới gần nhất trước, rồi đã qua
+ok 7 - sắp xếp: sắp tới gần nhất trước, rồi đã qua
+  ---
+  duration_ms: 1.058294
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 884.517904
+
+> build
+> npm run build -w apps/web
+
+
+> build
+> vite build
+
+sh: 1: vite: not found
+npm error Lifecycle script `build` failed with error:
+npm error code 127
+npm error path /mnt/data/phase53/apps/web
+npm error workspace @family-archive/web
+npm error location /mnt/data/phase53/apps/web
+npm error command failed
+npm error command sh -c vite build

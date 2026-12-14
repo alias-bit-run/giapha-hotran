@@ -1,0 +1,38 @@
+
+.dev.vars
+.wrangler/
+
+node_modules/
+.env
+.env.*
+.dev.vars.*
+
+private-backups/
+
+# Dependencies and build
+node_modules/
+dist/
+.wrangler/
+.cache/
+
+# Secrets
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local database and backups
+*.sqlite
+*.sqlite3
+*.db
+backup/
+backups/
+*backup*.sql
+*backup*.json
+*.log
+*.zip
+*.rar
+*.7z

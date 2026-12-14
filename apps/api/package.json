@@ -1,0 +1,14 @@
+{
+  "name": "@family-archive/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "backup": "node scripts/backup.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

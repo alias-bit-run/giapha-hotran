@@ -1,0 +1,25 @@
+.password-form { display: grid; gap: 12px; }
+.password-intro { margin: 0; padding: 10px 12px; border-radius: 8px; background: #f8f1e1; color: #6f5528; font-size: 0.8rem; line-height: 1.6; }
+.password-account { margin: 0 0 4px; color: #8d8376; font-size: 0.8rem; }
+
+.forced-password-screen { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #f7f6f3; }
+.forced-password-card { width: min(420px, 100%); display: grid; gap: 10px; justify-items: stretch; padding: 28px; border: 1px solid #e8dcc5; border-radius: 14px; background: #fffefa; box-shadow: 0 10px 30px rgb(60 40 20 / 8%); }
+.forced-password-card .seal { justify-self: center; }
+.forced-password-card .eyebrow, .forced-password-card h1, .forced-password-card .password-account { text-align: center; }
+.forced-password-card h1 { margin: 0; font-size: 1.467rem; }
+
+.temp-password-panel { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px; border: 1px solid #e3c999; border-radius: 10px; background: #fbf5e6; }
+.temp-password-panel strong, .temp-password-panel small { display: block; }
+.temp-password-panel small { margin-top: 2px; color: #8d8376; }
+.temp-password-panel p { margin: 0; color: #6f5528; font-size: 0.78rem; line-height: 1.6; }
+.temp-password-value { display: block; padding: 10px 12px; border-radius: 8px; background: #fff; border: 1px dashed #c58f5c; font-size: 1.133rem; letter-spacing: .08em; user-select: all; overflow-wrap: anywhere; }
+.temp-password-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+.backup-card { display: grid; gap: 12px; }
+.backup-card .button { justify-self: start; }
+.backup-message { margin: 0; color: #4d6b3a; font-size: 0.8rem; }
+
+.sidebar-password { width: 100%; margin-bottom: 8px; padding: 9px 12px; border: 1px solid rgb(255 255 255 / 18%); border-radius: 9px; background: transparent; color: inherit; font-size: 0.8rem; text-align: left; opacity: .85; }
+.sidebar-password:hover { background: rgb(255 255 255 / 8%); opacity: 1; }
+
+.table-actions { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -1,0 +1,19 @@
+/* Component-level normalization; loaded after legacy styles. */
+.app-shell .sidebar nav.side-nav { color-scheme: dark; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin!important; scrollbar-color:#b99559 #42231e!important; padding-inline-end:8px; }
+.app-shell .sidebar nav.side-nav::-webkit-scrollbar {width:6px!important;background:#42231e!important;}
+.app-shell .sidebar nav.side-nav::-webkit-scrollbar-track {background:#42231e!important;}
+.app-shell .sidebar nav.side-nav::-webkit-scrollbar-thumb {background:#b99559!important;border-radius:8px;}
+.app-shell .sidebar nav.side-nav::-webkit-scrollbar-button {display:none!important;width:0;height:0;}
+.app-shell .search-field {display:flex;align-items:center;gap:8px;min-width:0;height:auto!important;min-height:48px;padding:0 12px;border:1px solid #d8c8af;border-radius:8px;background:#fffdf9;}
+.app-shell .search-field:focus-within {outline:2px solid #a34b18;outline-offset:2px;}
+.app-shell .search-field input:not([type=checkbox]):not([type=radio]) {flex:1;min-width:0;width:100%;border:0!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:10px 0!important;min-height:44px;font:inherit;}
+.app-shell .search-field>span {flex:none;color:#79502d;}
+.app-shell .approval-row>div:last-child,.app-shell .admins-card .table-actions {display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;}
+.app-shell .approval-row>div:last-child {justify-content:flex-end;}
+.app-shell .approval-row .button,.app-shell .admins-card .table-actions .button {display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:48px!important;margin:0!important;padding:10px 14px!important;font:600 .9rem/1.35 var(--app-font-family)!important;border-width:1px;border-style:solid;border-radius:8px;vertical-align:middle;}
+.app-shell .approval-row .button {min-width:120px;}
+.app-shell .generation-meter {grid-template-columns:minmax(65px,auto) minmax(0,1fr) 3ch;gap:12px;align-items:center;}
+.generation-track {height:14px;border-radius:999px;background:#e9dfcf;overflow:hidden;}
+.generation-track>span {display:block;height:100%;background:#a67c43;border-radius:999px;}
+.app-shell .tree-canvas {color-scheme:light;scrollbar-color:#a67c43 #e9dfcf!important;}
+@media(max-width:800px){.app-shell .approval-row>div:last-child{justify-content:stretch}.app-shell .approval-row .button{flex:1 1 120px}.app-shell .tree-filters .search-field{width:100%;}.app-shell .generation-meter{gap:8px;}}

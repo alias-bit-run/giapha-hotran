@@ -1,0 +1,1881 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "./styles.css";
+import "./polish.css";
+import "./mobile.css";
+import "./heritage-refresh.css";
+import "./phase32.css";
+import "./phase33.css";
+import "./phase34.css";
+import "./phase341.css";
+import "./phase343.css";
+import "./phase41.css";
+import "./phase42.css";
+import { KinshipPage } from "./KinshipPage.jsx";
+const foldSearch = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
+import { Icon } from "./HeritageIcon.jsx";
+import { DisplayProvider, DisplaySettings } from "./DisplaySettings.jsx";
+import { GalleryPage, uploadMedia, readJson, ErrorBoundary, MyStories } from "./Phase32.jsx";
+import { LocationsPage } from "./LocationsPage.jsx";
+import { BackupCard, ChangePasswordModal, ForcedPasswordScreen, TemporaryPasswordPanel } from "./AccountSecurity.jsx";
+import { PostEditorModal, PostsPage } from "./PostsPage.jsx";
+import { PublicPostArticle, PublicPostList } from "./PostViews.jsx";
+import { EventsPage, EventWhenFacts, PublicEventRows, UpcomingEventsList } from "./EventsPage.jsx";
+import { EventDateFields } from "./EventDateFields.jsx";
+import { PROVINCES, matchProvince } from "./vietnamProvinces.js";
+import "./phase43.css";
+import "./phase431.css";
+import "./phase51.css";
+
+const navigation = [
+  { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
+  { id: "tree", label: "Phả đồ", icon: "lineage" },
+  { id: "kinship", label: "Tra cứu họ hàng", icon: "kinship" },
+  { id: "members", label: "Thành viên", icon: "members" },
+  { id: "locations", label: "Quê quán", icon: "pin" },
+  { id: "import", label: "Nhập / xuất dữ liệu", icon: "archive", group: "Tư liệu & kết nối" },
+  { id: "events", label: "Sự kiện", icon: "calendar", group: "Kết nối dòng họ" },
+  { id: "timeline", label: "Nhật ký thế hệ", icon: "history" },
+  { id: "posts", label: "Bài viết", icon: "scroll" },
+  { id: "contribute", label: "Gửi câu chuyện", icon: "quill" },
+  { id: "forum", label: "Trao đổi nội bộ", icon: "forum" },
+  { id: "gallery", label: "Thư viện", icon: "gallery" },
+  { id: "inbox", label: "Hòm thư", icon: "mail", badge: true },
+  { id: "website", label: "Website dòng họ", icon: "palace", group: "Thiết lập & quản trị" },
+  { id: "admins", label: "Quản trị viên", icon: "stewards" },
+  { id: "approvals", label: "Xét duyệt nội dung", icon: "seal" },
+  { id: "activity", label: "Nhật ký hoạt động", icon: "activity" }
+];
+
+const publicNavigationIcons = {
+  "Trang chủ": "home",
+  "Về dòng họ": "roots",
+  "Sự kiện": "calendar",
+  "Tin tức": "scroll",
+  "Ký ức & Phả ký": "book",
+  "Liên hệ": "mail"
+};
+
+const pageTitles = {
+  kinship: "Tra cứu quan hệ dòng họ", overview: "Tổng quan", tree: "Phả đồ dòng họ", members: "Thành viên",
+  import: "Nhập và xuất dữ liệu", events: "Lịch sự kiện", posts: "Bài viết & phả ký",
+  gallery: "Thư viện dòng họ", inbox: "Hòm thư dòng họ", website: "Thiết lập website",
+  admins: "Quản lý tài khoản", approvals: "Xét duyệt nội dung", locations: "Quê quán các chi",
+  timeline: "Nhật ký thế hệ", contribute: "Gửi câu chuyện dòng họ", forum: "Trao đổi nội bộ",
+  activity: "Nhật ký hoạt động", personProfile: "Hồ sơ thành viên"
+};
+
+const defaultMenuItems = ["Trang chủ", "Phả ký", "Phả đồ", "Tin tức", "Sự kiện", "Liên hệ"];
+
+const themes = [
+  { id: "heritage", name: "Nếp nhà", color: "#7d2a27" },
+  { id: "earth", name: "Đất quê", color: "#9b6845" },
+  { id: "indigo", name: "Lam cổ", color: "#455b73" },
+  { id: "lacquer", name: "Sơn mài", color: "#27211e" },
+  { id: "lotus", name: "Sen thanh", color: "#718879" },
+  { id: "parchment", name: "Giấy dó", color: "#b1945d" }
+];
+
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadCsv(rows, filename) {
+  const csv = rows.map((row) => row.map((value) => {
+    const text = String(value ?? "");
+    return `"${text.replace(/"/g, '""')}"`;
+  }).join(",")).join("\r\n");
+  downloadBlob(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }), filename);
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted && character === '"' && text[index + 1] === '"') {
+      cell += '"';
+      index += 1;
+    } else if (character === '"') {
+      quoted = !quoted;
+    } else if (character === "," && !quoted) {
+      row.push(cell);
+      cell = "";
+    } else if ((character === "\n" || character === "\r") && !quoted) {
+      if (character === "\r" && text[index + 1] === "\n") index += 1;
+      row.push(cell);
+      if (row.some((value) => value.trim())) rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += character;
+    }
+  }
+  row.push(cell);
+  if (row.some((value) => value.trim())) rows.push(row);
+  if (!rows.length) return [];
+  const headers = rows[0].map((header) => header.trim().toLowerCase().replace(/^\uFEFF/, ""));
+  return rows.slice(1).map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""])));
+}
+
+function getPersonFormValues(form, family) {
+  const values = Object.fromEntries(new FormData(form).entries());
+  const parentIds = [values.fatherId, values.motherId].filter(Boolean);
+  const parents = family.people.filter((person) => parentIds.includes(person.id));
+  delete values.fatherId;
+  delete values.motherId;
+  values.generation = parents.length ? Math.max(...parents.map((person) => person.generation)) + 1 : Number(values.generation) || 1;
+  values.parentIds = parentIds;
+  values.spouseId = values.spouseId || "";
+  values.photo = values.photo || "";
+  return values;
+}
+
+function eventDateForInput(value = "") {
+  const match = String(value).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : String(value);
+}
+
+function formatEventDate(value = "") {
+  const isoDate = eventDateForInput(value);
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : String(value);
+}
+
+function parseEventDate(value) {
+  const isoDate = eventDateForInput(value);
+  const date = new Date(`${isoDate}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function exportPeople(people) {
+  const rows = [
+    ["Họ tên", "Giới tính", "Đời", "Quan hệ", "Năm sinh", "Năm mất", "Chi", "Địa chỉ", "Tỉnh/thành"],
+    ...people.map((person) => [
+      person.name,
+      person.gender === "female" ? "Nữ" : "Nam",
+      person.generation,
+      person.relation || "",
+      person.birth || "",
+      person.death || "",
+      person.branch || "",
+      person.address || "",
+      PROVINCES.find((item) => item.key === person.province)?.name || ""
+    ])
+  ];
+  downloadCsv(rows, "gia-pha-thanh-vien.csv");
+}
+
+function App() {
+  const initialPersonId = new URLSearchParams(window.location.search).get("member");
+  const [auth, setAuth] = useState({ ready: false, bootstrapRequired: false, bootstrapEnabled: false, bootstrapTokenRequired: false, user: null });
+  const [publicData, setPublicData] = useState(null);
+  const [family, setFamily] = useState(null);
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [active, setActive] = useState(() => initialPersonId ? "personProfile" : "overview");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [profileReturnPage, setProfileReturnPage] = useState("tree");
+  const [modal, setModal] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [posts, setPosts] = useState([]);
+  const [albums, setAlbums] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [activity, setActivity] = useState([]);
+  const [theme, setTheme] = useState("heritage");
+  const [siteName, setSiteName] = useState("Gia phả dòng họ Trần");
+  const [siteIntro, setSiteIntro] = useState("Nơi lưu giữ gốc tích, phả hệ và những giá trị truyền thống của con cháu qua bao thế hệ.");
+  const [templeAddress, setTempleAddress] = useState("");
+  const [menuItems, setMenuItems] = useState(defaultMenuItems);
+  const [customDomain, setCustomDomain] = useState("");
+  const [websitePreview, setWebsitePreview] = useState(false);
+  const [memberFilter, setMemberFilter] = useState({ generation: "all", gender: "all", status: "all", branch: "all", location: "all" });
+  const [zoom, setZoom] = useState(100);
+  const [collapsed, setCollapsed] = useState({});
+  const [importResult, setImportResult] = useState("");
+  const [busy, setBusy] = useState(false);
+  const fileInput = useRef(null);
+
+  useEffect(() => {
+    Promise.all([fetch("/api/auth/status"), fetch("/api/public")])
+      .then(async ([authResponse, publicResponse]) => {
+        if (!authResponse.ok || !publicResponse.ok) throw new Error("Không tải được trang dòng họ.");
+        const [authResult, publicResult] = await Promise.all([authResponse.json(), publicResponse.json()]);
+        setAuth({
+          ready: true,
+          bootstrapRequired: authResult.bootstrapRequired,
+          bootstrapEnabled: authResult.bootstrapEnabled,
+          bootstrapTokenRequired: authResult.bootstrapTokenRequired,
+          user: authResult.user
+        });
+        setPublicData(publicResult);
+        if (publicResult.theme) setTheme(publicResult.theme);
+        if (publicResult.siteName) setSiteName(publicResult.siteName);
+        if (publicResult.siteIntro) setSiteIntro(publicResult.siteIntro);
+        if (publicResult.templeAddress !== undefined) setTempleAddress(publicResult.templeAddress);
+        if (Array.isArray(publicResult.menuItems)) setMenuItems(publicResult.menuItems);
+      })
+      .catch((cause) => {
+        setAuth({ ready: true, bootstrapRequired: false, bootstrapEnabled: false, bootstrapTokenRequired: false, user: null });
+        setError(cause.message);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!auth.user || auth.user.mustChangePassword) {
+      setFamily(null);
+      return undefined;
+    }
+    let activeRequest = true;
+    Promise.all([fetch("/api/family"), fetch("/api/posts"), fetch("/api/albums"), fetch("/api/activity")])
+      .then(async ([familyResponse, postsResponse, albumsResponse, activityResponse]) => {
+        const [familyResult, postsResult, albumsResult, activityResult] = await Promise.all([
+          familyResponse.json(),
+          postsResponse.json(),
+          albumsResponse.json(),
+          activityResponse.json()
+        ]);
+        if (!familyResponse.ok || !postsResponse.ok || !albumsResponse.ok || !activityResponse.ok) {
+          throw new Error(familyResult.error || postsResult.error || albumsResult.error || activityResult.error || "Không tải được dữ liệu gia phả.");
+        }
+        if (!activeRequest) return;
+        setFamily(familyResult);
+        setPosts(postsResult);
+        setAlbums(albumsResult);
+        setActivity(activityResult);
+        if (familyResult.settings) {
+          setTheme(familyResult.settings.theme || "heritage");
+          setSiteName(familyResult.settings.siteName || familyResult.name);
+          setSiteIntro(familyResult.settings.siteIntro || familyResult.description);
+          setTempleAddress(familyResult.settings.templeAddress || "");
+          setMenuItems(Array.isArray(familyResult.settings.menuItems) ? familyResult.settings.menuItems : defaultMenuItems);
+          setCustomDomain(familyResult.settings.customDomain || "");
+        }
+        setCollapsed(getInitialCollapsedBranches(familyResult.people));
+        if (initialPersonId) {
+          const initialPerson = familyResult.people.find((person) => String(person.id) === initialPersonId);
+          if (initialPerson) {
+            setSelected(initialPerson);
+            setProfileReturnPage("tree");
+            setActive("personProfile");
+          } else {
+            setActive("overview");
+            const url = new URL(window.location.href);
+            url.searchParams.delete("member");
+            window.history.replaceState(null, "", url);
+          }
+        }
+      })
+      .catch((cause) => { if (activeRequest) setError(cause.message); });
+    return () => { activeRequest = false; };
+  }, [auth.user, initialPersonId]);
+
+  useEffect(() => {
+    if (auth.user?.role !== "admin") {
+      setMessages([]);
+      return undefined;
+    }
+    let activeRequest = true;
+    fetch("/api/admin/contact-messages")
+      .then(async (response) => {
+        const result = await readJson(response);
+        if (!response.ok) throw new Error(result.error || "Không tải được lời nhắn công khai.");
+        if (activeRequest) setMessages(result.map((item) => ({
+          id: item.id,
+          name: item.name,
+          email: item.email,
+          subject: item.subject || "Lời nhắn từ website",
+          date: new Intl.DateTimeFormat("vi-VN").format(new Date(item.createdAt)),
+          read: Boolean(item.read),
+          text: `${item.message}\nEmail liên hệ: ${item.email}`
+        })));
+      })
+      .catch((cause) => { if (activeRequest) setError(cause.message); });
+    return () => { activeRequest = false; };
+  }, [auth.user?.role]);
+
+  useEffect(() => {
+    function syncProfileRoute() {
+      const memberId = new URLSearchParams(window.location.search).get("member");
+      const person = family?.people.find((member) => String(member.id) === memberId);
+      if (person) {
+        setSelected(person);
+        setActive("personProfile");
+      } else if (active === "personProfile") {
+        setSelected(null);
+        setActive(profileReturnPage);
+      }
+    }
+    window.addEventListener("popstate", syncProfileRoute);
+    return () => window.removeEventListener("popstate", syncProfileRoute);
+  }, [active, family, profileReturnPage]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const people = useMemo(() => {
+    if (!family) return [];
+    return family.people.filter((person) => {
+      const matchesQuery = foldSearch([person.name, person.branch, person.address].join(" ")).includes(foldSearch(query));
+      const matchesGeneration = memberFilter.generation === "all" || String(person.generation) === memberFilter.generation;
+      const matchesGender = memberFilter.gender === "all" || person.gender === memberFilter.gender;
+      const isAlive = !person.death;
+      const matchesStatus = memberFilter.status === "all" || (memberFilter.status === "alive" ? isAlive : !isAlive);
+      const matchesBranch = memberFilter.branch === "all" || (person.branch || "Chưa phân chi") === memberFilter.branch;
+      const matchesLocation = memberFilter.location === "all" || (person.address || "Chưa cập nhật") === memberFilter.location;
+      return matchesQuery && matchesGeneration && matchesGender && matchesStatus && matchesBranch && matchesLocation;
+    });
+  }, [family, query, memberFilter]);
+
+  const unreadCount = messages.filter((message) => !message.read).length;
+  const generationCount = family ? new Set(family.people.map((person) => person.generation)).size : 0;
+  function refreshActivity() {
+    fetch("/api/activity")
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((result) => { if (Array.isArray(result)) setActivity(result); })
+      .catch(() => {});
+  }
+  const log = () => refreshActivity();
+
+  function openPersonProfile(person) {
+    if (active !== "personProfile") setProfileReturnPage(active);
+    setSelected(person);
+    setActive("personProfile");
+    const url = new URL(window.location.href);
+    url.searchParams.set("member", person.id);
+    window.history.pushState({ memberId: String(person.id) }, "", url);
+  }
+
+  function closePersonProfile() {
+    setSelected(null);
+    setActive(profileReturnPage);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("member");
+    window.history.replaceState({ page: profileReturnPage }, "", url);
+  }
+
+  function navigateToSection(section) {
+    setActive(section);
+    setQuery("");
+    setSelected(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("member");
+    window.history.replaceState({ page: section }, "", url);
+  }
+
+  async function addPerson(event) {
+    event.preventDefault();
+    const person = getPersonFormValues(event.currentTarget, family);
+    try {
+      const response = await fetch("/api/people", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(person)
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể thêm thành viên.");
+      setFamily((current) => ({ ...current, people: [...current.people, result] }));
+      setModal(null);
+      log(`đã thêm thành viên ${result.name}`);
+      setNotice("Đã thêm thành viên vào phả đồ.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function updatePerson(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = getPersonFormValues(form, family);
+    const personId = new FormData(form).get("id");
+    delete values.id;
+    try {
+      const response = await fetch(`/api/people/${personId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values)
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể cập nhật hồ sơ.");
+      setFamily((current) => ({ ...current, people: current.people.map((person) => person.id === result.id ? result : person) }));
+      setSelected(result);
+      setModal(null);
+      log(`đã cập nhật hồ sơ ${result.name}`);
+      setNotice("Đã cập nhật hồ sơ thành viên.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function deletePerson(person) {
+    if (!window.confirm(`Xóa hồ sơ ${person.name}?`)) return;
+    try {
+      const response = await fetch(`/api/people/${person.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Không thể xóa hồ sơ thành viên.");
+      setFamily((current) => ({ ...current, people: current.people.filter((member) => member.id !== person.id) }));
+      closePersonProfile();
+      log(`đã xóa hồ sơ ${person.name}`);
+      setNotice("Đã xóa hồ sơ thành viên.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function saveEvent(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const data = Object.fromEntries(form.entries());
+    data.lunar = data.lunar === "on";
+    data.lunarLeap = data.lunar && data.lunarLeap === "on";
+    data.reminder = data.reminder === "on";
+    data.date = formatEventDate(data.date);
+    try {
+      const response = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể tạo sự kiện.");
+      setFamily((current) => ({ ...current, events: [...current.events, result] }));
+      setModal(null);
+      log(`đã tạo sự kiện ${result.title}`);
+      setNotice("Đã tạo sự kiện.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function updateEvent(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const data = Object.fromEntries(form.entries());
+    const eventId = data.id;
+    delete data.id;
+    data.lunar = data.lunar === "on";
+    data.lunarLeap = data.lunar && data.lunarLeap === "on";
+    data.reminder = data.reminder === "on";
+    data.date = formatEventDate(data.date);
+    try {
+      const response = await fetch(`/api/events/${eventId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể cập nhật sự kiện.");
+      setFamily((current) => ({ ...current, events: current.events.map((item) => item.id === eventId ? result : item) }));
+      setModal(null);
+      log(`đã cập nhật sự kiện ${result.title}`);
+      setNotice("Đã cập nhật sự kiện.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function deleteEvent(event) {
+    if (!window.confirm(`Xóa sự kiện “${event.title}”?`)) return;
+    try {
+      const response = await fetch(`/api/events/${event.id}`, { method: "DELETE" });
+      if (!response.ok) {
+        const result = await readJson(response);
+        throw new Error(result.error || "Không thể xóa sự kiện.");
+      }
+      setFamily((current) => ({ ...current, events: current.events.filter((item) => item.id !== event.id) }));
+      setModal(null);
+      log(`đã xóa sự kiện ${event.title}`);
+      setNotice("Đã xóa sự kiện.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function handleImport(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setImportResult("");
+    try {
+      const rows = parseCsv((await file.text()).replace(/^\uFEFF/, ""));
+      if (!rows.length) throw new Error("Tệp không có dòng dữ liệu nào.");
+      const peopleToImport = rows.map((row, index) => {
+        const values = Object.fromEntries(Object.entries(row).map(([key, value]) => [String(key).trim().toLowerCase(), value]));
+        const name = values["họ tên"] || values["ho ten"] || values.name || values["họ và tên"];
+        if (!String(name || "").trim()) throw new Error(`Dòng ${index + 2}: cần có cột Họ tên và giá trị tương ứng.`);
+        const rawGender = String(values["giới tính"] || values.gender || "").toLowerCase();
+        return {
+          name: String(name).trim(),
+          gender: rawGender.startsWith("nữ") || rawGender.startsWith("nu") || rawGender === "female" ? "female" : "male",
+          generation: Number(values["đời"] || values["doi"] || values.generation) || 1,
+          relation: String(values["quan hệ"] || values["quan he"] || values.relation || "Thành viên"),
+          birth: String(values["năm sinh"] || values["nam sinh"] || values.birth || ""),
+          death: String(values["năm mất"] || values["nam mat"] || values.death || ""),
+          branch: String(values["chi"] || values.branch || "Chưa phân chi"),
+          address: String(values["địa chỉ"] || values["dia chi"] || values.address || ""),
+          province: matchProvince(String(values["tỉnh/thành"] || values["tỉnh thành"] || values["tinh/thanh"] || values.province || ""))?.key || ""
+        };
+      });
+      const response = await fetch("/api/people/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ people: peopleToImport })
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Nhập dữ liệu thất bại.");
+      setFamily((current) => ({ ...current, people: [...current.people, ...result.people] }));
+      setImportResult(`Đã nhập ${result.imported} thành viên. Hãy kiểm tra phả đồ và danh sách.`);
+      log(`đã nhập ${result.imported} thành viên từ tệp Excel`);
+      setNotice("Nhập dữ liệu thành công.");
+    } catch (cause) {
+      setImportResult(cause.message);
+    } finally {
+      setBusy(false);
+      event.target.value = "";
+    }
+  }
+
+  function downloadTemplate() {
+    downloadCsv([
+      ["Họ tên", "Giới tính", "Đời", "Quan hệ", "Năm sinh", "Năm mất", "Chi", "Địa chỉ", "Tỉnh/thành"],
+      ["Nguyễn Văn Mẫu", "Nam", "1", "Trưởng nam", "1980", "", "Chi trưởng", "12 Lê Lợi, Hội An", "Đà Nẵng"]
+    ], "mau-nhap-gia-pha.csv");
+  }
+
+  async function assignProvince(person, province) {
+    const response = await fetch(`/api/people/${person.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ province }) });
+    const result = await readJson(response).catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Không thể lưu tỉnh/thành.");
+    setFamily((current) => ({ ...current, people: current.people.map((item) => (item.id === result.id ? result : item)) }));
+  }
+
+  async function bulkAssignProvince(ids, province) {
+    const response = await fetch("/api/people/bulk-province", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, province }) });
+    const result = await readJson(response).catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Không thể gán tỉnh/thành.");
+    const changed = new Set(ids);
+    setFamily((current) => ({ ...current, people: current.people.map((item) => (changed.has(item.id) ? { ...item, province } : item)) }));
+    log(`đã gán tỉnh/thành cho ${result.updated} hồ sơ`);
+    return result.updated;
+  }
+
+  async function refreshAlbums() { const r=await fetch("/api/albums"); const data=await readJson(r); if(!r.ok) throw Error(data.error); setAlbums(data); }
+
+  async function createAlbum(event) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const title = formData.get("title");
+    const description = formData.get("description") || "";
+    try {
+      const response = await fetch("/api/albums", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description })
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể tạo album.");
+      setAlbums((current) => [result, ...current]);
+      setModal(null);
+      refreshActivity();
+      const files = formData.getAll("media").filter(f=>f.size);
+      try { for (const file of files) await uploadMedia(result.id,file); await refreshAlbums(); setNotice("Đã tạo album ảnh và lưu tư liệu."); } catch(e) { setError("Album đã tạo. Một số tệp chưa tải: "+e.message+". Mở album để tải lại."); await refreshAlbums().catch(()=>{}); }
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function markMessage(messageId) {
+    const target = messages.find((message) => message.id === messageId);
+    if (!target || target.read) return;
+    setMessages((current) => current.map((message) => message.id === messageId ? { ...message, read: true } : message));
+    try {
+      await fetch(`/api/admin/contact-messages/${messageId}/read`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ read: true })
+      });
+    } catch {
+      // Keep UI responsive; next reload reflects server state.
+    }
+  }
+
+  async function saveWebsiteSettings(overrides = {}) {
+    try {
+      const payload = {
+        siteName,
+        siteIntro,
+        theme,
+        templeAddress,
+        menuItems,
+        customDomain,
+        ...overrides
+      };
+      const response = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể lưu cấu hình website.");
+      setTheme(result.theme);
+      setSiteName(result.siteName);
+      setSiteIntro(result.siteIntro);
+      setTempleAddress(result.templeAddress || "");
+      setMenuItems(result.menuItems || defaultMenuItems);
+      setCustomDomain(result.customDomain || "");
+      setPublicData((current) => current ? { ...current, ...result } : current);
+      refreshActivity();
+      setNotice("Đã lưu cấu hình website dòng họ.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function submitAuthentication(mode, values) {
+    const endpoint = mode === "bootstrap" ? "/api/auth/bootstrap" : "/api/auth/login";
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values)
+    });
+    const result = await readJson(response);
+    if (!response.ok) throw new Error(result.error || "Không thể đăng nhập.");
+    setError("");
+    setAuth({ ready: true, bootstrapRequired: false, bootstrapEnabled: false, bootstrapTokenRequired: false, user: result.user });
+  }
+
+  async function submitMembershipRequest(values) {
+    const response = await fetch("/api/auth/membership-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values)
+    });
+    const result = await readJson(response);
+    if (!response.ok) throw new Error(result.error || "Không thể gửi yêu cầu.");
+    return result.message;
+  }
+
+  async function submitContact(values) {
+    const response = await fetch("/api/public/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values)
+    });
+    const result = await readJson(response);
+    if (!response.ok) throw new Error(result.error || "Không thể gửi lời nhắn.");
+    return result.message;
+  }
+
+  async function logout() {
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (!response.ok) throw new Error("Không thể kết thúc phiên đăng nhập.");
+    setAuth((current) => ({ ...current, user: null }));
+    setFamily(null);
+    setPosts([]);
+    setAlbums([]);
+    setMessages([]);
+    setActivity([]);
+    setWebsitePreview(false);
+    setActive("overview");
+  }
+
+  function showPublicSite() {
+    setWebsitePreview(true);
+    fetch("/api/public")
+      .then(async (response) => {
+        const result = await readJson(response);
+        if (!response.ok) throw new Error(result.error || "Không tải được website công khai.");
+        setPublicData(result);
+      })
+      .catch((cause) => setError(cause.message));
+  }
+
+  if (!auth.ready) return <div className="loading"><span className="seal">GP</span><p>Đang mở không gian gia phả…</p></div>;
+  if (!auth.user) return <PublicSite
+    publicData={publicData}
+    bootstrapRequired={auth.bootstrapRequired}
+    bootstrapEnabled={auth.bootstrapEnabled}
+    bootstrapTokenRequired={auth.bootstrapTokenRequired}
+    loadError={error}
+    onAuthenticate={submitAuthentication}
+    onJoin={submitMembershipRequest}
+    onContact={submitContact}
+  />;
+  if (auth.user.mustChangePassword) return <ForcedPasswordScreen
+    user={auth.user}
+    onChanged={(result) => { setError(""); setAuth((current) => ({ ...current, user: result.user })); setNotice(result.message || "Đã đổi mật khẩu."); }}
+    onLogout={() => logout().catch((cause) => setError(cause.message))}
+  />;
+  if (websitePreview) {
+    return <PublicSite publicData={publicData} siteNameOverride={siteName} siteIntroOverride={siteIntro} theme={theme} onBack={() => setWebsitePreview(false)} onContact={submitContact} onJoin={submitMembershipRequest} />;
+  }
+  if (!family && !error) return <div className="loading"><span className="seal">GP</span><p>Đang tải dữ liệu thành viên…</p></div>;
+  if (!family) return <div className="load-error"><strong>Không mở được dữ liệu</strong><p>{error}</p><button className="button primary" onClick={() => window.location.reload()}>Thử lại</button></div>;
+
+  const currentPageTitle = active === "personProfile" ? selected?.name || pageTitles.personProfile : pageTitles[active];
+  const isAdmin = auth.user.role === "admin";
+  const visibleNavigation = navigation.filter((item) => isAdmin || !["import", "website", "admins", "approvals", "inbox"].includes(item.id));
+  const todayLabel = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
+
+  return (
+    <div className="app-shell" style={{ "--accent": themes.find((item) => item.id === theme)?.color || "#7d2a27" }}>
+      <aside className={`sidebar ${mobileMenu ? "mobile-open" : ""}`}>
+        <button className="brand" onClick={() => navigateToSection("overview")} aria-label="Về tổng quan">
+          <div className="seal">GP</div>
+          <div><strong>GIA PHẢ</strong><span>KHÔNG GIAN DÒNG HỌ</span></div>
+        </button>
+        <div className="family-switcher"><span className="family-avatar">{family.name.replace(/^Dòng họ\s+/i, "").charAt(0)}</span><span><small>ĐANG QUẢN LÝ</small><strong>{family.name}</strong></span></div>
+        <button className="mobile-menu-toggle" aria-expanded={mobileMenu} onClick={()=>setMobileMenu(v=>!v)}>☰ Menu dòng họ</button><nav className="side-nav">
+          {visibleNavigation.map((item) => (
+            <React.Fragment key={item.id}>
+              {item.group && <div className="nav-group">{item.group}</div>}
+              <button className={`nav-item ${active === item.id || active === "personProfile" && profileReturnPage === item.id ? "active" : ""}`} onClick={() => {navigateToSection(item.id);setMobileMenu(false);}}>
+                <Icon>{item.icon}</Icon><span>{item.label}</span>{item.badge && unreadCount > 0 && <em>{unreadCount}</em>}
+              </button>
+            </React.Fragment>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="plan-card"><span>{isAdmin ? "KHÔNG GIAN DÒNG HỌ" : "KẾT NỐI CỘI NGUỒN"}</span><strong>{family.people.length} <small>thành viên</small></strong><div className="plan-progress"><i style={{ width: `${Math.min(family.people.length / 2, 100)}%` }} /></div><button onClick={() => navigateToSection(isAdmin ? "website" : "tree")}>{isAdmin ? "Quản lý không gian" : "Mở phả đồ"} <span>→</span></button></div>
+          <button className="sidebar-password" onClick={() => setModal({ type: "password" })}><Icon>key</Icon> Đổi mật khẩu</button>
+          <button className="profile-button" onClick={() => logout().catch((cause) => setError(cause.message))} title="Đăng xuất">
+            <span className="profile-avatar">{auth.user.name.charAt(0)}</span>
+            <span><strong>{auth.user.name}</strong><small>{isAdmin ? "Quản trị viên" : "Thành viên"}</small></span>
+            <b>↪</b>
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <input ref={fileInput} className="file-input" type="file" accept=".csv,text/csv" onChange={handleImport} />
+        <header className="topbar">
+          <div className="breadcrumb"><span>Không gian dòng họ</span><b>/</b><strong>{currentPageTitle}</strong></div>
+          <div className="topbar-actions"><DisplaySettings />
+            <button className="icon-button" title="Xem website công khai" onClick={showPublicSite}><Icon small>external</Icon> <span>Xem website</span></button>
+            {isAdmin && <button className="icon-button notification-button" title="Hòm thư" onClick={() => setActive("inbox")}><Icon small>mail</Icon>{unreadCount > 0 && <i />}</button>}
+            <span className="top-avatar" title={auth.user.email}>{auth.user.name.charAt(0)}</span>
+          </div>
+        </header>
+
+        <div className="page-content">
+          {error && <div className="inline-error"><span>{error}</span><button onClick={() => setError("")}>Đóng</button></div>}
+          {active === "personProfile" && selected ? <PersonProfilePage
+            person={selected}
+            people={family.people}
+            returnTitle={pageTitles[profileReturnPage] || pageTitles.tree}
+            onBack={closePersonProfile}
+            onSelect={openPersonProfile}
+            onEdit={() => setModal({ type: "personEdit", person: selected })}
+            onNotice={setNotice}
+            onDelete={() => deletePerson(selected)}
+            canManage={isAdmin}
+          /> : <>
+            <div className={`page-heading ${active === "members" ? "members-heading" : ""}`}>
+              <div><span className="eyebrow">{active === "overview" ? todayLabel : "KHÔNG GIAN DÒNG HỌ"}</span><h1>{pageTitles[active]}</h1>
+                <p>{active === "overview" ? "Cùng gìn giữ cội nguồn, kết nối các thế hệ." : active === "members" ? "Danh sách thành viên theo từng phả đồ. Thêm người mới ở trang Phả đồ." : sectionSubtitle(active)}</p>
+              </div>
+              <div className="heading-actions">
+                {isAdmin && (active === "tree" || active === "overview") && <button className="button primary" onClick={() => setModal({ type: "person" })}>＋ Thêm thành viên</button>}
+                {isAdmin && active === "events" && <button className="button primary" onClick={() => setModal({ type: "event" })}>＋ Tạo sự kiện</button>}
+                {isAdmin && active === "posts" && <button className="button primary" onClick={() => setModal({ type: "post" })}>＋ Viết bài</button>}
+                {isAdmin && active === "gallery" && <button className="button primary" onClick={() => setModal({ type: "album" })}>＋ Tạo album</button>}
+              </div>
+            </div>
+            {active === "overview" && <Overview family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
+            {active === "kinship" && <KinshipPage people={family.people} />}
+            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} />}
+            {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
+            {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
+            {active === "import" && isAdmin && <ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} />}
+            {active === "events" && <EventsPage events={family.events} onDetails={(event) => setModal({ type: "eventDetail", event, canManage: isAdmin })} />}
+            {active === "timeline" && <TimelinePage events={family.events} posts={posts} />}
+            {active === "posts" && <PostsPage posts={posts} setPosts={setPosts} onLog={log} onNotice={setNotice} canManage={isAdmin} />}
+            {active === "contribute" && <MemberContributionPage onNotice={setNotice} onBrowse={()=>navigateToSection("posts")} />}
+            {active === "forum" && <DiscussionPage />}
+            {active === "gallery" && <GalleryPage albums={albums} onRefresh={refreshAlbums} onCreate={() => setModal({ type: "album" })}  canManage={isAdmin} />}
+            {active === "inbox" && isAdmin && <InboxPage messages={messages} onSelect={(message) => { markMessage(message.id); setModal({ type: "message", message }); }} />}
+            {active === "website" && isAdmin && <WebsitePage family={family} theme={theme} setTheme={setTheme} siteName={siteName} setSiteName={setSiteName} siteIntro={siteIntro} setSiteIntro={setSiteIntro} templeAddress={templeAddress} setTempleAddress={setTempleAddress} menuItems={menuItems} setMenuItems={setMenuItems} customDomain={customDomain} setCustomDomain={setCustomDomain} onPreview={showPublicSite} onSave={() => saveWebsiteSettings()} />}
+            {active === "admins" && isAdmin && <AdminsPage onNotice={setNotice} currentUserId={auth.user.id} />}
+            {active === "approvals" && isAdmin && <AdminApprovalsPage onNotice={setNotice} onPublished={post=>setPosts(current=>[post,...current.filter(p=>p.id!==post.id)])} onError={(message) => setError(message)} />}
+            {active === "activity" && <ActivityPage activity={activity} isAdmin={isAdmin} />}
+          </>}
+        </div>
+      </main>
+
+      {modal?.type === "password" && <ChangePasswordModal onClose={() => setModal(null)} onChanged={(result) => { setModal(null); setAuth((current) => ({ ...current, user: result.user })); setNotice(result.message || "Đã đổi mật khẩu."); }} />}
+      {modal?.type === "post" && <PostEditorModal onClose={() => setModal(null)} onSaved={(result) => { setPosts((current) => [result, ...current]); setModal(null); log(`đã tạo bài viết ${result.title}`); setNotice("Đã lưu bài viết."); }} />}
+      {modal && modal.type !== "password" && modal.type !== "post" && <ModalDialog modal={modal} family={family} onClose={() => setModal(null)} onPerson={addPerson} onUpdatePerson={updatePerson} onEvent={saveEvent} onUpdateEvent={updateEvent} onEditEvent={(event) => setModal({ type: "eventEdit", event })} onDeleteEvent={deleteEvent} onAlbum={createAlbum} />}
+      {notice && <div className="toast"><span>✓</span>{notice}</div>}
+    </div>
+  );
+}
+
+function sectionSubtitle(section) {
+  return ({
+    tree: "Tra cứu các thế hệ và mối quan hệ trong gia phả.",
+    members: "Hồ sơ con cháu, được gìn giữ qua từng thế hệ.",
+    locations: "Tra cứu quê quán theo thành phố đã được ghi nhận.",
+    import: "Nhập danh sách từ Excel hoặc xuất bản sao lưu dữ liệu.",
+    events: "Lễ giỗ, họp mặt và những ngày quan trọng của dòng họ.",
+    timeline: "Các sự kiện và câu chuyện được ghi lại theo thời gian.",
+    posts: "Chia sẻ tin tức, phả ký và thông báo đến con cháu.",
+    contribute: "Gửi ký ức gia đình để Ban quản trị xét duyệt.",
+    forum: "Hỏi đáp và trao đổi riêng trong cộng đồng thành viên.",
+    gallery: "Những bức ảnh, thước phim lưu giữ ký ức gia đình.",
+    inbox: "Tiếp nhận thông tin và lời nhắn từ con cháu.",
+    website: "Tùy chỉnh trang giới thiệu công khai của dòng họ.",
+    admins: "Phân công người cùng gìn giữ và cập nhật gia phả.",
+    activity: "Theo dõi các thay đổi trong không gian gia phả."
+  })[section];
+}
+
+function Overview({ family, posts, messages, onNavigate, onSelectPerson, isAdmin }) {
+  const tasks = isAdmin ? [
+    ["Hoàn thiện thông tin dòng họ", "Thêm lời giới thiệu và lịch sử dòng họ", "website"],
+    ["Kiểm tra phả đồ", "Rà soát hồ sơ và các nhánh gia đình", "tree"],
+    ["Mời người thân cùng quản lý", "Phân quyền cho ban liên lạc", "admins"],
+    ["Nhập danh sách từ Excel", "Cập nhật thành viên hàng loạt", "import"]
+  ] : [
+    ["Tra cứu phả đồ", "Khám phá các thế hệ và mối quan hệ", "tree"],
+    ["Tìm hiểu các chi họ", "Xem quê quán đã được khai báo", "locations"],
+    ["Gửi câu chuyện gia đình", "Chia sẻ ký ức để Ban quản trị duyệt", "contribute"],
+    ["Xem lịch dòng họ", "Theo dõi sự kiện và ngày giỗ", "events"]
+  ];
+  const taskStorageKey = `family-archive:overview-tasks:${isAdmin ? "admin" : "member"}`;
+  const [doneTasks, setDoneTasks] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(taskStorageKey) || "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const doneCount = tasks.filter(([, , target]) => doneTasks.includes(target)).length;
+  function openTask(target) {
+    if (!doneTasks.includes(target)) {
+      const next = [...doneTasks, target];
+      setDoneTasks(next);
+      try { localStorage.setItem(taskStorageKey, JSON.stringify(next)); } catch { /* bỏ qua nếu trình duyệt chặn lưu trữ */ }
+    }
+    onNavigate(target);
+  }
+  return (
+    <div className="overview-layout">
+      <div className="overview-main">
+        <section className="welcome-card"><div className="welcome-copy"><span>GIA PHẢ ĐANG ĐƯỢC GÌN GIỮ</span><h2>{family.name}</h2><p>{family.description}</p><button className="button light" onClick={() => onNavigate(isAdmin ? "website" : "tree")}>{isAdmin ? "Chỉnh sửa thông tin dòng họ" : "Mở phả đồ dòng họ"} <b>→</b></button></div><div className="welcome-mark">家</div></section>
+        <div className="stat-grid">
+          <StatCard label="Thành viên" value={family.people.length} detail="Hồ sơ đang lưu" icon="♙" />
+          <StatCard label="Thế hệ" value={new Set(family.people.map((person) => person.generation)).size} detail="Từ thủy tổ đến nay" icon="⌘" />
+          <StatCard label="Sự kiện" value={family.events.length} detail="Đã ghi trong lịch" icon="◷" />
+          <StatCard label="Bài viết" value={posts.length} detail="Tin tức và phả ký" icon="▤" />
+        </div>
+        <section className="card demo-summary"><div className="card-heading"><div><h2>Phân bố các thế hệ</h2><p>Thống kê từ hồ sơ hiện có</p></div><button className="text-button" onClick={() => onNavigate("members")}>Tra cứu →</button></div>{[...new Set(family.people.map(p=>p.generation))].sort((a,b)=>a-b).map(g=>{const n=family.people.filter(p=>p.generation===g).length;return <div className="generation-meter" key={g}><span>Đời {g}</span><div className="generation-track" role="meter" aria-label={`Đời ${g}`} aria-valuemin={0} aria-valuemax={Math.max(1,family.people.length)} aria-valuenow={n}><span style={{width: `${100*n/Math.max(1,family.people.length)}%`}} /></div><strong>{n}</strong></div>})}</section><section className="card recent-card">
+          <div className="card-heading"><div><h2>Thành viên mới cập nhật</h2><p>Hồ sơ trong gia phả</p></div><button className="text-button" onClick={() => onNavigate("members")}>Xem danh sách →</button></div>
+          {family.people.slice(-4).reverse().map((person) => <button className="compact-person" key={person.id} onClick={() => onSelectPerson(person)}><PersonAvatar person={person} /><span><strong>{person.name}</strong><small>Đời thứ {person.generation} · {person.branch || "Chưa phân chi"}</small></span><em>{person.birth || "—"}</em></button>)}
+        </section>
+      </div>
+      <aside className="overview-aside">
+        <section className="card todo-card"><div className="card-heading"><div><h2>{isAdmin ? "Bắt đầu hoàn thiện" : "Kết nối dòng họ"}</h2><p>{isAdmin ? "Gợi ý các bước tiếp theo" : "Hoạt động dành cho thành viên"}</p></div><span className="task-count">{doneCount}/{tasks.length}</span></div>{tasks.map(([title, detail, target]) => <button className="task-row" key={target} onClick={() => openTask(target)}><span className="task-check">{doneTasks.includes(target) ? "✓" : "○"}</span><span><strong>{title}</strong><small>{detail}</small></span><b>›</b></button>)}</section>
+        <section className="card upcoming-card"><div className="card-heading"><div><h2>Sắp diễn ra</h2><p>Lịch dòng họ</p></div><button className="text-button" onClick={() => onNavigate("events")}>Tất cả</button></div><UpcomingEventsList events={family.events} /></section>
+        {isAdmin && <section className="card message-teaser"><div className="card-heading"><div><h2>Lời nhắn mới</h2><p>{messages.filter((message) => !message.read).length} lời nhắn chưa đọc</p></div><button className="text-button" onClick={() => onNavigate("inbox")}>Mở hòm thư</button></div>{messages.filter((message) => !message.read).slice(0, 2).map((message) => <button className="teaser-row" key={message.id} onClick={() => onNavigate("inbox")}><span className="tiny-avatar">{message.name.charAt(0)}</span><span><strong>{message.name}</strong><small>{message.subject}</small></span></button>)}</section>}
+      </aside>
+    </div>
+  );
+}
+
+function StatCard({ label, value, detail, icon }) {
+  return <div className="stat-card"><span className="stat-icon"><Icon>{({"♙":"members","⌘":"lineage","◷":"calendar","▤":"scroll"})[icon] || "activity"}</Icon></span><div><small>{label}</small><strong>{value}</strong><span>{detail}</span></div><span className="stat-spark">↗</span></div>;
+}
+
+function buildFamilyTree(people) {
+  const peopleById = new Map(people.map((person) => [person.id, person]));
+  const visited = new Set();
+  const sortByGeneration = (first, second) => first.generation - second.generation || (first.birth || "").localeCompare(second.birth || "") || first.name.localeCompare(second.name);
+
+  function buildBranch(person) {
+    if (visited.has(person.id)) return null;
+    const members = [person];
+    visited.add(person.id);
+    const spouse = peopleById.get(person.spouseId) || people.find((member) => member.spouseId === person.id);
+    if (spouse && !visited.has(spouse.id)) {
+      members.push(spouse);
+      visited.add(spouse.id);
+    }
+    members.sort((first, second) => (first.gender === "male" ? 0 : 1) - (second.gender === "male" ? 0 : 1));
+    const memberIds = new Set(members.map((member) => member.id));
+    const children = people.filter((member) => !visited.has(member.id) && member.parentIds?.some((parentId) => memberIds.has(parentId))).sort(sortByGeneration);
+    const branches = [];
+    for (const child of children) {
+      const branch = buildBranch(child);
+      if (branch) branches.push(branch);
+    }
+    return {
+      id: person.id,
+      generation: Math.min(...members.map((member) => Number(member.generation) || 1)),
+      members,
+      children: branches
+    };
+  }
+
+  const roots = people.filter((person) => !person.parentIds?.some((parentId) => peopleById.has(parentId))).sort(sortByGeneration);
+  const branches = [];
+  for (const person of roots) {
+    const branch = buildBranch(person);
+    if (branch) branches.push(branch);
+  }
+  for (const person of [...people].sort(sortByGeneration)) {
+    const branch = buildBranch(person);
+    if (branch) branches.push(branch);
+  }
+  return branches;
+}
+
+function getTreeBranchIds(branches) {
+  return branches.flatMap((branch) => [branch.id, ...getTreeBranchIds(branch.children)]);
+}
+
+function getInitialCollapsedBranches(people) {
+  const collapsed = {};
+  function collect(branches) {
+    for (const branch of branches) {
+      if (branch.generation >= 3) collapsed[branch.id] = true;
+      collect(branch.children);
+    }
+  }
+  collect(buildFamilyTree(people));
+  return collapsed;
+}
+
+function TreeBranch({ branch, collapsed, setCollapsed, onSelect, hideSpouses }) {
+  const isCollapsed = Boolean(collapsed[branch.id]);
+  const members = hideSpouses ? branch.members.filter((person) => person.id === branch.id || !person.spouseId) : branch.members;
+  return <li className="tree-family">
+    <span className="tree-generation" data-generation={branch.generation}>ĐỜI {branch.generation}</span>
+    <div className={`tree-couple ${members.length > 1 ? "has-spouse" : ""}`}>
+      {members.map((person) => <button className={`tree-node ${person.gender === "female" ? "female" : ""} ${person.death ? "deceased" : ""}`} key={person.id} onClick={() => onSelect(person)}>
+        <PersonAvatar person={person} />
+        <strong>{person.name}</strong>
+        <small>{person.relation || "Thành viên"}</small>
+        <em>{person.birth || "Chưa rõ"}{person.death ? ` – ${person.death}` : ""}</em>
+      </button>)}
+    </div>
+    {branch.children.length > 0 && <>
+      <div className="tree-branch-control"><span /><button className="tree-branch-toggle" title={isCollapsed ? "Mở nhánh" : "Thu gọn nhánh"} aria-label={`${isCollapsed ? "Mở" : "Thu gọn"} nhánh đời ${branch.generation}`} onClick={() => setCollapsed((state) => ({ ...state, [branch.id]: !state[branch.id] }))}>{isCollapsed ? "+" : "−"}</button></div>
+      {isCollapsed ? <div className="tree-collapsed-note">{branch.children.length} nhánh con</div> : <ul className="tree-children">{branch.children.map((child) => <TreeBranch key={child.id} branch={child} collapsed={collapsed} setCollapsed={setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul>}
+    </>}
+  </li>;
+}
+
+function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, onSelect, onExport }) {
+  const generations = [...new Set(people.map((person) => person.generation))].sort((a, b) => a - b);
+  const [view, setView] = useState("lineage");
+  const [search, setSearch] = useState("");
+  const [generationFilter, setGenerationFilter] = useState("all");
+  const [maxGeneration, setMaxGeneration] = useState("all");
+  const [hideSpouses, setHideSpouses] = useState(false);
+  const [showConnectors, setShowConnectors] = useState(true);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const panStart = useRef(null);
+  const canvasRef = useRef(null);
+  const normalizedSearch = search.trim().toLocaleLowerCase("vi");
+  const branches = useMemo(() => buildFamilyTree(people), [people]);
+  const branchIds = useMemo(() => getTreeBranchIds(branches), [branches]);
+  const visibleBranches = useMemo(() => {
+    function prune(branch) {
+      if (maxGeneration !== "all" && branch.generation > Number(maxGeneration)) return null;
+      const children = branch.children.map(prune).filter(Boolean);
+      const matches = branch.members.some((person) =>
+        (!normalizedSearch || person.name.toLocaleLowerCase("vi").includes(normalizedSearch)) &&
+        (generationFilter === "all" || String(person.generation) === generationFilter)
+      );
+      if (!matches && !children.length) return null;
+      return { ...branch, children };
+    }
+    return branches.map(prune).filter(Boolean);
+  }, [branches, generationFilter, maxGeneration, normalizedSearch]);
+  const filteredPeople = people.filter((person) =>
+    (!normalizedSearch || person.name.toLocaleLowerCase("vi").includes(normalizedSearch)) &&
+    (generationFilter === "all" || String(person.generation) === generationFilter) &&
+    (maxGeneration === "all" || person.generation <= Number(maxGeneration))
+  );
+  const maleCount = people.filter((person) => person.gender === "male").length;
+  const femaleCount = people.filter((person) => person.gender === "female").length;
+
+  useEffect(() => {
+    if (view !== "lineage") return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const canvas = canvasRef.current;
+      const rootCouple = canvas?.querySelector(".genealogy-tree > .tree-family > .tree-couple");
+      const rootNodes = rootCouple?.querySelectorAll(":scope > .tree-node");
+      if (!canvas || !rootNodes?.length) return;
+      const firstNode = rootNodes[0].getBoundingClientRect();
+      const lastNode = rootNodes[rootNodes.length - 1].getBoundingClientRect();
+      const canvasBounds = canvas.getBoundingClientRect();
+      const rootLeft = firstNode.left - canvasBounds.left;
+      const rootRight = lastNode.right - canvasBounds.left;
+      if (rootLeft < 0 || rootRight > canvas.clientWidth) {
+        canvas.scrollLeft += (rootLeft + rootRight) / 2 - canvas.clientWidth / 2;
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [collapsed, view, zoom]);
+
+  useEffect(() => {
+    const labels = canvasRef.current?.querySelectorAll(".tree-generation");
+    if (!labels) return;
+    const groups = new Map();
+    for (const label of labels) { label.hidden = true; const g = label.dataset.generation; const x = label.parentElement.getBoundingClientRect().left; if (!groups.has(g) || x < groups.get(g).x) groups.set(g,{label,x}); }
+    for (const {label} of groups.values()) label.hidden = false;
+  }, [visibleBranches, collapsed, view, zoom]);
+
+  function handleCanvasPointerDown(event) {
+    if (event.pointerType !== "mouse" || event.button !== 0 || event.target.closest("button")) return;
+    panStart.current = { x: event.clientX, y: event.clientY, left: event.currentTarget.scrollLeft, top: event.currentTarget.scrollTop };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function handleCanvasPointerMove(event) {
+    if (panStart.current) {event.currentTarget.scrollLeft = panStart.current.left + panStart.current.x - event.clientX; event.currentTarget.scrollTop = panStart.current.top + panStart.current.y - event.clientY;}
+  }
+
+  function handleCanvasPointerUp() {
+    panStart.current = null;
+  }
+
+  function handleCanvasWheel(event) {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    setZoom((current) => Math.min(150, Math.max(50, current + (event.deltaY < 0 ? 10 : -10))));
+  }
+
+  return (
+    <section className="card tree-card">
+      <div className="tree-topline">
+        <div className="tree-summary" aria-label="Thống kê thành viên">
+          <span><i className="legend-dot living" /> Còn sống / chưa rõ</span>
+          <span><i className="legend-dot deceased" /> Đã khuất</span>
+          <b>{people.length} thành viên</b><b>{maleCount} nam</b><b>{femaleCount} nữ</b><b>{generations.length} thế hệ</b>
+        </div>
+        <div className="tree-actions"><button className="button subtle" onClick={onExport}>⇩ Xuất Excel</button><button className="button subtle" onClick={() => window.print()}>▣ In phả đồ</button></div>
+      </div>
+      <div className="tree-filters">
+        <label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
+        <label className="tree-select">Đời<select aria-label="Tìm theo đời" value={generationFilter} onChange={(event) => setGenerationFilter(event.target.value)}><option value="all">Tất cả</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label>
+        <label className="tree-select">Hiển thị đến<select aria-label="Độ sâu hiển thị" value={maxGeneration} onChange={(event) => setMaxGeneration(event.target.value)}><option value="all">Tất cả thế hệ</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label>
+        <div className="tree-view-switch" role="group" aria-label="Kiểu hiển thị">
+          <button type="button" className={view === "lineage" ? "selected" : ""} aria-pressed={view === "lineage"} onClick={() => setView("lineage")}>Theo dòng dõi</button>
+          <button type="button" className={view === "generation" ? "selected" : ""} aria-pressed={view === "generation"} onClick={() => setView("generation")}>Theo thế hệ</button>
+          <button type="button" className={view === "list" ? "selected" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>Danh sách</button>
+        </div>
+      </div>
+      {view === "lineage" ? <>
+        <div className="tree-toolbar">
+          <div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>＋</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); }}>Đặt lại</button></div>
+          <div className="tree-preferences">
+            <label><input type="checkbox" checked={hideSpouses} onChange={(event) => setHideSpouses(event.target.checked)} /> Ẩn hôn phối</label>
+            <label><input type="checkbox" checked={showConnectors} onChange={(event) => setShowConnectors(event.target.checked)} /> Hiện đường nối</label>
+          </div>
+          <div className="tree-branch-actions"><button className="button subtle" onClick={() => setCollapsed(Object.fromEntries(branchIds.map((id) => [id, true])))}>Thu gọn tất cả</button><button className="button subtle" onClick={() => setCollapsed({})}>Mở tất cả nhánh</button></div>
+        </div>
+        <div ref={canvasRef} className={`tree-canvas ${showConnectors ? "" : "no-connectors"}`} role="region" aria-label="Phả đồ tương tác" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel}>
+          <div className="tree-inner" style={{ zoom: zoom / 100 }}>
+            {visibleBranches.length ? <ul className="genealogy-tree">{visibleBranches.map((branch) => <TreeBranch key={branch.id} branch={branch} collapsed={collapsed} setCollapsed={setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
+          </div>
+        </div>
+      </> : view === "generation" ? <div className="generation-columns" aria-label="Thành viên theo thế hệ">
+        {generations.map((generation) => {
+          const members = filteredPeople.filter((person) => person.generation === generation);
+          if (!members.length) return null;
+          return <section className="generation-column" key={generation}>
+            <header><span>ĐỜI {generation}</span><b>{members.length}</b></header>
+            {members.map((person) => <button className="generation-person" key={person.id} onClick={() => onSelect(person)}>
+              <PersonAvatar person={person} />
+              <span><strong>{person.name}</strong><small>{person.branch || "Chưa phân chi"}</small></span>
+            </button>)}
+          </section>;
+        })}
+      </div> : <div className="tree-directory">
+        {filteredPeople.length ? <div className="responsive-table"><table><thead><tr><th>THÀNH VIÊN</th><th>ĐỜI</th><th>CHI / NHÁNH</th><th>NĂM SINH</th><th>TRẠNG THÁI</th></tr></thead><tbody>
+          {[...filteredPeople].sort((first, second) => first.generation - second.generation || first.name.localeCompare(second.name, "vi")).map((person) => <tr key={person.id}><td><button className="tree-directory-person" onClick={() => onSelect(person)}><PersonAvatar person={person} /><span><strong>{person.name}</strong><small>{person.relation || "Thành viên"}</small></span></button></td><td>Đời {person.generation}</td><td>{person.branch || "Chưa phân chi"}</td><td>{person.birth || "—"}</td><td>{person.death ? "Đã khuất" : "Còn sống / chưa rõ"}</td></tr>)}
+        </tbody></table></div> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
+      </div>}
+      <div className="tree-footnote"><span>ⓘ</span> {view === "lineage" ? "Dấu + mở rộng từng nhánh · Vuốt hoặc cuộn hai chiều · Dùng nút +/− để thu phóng · Chọn hồ sơ để xem chi tiết." : view === "generation" ? "Các thế hệ được sắp theo cột ngang; chọn một thành viên để mở hồ sơ và các mối quan hệ." : "Dữ liệu phả hệ được giữ nguyên; các bộ lọc chỉ thay đổi cách hiển thị."}</div>
+    </section>
+  );
+}
+
+function MembersPage({ people, allPeople, familyName, query, setQuery, filters, setFilters, onSelect, onExport, inputRef, onTemplate, canManage }) {
+  const byId = useMemo(() => new Map(allPeople.map(p => [p.id, p])), [allPeople]);
+  const [pageSize, setPageSize] = useState(20);
+  const [currentPage, setCurrentPage] = useState(0);
+  const branches = [...new Set(allPeople.map((person) => person.branch || "Chưa phân chi"))].sort((a, b) => a.localeCompare(b, "vi"));
+  const locations = [...new Set(allPeople.map((person) => person.address || "Chưa cập nhật"))].sort((a, b) => a.localeCompare(b, "vi"));
+  const pageCount = Math.max(1, Math.ceil(people.length / pageSize));
+  const page = Math.min(currentPage, pageCount - 1);
+  const pageStart = page * pageSize;
+  const visiblePeople = people.slice(pageStart, pageStart + pageSize);
+
+  useEffect(() => setCurrentPage(0), [query, filters.generation, filters.gender, filters.status, filters.branch, filters.location]);
+
+  function getParents(person, gender) {
+    return (person.parentIds || [])
+      .map((id) => byId.get(id))
+      .find((parent) => parent?.gender === gender);
+  }
+
+  return <div className="members-page">
+    <div className="members-page-toolbar">
+      <label className="family-tree-select"><span className="visually-hidden">Chọn phả đồ</span><select value={familyName} onChange={() => {}} disabled><option value={familyName}>{`Phả đồ ${familyName.replace(/^Dòng họ\s+/i, "Họ ")}`}</option></select></label>
+      <div className="members-export-actions">
+        {canManage && <button className="button subtle" onClick={onTemplate}>▧ Tải mẫu Excel (CSV)</button>}
+        <button className="button subtle" onClick={onExport}>▣ Xuất Excel (CSV)</button>
+        {canManage && <button className="button primary" onClick={() => inputRef.current?.click()}>⇧ Nhập từ Excel / CSV</button>}
+      </div>
+    </div>
+    <section className="card members-table-card">
+      <div className="members-table-toolbar">
+        <label className="member-page-size">Hiển thị<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setCurrentPage(0); }}><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>dòng</label>
+        <div className="member-table-filters">
+          <details className="member-extra-filters"><summary aria-label="Bộ lọc khác" title="Bộ lọc khác">☷</summary><div>
+            <label>Đời<select value={filters.generation} onChange={(event) => setFilters({ ...filters, generation: event.target.value })}><option value="all">Tất cả các đời</option>{[...new Set(allPeople.map((person) => person.generation))].sort((a, b) => a - b).map((generation) => <option value={generation} key={generation}>Đời {generation}</option>)}</select></label>
+            <label>Trạng thái<select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}><option value="all">Mọi trạng thái</option><option value="alive">Còn sống / chưa rõ</option><option value="deceased">Đã khuất</option></select></label>
+            <label>Chi / nhánh<select value={filters.branch} onChange={(event) => setFilters({ ...filters, branch: event.target.value })}><option value="all">Tất cả chi</option>{branches.map((branch) => <option value={branch} key={branch}>{branch}</option>)}</select></label>
+            <label>Quê quán / nơi ở<select value={filters.location} onChange={(event) => setFilters({ ...filters, location: event.target.value })}><option value="all">Mọi địa điểm</option>{locations.map((location) => <option value={location} key={location}>{location}</option>)}</select></label>
+          </div></details>
+          <select aria-label="Lọc theo giới tính" value={filters.gender} onChange={(event) => setFilters({ ...filters, gender: event.target.value })}><option value="all">Tất cả giới tính</option><option value="male">Nam</option><option value="female">Nữ</option></select>
+          <label className="search-field"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên, chi họ, quê quán…" /></label>
+        </div>
+      </div>
+      <div className="responsive-table members-responsive-table"><table className="members-table"><thead><tr><th>HỌ VÀ TÊN</th><th>GIỚI TÍNH</th><th>ĐỜI</th><th>THÂN PHỤ</th><th>THÂN MẪU</th><th>HÔN PHỐI</th><th>SINH</th><th>TÌNH TRẠNG</th><th>THAO TÁC</th></tr></thead>
+        <tbody>{visiblePeople.map((person) => {
+          const father = getParents(person, "male");
+          const mother = getParents(person, "female");
+          const spouse = byId.get(person.spouseId) || allPeople.find((member) => member.spouseId === person.id);
+          return <tr key={person.id} onClick={() => onSelect(person)}>
+            <td><span className="table-person member-name-cell"><PersonAvatar person={person} /><span><strong>{person.name}</strong><small>{person.relation || "Thành viên"}</small></span></span></td>
+            <td><span className={`member-gender ${person.gender === "female" ? "female" : ""}`}>{person.gender === "female" ? "Nữ" : "Nam"}</span></td>
+            <td>{person.generation}</td><td>{father?.name || "—"}</td><td>{mother?.name || "—"}</td><td>{spouse?.name || "—"}</td>
+            <td>{person.birth || "—"}</td><td><span className={`member-status ${person.death ? "deceased" : "living"}`}>{person.death ? `Mất năm ${person.death}` : "Còn sống / chưa rõ"}</span></td>
+            <td><button className="row-more" title={`Xem hồ sơ ${person.name}`} onClick={(event) => { event.stopPropagation(); onSelect(person); }}>···</button></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <div className="members-table-footer"><span>Hiển thị <strong>{people.length ? pageStart + 1 : 0}–{Math.min(pageStart + pageSize, people.length)}</strong> trên tổng số <strong>{people.length}</strong> thành viên</span><div><button disabled={page === 0} onClick={() => setCurrentPage((value) => Math.max(0, value - 1))} aria-label="Trang trước">‹</button><span>{page + 1} / {pageCount}</span><button disabled={page >= pageCount - 1} onClick={() => setCurrentPage((value) => value + 1)} aria-label="Trang sau">›</button></div></div>
+    </section>
+  </div>;
+}
+
+const portraitPalettes = [
+  { background: "#d8c9ae", skin: "#c58d68", hair: "#392e2a", clothing: "#35464b", collar: "#e7d6b7" },
+  { background: "#c9d1c2", skin: "#dfb18a", hair: "#4b3730", clothing: "#5b4940", collar: "#eadfcd" },
+  { background: "#d8c4c0", skin: "#a96f53", hair: "#282625", clothing: "#39434f", collar: "#e5d7c5" },
+  { background: "#c7d0d5", skin: "#e1b992", hair: "#55463b", clothing: "#405c58", collar: "#e8dfd0" },
+  { background: "#dfd4b8", skin: "#bd8060", hair: "#332d2a", clothing: "#6b403b", collar: "#efe2c8" },
+  { background: "#cfc8ba", skin: "#d5a77f", hair: "#69605a", clothing: "#454c55", collar: "#e5d9c4" }
+];
+
+function PersonPortrait({ person }) {
+  const seed = [...`${person.id || ""}${person.name || ""}`].reduce((total, character) => total + character.charCodeAt(0), 0);
+  const palette = portraitPalettes[seed % portraitPalettes.length];
+  const female = person.gender === "female";
+  const hair = Number(person.generation) <= 3 && seed % 3 === 0 ? "#85817a" : palette.hair;
+  const hairPaths = female
+    ? [
+      "M19.5 24c.5-9 5.2-14 12.5-14s12 5 12.5 14c-4-2-6.5-5-8-8-4 4-9.5 6-17 8z",
+      "M19 24c1-8 5-13 13-13 7 0 12 5 13 13-3-1-6-4-8-7-4 4-10 6-18 7z",
+      "M19.5 25c-1-9 4-15 12.5-15s13 6 12.5 15c-4-3-8-5-11-8-3 4-7 6-14 8z"
+    ]
+    : [
+      "M19.5 24c0-9.5 4.8-15 12.5-15s12.5 5.5 12.5 15c-4.5-3-8.5-5-12.5-5-3.5 3-7.5 4.5-12.5 5z",
+      "M19 24c1-10 5-15 13-15 7 0 11 5 13 14-4-1-7-3-10-6-4 4-9 6-16 7z",
+      "M20 24c-1-8 3-15 12-15 9 0 13 7 12 15-3-2-5-4-7-7-5 5-10 7-17 7z"
+    ];
+
+  return <svg viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" fill={palette.background} />
+    <circle cx="51" cy="12" r="13" fill="#fff8e9" opacity=".16" />
+    <path d="M5 64c1-13 10-21 27-21s26 8 27 21" fill={palette.clothing} />
+    <path d="m22 45 10 10 10-10 5 3-8 16H25l-8-16z" fill={palette.collar} />
+    <path d="M26 36h12v12H26z" fill={palette.skin} />
+    {female && <path d="M18 27c-2-12 4-20 14-20s17 8 14 20l-1 17-6 6-1-21c-6 4-14 4-20 1v20l-5-6z" fill={hair} />}
+    <ellipse cx="20.5" cy="29" rx="3" ry="4.3" fill={palette.skin} />
+    <ellipse cx="43.5" cy="29" rx="3" ry="4.3" fill={palette.skin} />
+    <ellipse cx="32" cy="28" rx={11.5 + seed % 3 * 0.5} ry="15" fill={palette.skin} />
+    <path d={hairPaths[seed % hairPaths.length]} fill={hair} />
+    <path d="M25 26.5h3m8 0h3" stroke="#382d29" strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="27" cy="29" r="1" fill="#342b27" />
+    <circle cx="37" cy="29" r="1" fill="#342b27" />
+    {seed % 7 === 0 && <g fill="none" stroke="#594a3e" strokeWidth=".9"><circle cx="27" cy="29" r="3.2" /><circle cx="37" cy="29" r="3.2" /><path d="M30.2 29h3.6" /></g>}
+    {female && seed % 2 === 0 && <g fill="#c6a45e"><circle cx="20.5" cy="34" r=".8" /><circle cx="43.5" cy="34" r=".8" /></g>}
+    <path d="m32 30 1.5 4h-3M29 37c2 1.5 4 1.5 6 0" fill="none" stroke="#815646" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="m25 46 7 6 7-6" fill="none" stroke="#fff9ed" strokeOpacity=".5" strokeWidth="1" />
+  </svg>;
+}
+
+function PersonAvatar({ person, className = "" }) {
+  const genderClass = person.gender === "female" ? "female" : "";
+  const classes = `avatar ${genderClass} ${className}`.trim();
+  const initial = person.name.split(" ").at(-1).charAt(0);
+  return person.photo
+    ? <img className={`${classes} person-photo-avatar`} src={person.photo} alt={`Ảnh ${person.name}`} />
+    : <span className={`${classes} portrait-avatar`} aria-label={`Chân dung minh họa ${person.name}`}><PersonPortrait person={person} /><span className="visually-hidden">{initial}</span></span>;
+}
+
+function PersonPhotoField({ defaultValue = "", person }) {
+  const [photo, setPhoto] = useState(defaultValue);
+  const [error, setError] = useState("");
+  const inputRef = useRef(null);
+
+  function readPhoto(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.type)) {
+      setError("Ảnh phải có định dạng JPG, PNG, WebP hoặc GIF.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Ảnh không được vượt quá 2 MB.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        setError("Không đọc được tệp ảnh.");
+        return;
+      }
+      setPhoto(reader.result);
+      setError("");
+    };
+    reader.onerror = () => setError("Không đọc được tệp ảnh.");
+    reader.readAsDataURL(file);
+  }
+
+  return <div className="person-photo-field">
+    <div className="person-photo-preview">{photo ? <img src={photo} alt="Ảnh đại diện xem trước" /> : person ? <PersonAvatar person={person} className="person-photo-preview-avatar" /> : <span>＋</span>}</div>
+    <div className="person-photo-controls">
+      <strong>Ảnh đại diện</strong><small>JPG, PNG, WebP hoặc GIF · tối đa 2 MB</small>
+      <div><label className="photo-file-button">Chọn ảnh<input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={readPhoto} /></label>{photo && <button type="button" className="text-button" onClick={() => { setPhoto(""); setError(""); if (inputRef.current) inputRef.current.value = ""; }}>Gỡ ảnh</button>}</div>
+      {error && <small className="photo-error" role="alert">{error}</small>}
+    </div>
+    <input type="hidden" name="photo" value={photo} readOnly />
+  </div>;
+}
+
+function PersonFormFields({ person, family }) {
+  const parents = family.people.filter((member) => person?.parentIds?.includes(member.id));
+  const father = parents.find((member) => member.gender === "male");
+  const mother = parents.find((member) => member.gender === "female");
+  const candidates = family.people.filter((member) => member.id !== person?.id);
+  const existingSpouse = candidates.find((member) => member.id === person?.spouseId) || candidates.find((member) => member.spouseId === person?.id);
+  const [gender, setGender] = useState(person?.gender || "male");
+  const [spouseId, setSpouseId] = useState(existingSpouse?.id || "");
+  const [province, setProvince] = useState(person?.province || "");
+  const spouseCandidates = candidates.filter((member) => member.gender !== gender);
+  const generationCount = Math.max(10, ...family.people.map((member) => member.generation + 1));
+
+  function personLabel(member) {
+    const parts = [member.name, `Đời ${member.generation}`];
+    if (member.birth) parts.push(member.birth);
+    if (member.death) parts.push(`Mất ${member.death}`);
+    if (member.branch) parts.push(member.branch);
+    return parts.join(" · ");
+  }
+
+  return <div className="person-form-fields">
+    <PersonPhotoField key={person?.id || "new-person"} person={person} defaultValue={person?.photo || ""} />
+    <label className="form-label">Họ và tên *<input name="name" required defaultValue={person?.name || ""} placeholder="Nguyễn Văn…" /></label>
+    <div className="form-columns">
+      <label className="form-label">Giới tính<select name="gender" value={gender} onChange={(event) => { setGender(event.target.value); if (family.people.find((member) => member.id === spouseId)?.gender === event.target.value) setSpouseId(""); }}><option value="male">Nam</option><option value="female">Nữ</option></select></label>
+      <label className="form-label">Đời thứ<select name="generation" defaultValue={person?.generation || 1}>{Array.from({ length: generationCount }, (_, index) => index + 1).map((number) => <option key={number} value={number}>{number}</option>)}</select></label>
+    </div>
+    <div className="form-columns">
+      <label className="form-label">Năm sinh<input name="birth" defaultValue={person?.birth || ""} placeholder="Ví dụ: 1888" /></label>
+      <label className="form-label">Năm mất<input name="death" defaultValue={person?.death || ""} placeholder="Để trống nếu còn sống" /></label>
+    </div>
+    <div className="form-columns">
+      <label className="form-label">Quan hệ<input name="relation" defaultValue={person?.relation || ""} placeholder="Trưởng nam, con gái…" /></label>
+      <label className="form-label">Chi / nhánh<input name="branch" defaultValue={person?.branch || ""} placeholder="Chi trưởng" /></label>
+    </div>
+    <div className="person-relationships">
+      <label className="form-label">Thân phụ<select name="fatherId" defaultValue={father?.id || ""}><option value="">Chưa cập nhật</option>{candidates.filter((member) => member.gender === "male").map((member) => <option key={member.id} value={member.id}>{personLabel(member)}</option>)}</select></label>
+      <label className="form-label">Thân mẫu<select name="motherId" defaultValue={mother?.id || ""}><option value="">Chưa cập nhật</option>{candidates.filter((member) => member.gender === "female").map((member) => <option key={member.id} value={member.id}>{personLabel(member)}</option>)}</select></label>
+      <label className="form-label">Hôn phối (khác giới)<select name="spouseId" value={spouseId} onChange={(event) => setSpouseId(event.target.value)}><option value="">Chưa cập nhật</option>{spouseCandidates.map((member) => <option key={member.id} value={member.id}>{personLabel(member)}</option>)}</select></label>
+    </div>
+    <label className="form-label">Địa chỉ / quê quán<input name="address" defaultValue={person?.address || ""} placeholder="Quê quán hoặc nơi ở" onBlur={(event) => { if (!province) { const match = matchProvince(event.target.value); if (match) setProvince(match.key); } }} /></label>
+    <label className="form-label">Tỉnh/thành phố (hiển thị trên bản đồ quê quán)<select name="province" value={province} onChange={(event) => setProvince(event.target.value)}><option value="">Chưa xác định</option>{PROVINCES.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}</select></label>
+    <label className="form-label">Tiểu sử<textarea name="bio" rows="4" defaultValue={person?.bio || ""} placeholder="Thông tin, công trạng hoặc ghi chú về thành viên…" /></label>
+  </div>;
+}
+
+function ImportPage({ inputRef, onFile, onTemplate, onExport, importResult, busy, count }) {
+  return <div className="import-layout"><section className="card import-main"><div className="import-title"><span className="import-icon">⇅</span><div><h2>Nhập thành viên từ bảng tính</h2><p>Mở và lưu tệp CSV bằng Excel hoặc Google Sheets.</p></div></div><div className="import-steps"><div><b>01</b><span><strong>Tải tệp mẫu</strong><small>Dùng đúng tên cột để hệ thống nhận diện dữ liệu.</small></span><button className="button subtle" onClick={onTemplate}>⇩ Tải mẫu CSV</button></div><div><b>02</b><span><strong>Điền thông tin</strong><small>Bắt buộc: Họ tên. Các trường khác có thể để trống.</small></span></div><div><b>03</b><span><strong>Tải lên và kiểm tra</strong><small>Dữ liệu chỉ được thêm khi toàn bộ dòng hợp lệ.</small></span></div></div><button className="upload-zone" onClick={() => inputRef.current?.click()}><span>⇧</span><strong>{busy ? "Đang kiểm tra tệp…" : "Chọn tệp CSV để tải lên"}</strong><small>Kéo thả tệp vào đây hoặc bấm để duyệt · CSV UTF-8</small></button>{importResult && <div className={`import-result ${importResult.startsWith("Đã nhập") ? "success" : "failure"}`}>{importResult}</div>}</section><aside className="import-aside"><section className="card import-info"><span className="eyebrow">DỮ LIỆU HIỆN TẠI</span><strong>{count} <small>thành viên</small></strong><p>Nhập dữ liệu sẽ thêm hồ sơ mới vào danh sách, không xóa dữ liệu đang có.</p><button className="button subtle full-width" onClick={onExport}>⇩ Sao lưu danh sách hiện tại</button></section><section className="card import-info"><h3>Các cột trong tệp mẫu</h3><div className="column-list">{["Họ tên (bắt buộc)", "Giới tính", "Đời", "Quan hệ", "Năm sinh", "Năm mất", "Chi"].map((item) => <span key={item}>✓ <small>{item}</small></span>)}</div></section><div className="privacy-note">ⓘ Tệp được xử lý trong phiên demo này. Hãy kiểm tra kỹ danh sách trước khi dùng cho dữ liệu chính thức.</div></aside></div>;
+}
+
+function MemberContributionPage({ onNotice, onBrowse }) {
+  const [submitted, setSubmitted] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    setSending(true);
+    try {
+      const response = await fetch("/api/member/contributions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values)
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể gửi câu chuyện.");
+      form.reset();
+      setSubmitted(v=>v+1);
+      onNotice("Câu chuyện đã được gửi để Ban quản trị xét duyệt.");
+    } catch (cause) {
+      setError(cause.message);
+    } finally { setSending(false); }
+  }
+
+  return <section className="card contribution-card">
+    <span className="eyebrow">KÝ ỨC & PHẢ KÝ</span>
+    <h2>Chia sẻ câu chuyện của gia đình</h2>
+    <p>Nội dung chỉ được đăng lên trang công khai sau khi Ban quản trị duyệt.</p>
+    {submitted > 0 && <div className="public-form-message success" role="status">Đã gửi thành công. Bạn có thể gửi thêm một câu chuyện khác.</div>}
+    {error && <div className="public-form-message error" role="alert">{error}</div>}
+    <form onSubmit={submit}>
+      <label className="form-label">Tiêu đề *<input name="title" required maxLength="160" placeholder="Ví dụ: Ký ức ngày giỗ ở từ đường" /></label>
+      <label className="form-label">Câu chuyện *<textarea name="story" required rows="8" maxLength="10000" placeholder="Ghi lại câu chuyện, kỷ niệm hoặc tư liệu gia đình…" /></label>
+      <button className="button primary" disabled={sending}>{sending ? "Đang gửi…" : "Gửi để xét duyệt"}</button>
+    </form>
+    <MyStories refresh={submitted} /><p>Bài đã duyệt xuất hiện tại Bài viết và Website → Ký ức & Phả ký.</p><button className="button subtle" onClick={onBrowse}>Xem bài viết đã đăng</button>
+  </section>;
+}
+
+function DiscussionPage() {
+  const [discussions, setDiscussions] = useState([]);
+  const [activeReply, setActiveReply] = useState(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    fetch("/api/member/discussions")
+      .then(async (response) => {
+        const result = await readJson(response);
+        if (!response.ok) throw new Error(result.error || "Không tải được chủ đề trao đổi.");
+        setDiscussions(result);
+      })
+      .catch((cause) => setError(cause.message));
+  }, []);
+
+  async function createDiscussion(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    setError("");
+    try {
+      const response = await fetch("/api/member/discussions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values)
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể tạo chủ đề.");
+      setDiscussions((current) => [result, ...current]);
+      form.reset();
+      setNotice("Đã tạo chủ đề trao đổi.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function replyToDiscussion(event, discussion) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = new FormData(form).get("body");
+    setError("");
+    try {
+      const response = await fetch(`/api/member/discussions/${discussion.id}/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body })
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể gửi phản hồi.");
+      setDiscussions((current) => current.map((item) => item.id === discussion.id ? { ...item, replies: [...item.replies, result] } : item));
+      form.reset();
+      setActiveReply(null);
+      setNotice("Đã gửi phản hồi.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  return <div className="discussion-layout">
+    <section className="card discussion-compose">
+      <span className="eyebrow">TRAO ĐỔI NỘI BỘ</span><h2>Mở chủ đề mới</h2>
+      <p>Chỉ thành viên đã đăng nhập mới xem và trả lời được các chủ đề.</p>
+      <form onSubmit={createDiscussion}>
+        <label className="form-label">Tiêu đề *<input name="title" required maxLength="180" placeholder="Ví dụ: Xin xác minh mối liên hệ của chi…" /></label>
+        <label className="form-label">Nội dung *<textarea name="body" required rows="4" maxLength="5000" /></label>
+        <button className="button primary">Đăng chủ đề</button>
+      </form>
+    </section>
+    <section className="discussion-list">
+      {error && <div className="public-form-message error" role="alert">{error}</div>}
+      {notice && <div className="public-form-message success" role="status">{notice}</div>}
+      {!discussions.length ? <EmptyState icon="?" title="Chưa có chủ đề trao đổi" description="Mở chủ đề đầu tiên để bắt đầu hỏi đáp trong dòng họ." /> : discussions.map((discussion) => <article className="card discussion-card" key={discussion.id}>
+        <div className="discussion-author"><span className="tiny-avatar">{discussion.author.charAt(0)}</span><span><strong>{discussion.author}</strong><small>{new Date(discussion.createdAt).toLocaleString("vi-VN")}</small></span></div>
+        <h3>{discussion.title}</h3><p>{discussion.body}</p>
+        <div className="discussion-replies"><strong>{discussion.replies.length} phản hồi</strong>{discussion.replies.map((reply) => <div className="discussion-reply" key={reply.id}><b>{reply.author}</b><time>{new Date(reply.createdAt).toLocaleString("vi-VN")}</time><p>{reply.body}</p></div>)}</div>
+        {activeReply === discussion.id ? <form className="discussion-reply-form" onSubmit={(event) => replyToDiscussion(event, discussion)}><label className="form-label">Phản hồi<textarea name="body" required rows="3" maxLength="3000" /></label><div><button className="button subtle" type="button" onClick={() => setActiveReply(null)}>Hủy</button><button className="button primary">Gửi phản hồi</button></div></form> : <button className="text-button" onClick={() => setActiveReply(discussion.id)}>Trả lời chủ đề →</button>}
+      </article>)}
+    </section>
+  </div>;
+}
+
+function TimelinePage({ events, posts }) {
+  const entries = [
+    ...events.map((event) => ({ id: event.id, title: event.title, category: event.lunar ? "Sự kiện âm lịch" : "Sự kiện", date: event.date, detail: event.description || event.location || "" })),
+    ...posts.filter((post) => post.status === "Đã đăng").map((post) => ({ id: post.id, title: post.title, category: post.category || "Phả ký", date: post.date, detail: post.excerpt || "" }))
+  ].sort((first, second) => (parseEventDate(second.date)?.getTime() || 0) - (parseEventDate(first.date)?.getTime() || 0));
+  return <section className="card lineage-timeline">
+    <div className="card-heading"><div><span className="eyebrow">DÒNG THỜI GIAN</span><h2>Nhật ký thế hệ</h2><p>Các sự kiện và bài viết đã được ghi nhận trong gia phả.</p></div></div>
+    {entries.length ? <div className="timeline-list">{entries.map((entry) => <article className="timeline-entry" key={`${entry.category}-${entry.id}`}><span className="timeline-mark" /><div><span className="eyebrow">{entry.category}</span><h3>{entry.title}</h3><time>{entry.date}</time>{entry.detail && <p>{entry.detail}</p>}</div></article>)}</div> : <EmptyState icon="◷" title="Chưa có mục nhật ký" description="Sự kiện và bài viết được duyệt sẽ xuất hiện tại đây." />}
+  </section>;
+}
+
+
+function InboxPage({ messages, onSelect }) {
+  return <section className="card inbox-card"><div className="inbox-toolbar"><div><strong>Hòm thư đến</strong><span>{messages.filter((message) => !message.read).length} chưa đọc</span></div></div>{messages.length ? messages.map((message) => <button className={`message-row ${message.read ? "" : "unread"}`} key={message.id} onClick={() => onSelect(message)}><span className="message-avatar">{message.name.charAt(0)}</span><span className="message-content"><strong>{message.name}</strong><b>{message.subject}</b><small>{message.text}</small></span><time>{message.date}</time><i className={message.read ? "read-dot" : "unread-dot"} /></button>) : <EmptyState icon="✉" title="Chưa có lời nhắn" description="Lời nhắn gửi từ biểu mẫu liên hệ công khai sẽ xuất hiện tại đây." />}</section>;
+}
+
+function WebsitePage({ family, theme, setTheme, siteName, setSiteName, siteIntro, setSiteIntro, templeAddress, setTempleAddress, menuItems, setMenuItems, customDomain, setCustomDomain, onPreview, onSave }) {
+  return <div className="website-layout"><div className="website-main"><section className="card settings-card"><div className="settings-title"><span className="settings-icon">⌘</span><div><h2>Thông tin trang chủ</h2><p>Giới thiệu dòng họ với con cháu và khách ghé thăm.</p></div></div><label className="form-label">Tên website<input value={siteName} onChange={(event) => setSiteName(event.target.value)} /></label><label className="form-label">Lời giới thiệu<textarea rows="3" value={siteIntro} onChange={(event) => setSiteIntro(event.target.value)} /></label><label className="form-label">Địa chỉ nhà thờ / từ đường<input value={templeAddress} onChange={(event) => setTempleAddress(event.target.value)} placeholder="Nhập địa chỉ để hiển thị trên trang liên hệ" /></label></section><section className="card settings-card"><div className="settings-title"><span className="settings-icon">◈</span><div><h2>Giao diện website</h2><p>Chọn phong cách hiển thị phù hợp với dòng họ.</p></div></div><div className="theme-grid">{themes.map((item) => <button className={`theme-option ${theme === item.id ? "chosen" : ""}`} key={item.id} onClick={() => setTheme(item.id)}><span style={{ background: item.color }}><i /><i /><i /></span><strong>{item.name}</strong>{theme === item.id && <b>✓</b>}</button>)}</div></section><section className="card settings-card"><div className="settings-title"><span className="settings-icon">☷</span><div><h2>Điều hướng website</h2><p>Sắp xếp menu hiển thị cho người xem.</p></div></div><div className="editable-menu">{menuItems.map((item, index) => <div className="menu-line" key={item}><span>⠿</span><strong>{item}</strong><span className="menu-position">{index + 1}</span><button onClick={() => setMenuItems((current) => current.filter((entry) => entry !== item))}>×</button></div>)}<button className="text-button" onClick={() => setMenuItems((current) => [...current, `Trang mới ${current.length + 1}`])}>＋ Thêm mục menu</button></div></section><section className="card settings-card"><div className="settings-title"><span className="settings-icon">◎</span><div><h2>Tên miền riêng</h2><p>Dùng địa chỉ riêng để con cháu dễ tìm thấy website.</p></div></div><div className="domain-row"><input value={customDomain} onChange={(event) => setCustomDomain(event.target.value)} placeholder="vidu: giaphaho.nguyen.vn" /><button className="button subtle" onClick={onSave}>Lưu tên miền</button></div><small className="field-hint">Chứng chỉ HTTPS và DNS cần được cấu hình ở môi trường triển khai.</small></section><BackupCard /></div><aside className="website-aside"><section className="card preview-card"><div className="preview-top"><span>PREVIEW WEBSITE</span><button onClick={onPreview}>↗</button></div><div className="preview-cover" style={{ background: `linear-gradient(135deg, ${themes.find((item) => item.id === theme)?.color}, #46362e)` }}><span>UỐNG NƯỚC NHỚ NGUỒN</span><strong>{siteName}</strong></div><div className="preview-menu">{menuItems.slice(0, 4).map((item) => <span key={item}>{item}</span>)}</div><p>{siteIntro}</p><div className="preview-stats"><span><b>{family.people.length}</b> thành viên</span><span><b>{new Set(family.people.map((person) => person.generation)).size}</b> thế hệ</span></div><button className="button primary full-width" onClick={onPreview}>Xem website công khai →</button></section><div className="privacy-note">Cấu hình giao diện, lời giới thiệu và địa chỉ từ đường được lưu trực tiếp vào cơ sở dữ liệu máy chủ. Tên miền riêng vẫn cần cấu hình DNS và HTTPS khi triển khai.</div></aside><div className="settings-footer"><span>Nhớ lưu thay đổi trước khi rời trang.</span><button className="button primary" onClick={onSave}>Lưu cấu hình</button></div></div>;
+}
+
+function AdminsPage({ onNotice, currentUserId }) {
+  const [accounts, setAccounts] = useState([]);
+  const [error, setError] = useState("");
+  const [tempPassword, setTempPassword] = useState(null);
+
+  useEffect(() => {
+    fetch("/api/admin/users")
+      .then(async (response) => {
+        const result = await readJson(response);
+        if (!response.ok) throw new Error(result.error || "Không tải được tài khoản.");
+        setAccounts(result);
+      })
+      .catch((cause) => setError(cause.message));
+  }, []);
+
+  async function changeRole(account, role) {
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/users/${account.id}/role`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role })
+      });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể đổi vai trò.");
+      setAccounts((current) => current.map((item) => item.id === result.id ? result : item));
+      onNotice("Đã cập nhật vai trò tài khoản.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function resetPassword(account) {
+    if (!window.confirm(`Cấp mật khẩu tạm cho ${account.name}? Họ sẽ bị đăng xuất mọi nơi và phải đổi mật khẩu ngay lần đăng nhập sau.`)) return;
+    setError("");
+    setTempPassword(null);
+    try {
+      const response = await fetch(`/api/admin/users/${account.id}/reset-password`, { method: "POST" });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể cấp mật khẩu tạm.");
+      setTempPassword(result);
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function disableAccount(account) {
+    if (!window.confirm(`Vô hiệu hóa tài khoản ${account.email}?`)) return;
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/users/${account.id}`, { method: "DELETE" });
+      const result = response.status === 204 ? null : await readJson(response);
+      if (!response.ok) throw new Error(result?.error || "Không thể vô hiệu hóa tài khoản.");
+      setAccounts((current) => current.map((item) => item.id === account.id ? {...item, status: "disabled"} : item));
+      onNotice("Đã vô hiệu hóa tài khoản.");
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
+  async function createAccount(event) {
+    event.preventDefault(); setError(""); setTempPassword(null);
+    const form = event.currentTarget;
+    try {
+      const response = await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error);
+      const { temporaryPassword, ...account } = result;
+      setAccounts(current => [...current, account]); setTempPassword(result); form.reset();
+    } catch (cause) { setError(cause.message); }
+  }
+  async function unlockAccount(account) {
+    try {
+      const response = await fetch(`/api/admin/users/${account.id}/unlock`, { method: "POST" });
+      const result = await readJson(response); if (!response.ok) throw new Error(result.error);
+      setAccounts(current => current.map(item => item.id === result.id ? result : item));
+    } catch (cause) { setError(cause.message); }
+  }
+  return <section className="card admins-card">
+    <div className="admins-intro"><span className="admin-shield">♧</span><div><h2>Quản lý tài khoản được duyệt</h2><p>Chỉ quản trị viên mới có thể thay đổi quyền truy cập nội bộ.</p></div></div>
+    {error && <div className="inline-error">{error}</div>}
+    <form className="account-create" onSubmit={createAccount}><h3>Tạo tài khoản</h3><label>Họ tên <input name="name" required minLength={2}/></label> <label>Email <input name="email" type="email" required/></label> <label>Vai trò <select name="role"><option value="member">Thành viên</option><option value="admin">Quản trị viên</option></select></label> <button className="button primary">Tạo tài khoản</button></form>
+    {tempPassword && <TemporaryPasswordPanel result={tempPassword} onClose={() => setTempPassword(null)} />}
+    <div className="responsive-table"><table><thead><tr><th>TÀI KHOẢN</th><th>VAI TRÒ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody>
+      {accounts.map((account) => <tr key={account.id}><td><span className="table-person"><span className="avatar">{account.name.charAt(0)}</span><span><strong>{account.name}</strong><small>{account.email}</small></span></span></td><td><select aria-label={`Vai trò của ${account.name}`} disabled={account.status !== "active" || account.id === currentUserId} value={account.role} onChange={(event) => changeRole(account, event.target.value)}><option value="member">Thành viên</option><option value="admin">Quản trị viên</option></select></td><td><span>{account.status === "disabled" ? "Đã khóa" : "Đang hoạt động"}</span><small>Đăng nhập: {account.lastLoginAt ? new Date(account.lastLoginAt).toLocaleString("vi-VN") : "Chưa ghi nhận"}</small></td><td><span className="table-actions">{account.status === "active" && account.id !== currentUserId && <button className="button subtle" onClick={() => resetPassword(account)}>Cấp mật khẩu tạm</button>}{account.id !== currentUserId && (account.status === "disabled" ? <button className="button subtle" onClick={() => unlockAccount(account)}>Mở khóa</button> : <button className="button danger" onClick={() => disableAccount(account)}>Khóa</button>)}</span></td></tr>)}
+      {!accounts.length && <tr><td colSpan="4">Chưa có tài khoản.</td></tr>}
+    </tbody></table></div>
+    <div className="role-notes"><h3>Quyền hạn</h3><div><strong>Quản trị viên</strong><span>Quản lý hồ sơ, bài viết, sự kiện, phân quyền và xét duyệt yêu cầu.</span></div><div><strong>Thành viên</strong><span>Xem phả đồ nội bộ, hồ sơ, sự kiện và gửi câu chuyện chờ duyệt.</span></div></div>
+    <div className="privacy-note">Tài khoản, phiên đăng nhập và dữ liệu dòng họ được lưu bền vững trong cơ sở dữ liệu SQLite của máy chủ. Khi triển khai thực tế, hãy bật HTTPS, cấu hình `APP_ORIGINS` và sao lưu tệp cơ sở dữ liệu định kỳ.</div>
+  </section>;
+}
+
+function AdminApprovalsPage({ onNotice, onError, onPublished }) {
+  const [requests, setRequests] = useState([]);
+  const [stories, setStories] = useState([]);
+  const [query,setQuery]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [loading, setLoading] = useState(true);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [requestResponse, storyResponse] = await Promise.all([
+        fetch("/api/admin/membership-requests"),
+        fetch("/api/admin/contributions")
+      ]);
+      const [requestResult, storyResult] = await Promise.all([requestResponse.json(), storyResponse.json()]);
+      if (!requestResponse.ok || !storyResponse.ok) throw new Error(requestResult.error || storyResult.error || "Không tải được danh sách xét duyệt.");
+      setRequests(requestResult);
+      setStories(storyResult);
+    } catch (cause) {
+      onError(cause.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function review(url, decision) {
+    if(busy || !window.confirm(decision.includes("từ chối") ? "Xác nhận từ chối?" : "Xác nhận duyệt yêu cầu?")) return;
+    setBusy(true);
+    try {
+      const response = await fetch(url, { method: "POST" });
+      const result = response.status === 204 ? null : await readJson(response);
+      if (!response.ok) throw new Error(result?.error || "Không thể cập nhật yêu cầu.");
+      if(result?.post) onPublished?.(result.post);
+      onNotice(decision);
+      await load();
+    } catch (cause) {
+      onError(cause.message);
+    } finally { setBusy(false); }
+  }
+
+  return <div className="approval-grid phase32-approvals">
+    <section className="card approval-card">
+      <div className="card-heading"><div><h2>Yêu cầu gia nhập</h2><p>Duyệt tài khoản trước khi xem dữ liệu nội bộ.</p></div><span className="task-count">{requests.length} chờ duyệt</span></div>
+      {loading ? <p>Đang tải…</p> : requests.length ? requests.map((request) => <article className="approval-row" key={request.id}><div><strong>{request.name}</strong><small>{request.email}</small><p>{request.reason || "Không kèm lời nhắn."}</p></div><div><button className="button primary" disabled={busy} onClick={() => review(`/api/admin/membership-requests/${request.id}/approve`, "Đã duyệt thành viên.")}>Duyệt</button><button className="button danger" disabled={busy} onClick={() => review(`/api/admin/membership-requests/${request.id}/reject`, "Đã từ chối yêu cầu.")}>Từ chối</button></div></article>) : <EmptyState icon="✓" title="Không còn yêu cầu" description="Yêu cầu gia nhập mới sẽ xuất hiện tại đây." />}
+    </section>
+    <section className="card approval-card">
+      <div className="card-heading"><div><h2>Câu chuyện chờ duyệt</h2><p>Chỉ nội dung được duyệt mới xuất hiện trên trang công khai.</p></div><span className="task-count">{stories.length} chờ duyệt</span></div>
+      <label className="form-label">Tìm câu chuyện<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tiêu đề hoặc người gửi" /></label>{loading ? <p>Đang tải…</p> : stories.length ? stories.filter(story=>(story.title+" "+story.name).toLowerCase().includes(query.toLowerCase())).map((story) => <article className="approval-row" key={story.id}><div><strong>{story.title}</strong><small>Gửi bởi {story.name} · {new Date(story.createdAt).toLocaleDateString("vi-VN")}</small><details><summary>Xem toàn bộ nội dung</summary><p>{story.story}</p></details></div><div><button className="button primary" disabled={busy} onClick={() => review(`/api/admin/contributions/${story.id}/approve`, "Đã duyệt và đăng câu chuyện.")}>Duyệt & đăng</button><button className="button danger" disabled={busy} onClick={() => review(`/api/admin/contributions/${story.id}/reject`, "Đã từ chối câu chuyện.")}>Từ chối</button></div></article>) : <EmptyState icon="文" title="Chưa có câu chuyện mới" description="Đóng góp từ thành viên sẽ được lưu tại đây." />}
+    </section>
+  </div>;
+}
+
+function ActivityPage({ activity, isAdmin }) {
+  const [filters, setFilters] = useState({actor:"",action:"",from:"",to:""});
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState({rows:[],total:0});
+  const [error, setError] = useState("");
+  const params = new URLSearchParams({...filters,page:String(page)}).toString();
+  useEffect(() => {
+    if (!isAdmin) return;
+    const controller = new AbortController(); setError("");
+    fetch(`/api/admin/activity?${params}`, {signal:controller.signal}).then(async r => { const body=await r.json(); if(!r.ok) throw new Error(body.error); setData(body); }).catch(e => {if(e.name!=="AbortError") setError(e.message);});
+    return () => controller.abort();
+  }, [isAdmin,params]);
+  if (isAdmin) return <section className="card activity-card"><h2>Nhật ký hoạt động</h2><div className="audit-filters">{Object.entries({actor:"Người thực hiện",action:"Hành động (từ khóa)",from:"Từ ngày (UTC)",to:"Đến ngày (UTC)"}).map(([key,label]) => <label key={key}>{label} <input type={key === "from" || key === "to" ? "date" : "text"} value={filters[key]} onChange={e=>{setFilters(old=>({...old,[key]:e.target.value}));setPage(1);}}/></label>)} <a href={`/api/admin/activity?${params}&format=csv`}>Xuất CSV</a></div>{error && <p role="alert">{error}</p>}{data.rows.map(entry=><div className="activity-row" key={entry.id}><span><strong>{entry.actor}</strong> {entry.action}<small>{new Date(entry.createdAt).toLocaleString("vi-VN")}</small></span></div>)}<button disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Trước</button> Trang {page} / {Math.max(1,Math.ceil(data.total/50))} <button disabled={page*50>=data.total} onClick={()=>setPage(p=>p+1)}>Sau</button></section>;
+
+  return <section className="card activity-card"><div className="card-heading"><div><h2>Lịch sử cập nhật</h2><p>Hoạt động gần đây trong không gian dòng họ.</p></div></div>{activity.length ? activity.map((entry) => <div className="activity-row" key={entry.id}><span className="activity-mark">↻</span><span><strong>{entry.actor}</strong> {entry.action}<small>{entry.createdAt ? new Date(entry.createdAt).toLocaleString("vi-VN") : entry.time}</small></span></div>) : <EmptyState icon="↻" title="Chưa có hoạt động" description="Các cập nhật trong không gian dòng họ sẽ được ghi lại tại đây." />}</section>;
+}
+
+function PersonRelationCard({ label, person, onSelect }) {
+  return <div className="person-relation-card">
+    <span className="person-relation-label">{label}</span>
+    {person ? <button className="person-relation-link" onClick={() => onSelect(person)} aria-label={`Mở hồ sơ ${person.name}`}>
+      <PersonAvatar person={person} />
+      <span><strong>{person.name}</strong><small>Đời thứ {person.generation}</small></span>
+      <b aria-hidden="true">↗</b>
+    </button> : <p className="person-relation-empty">Chưa cập nhật</p>}
+  </div>;
+}
+
+function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEdit, onNotice, onDelete, canManage }) {
+  const parents = people.filter((item) => person.parentIds?.includes(item.id));
+  const father = parents.find((item) => item.gender === "male");
+  const mother = parents.find((item) => item.gender === "female");
+  const spouse = people.find((item) => item.id === person.spouseId) || people.find((item) => item.spouseId === person.id);
+  const children = people
+    .filter((item) => item.parentIds?.includes(person.id))
+    .sort((first, second) => first.generation - second.generation || first.name.localeCompare(second.name, "vi"));
+  const shareProfile = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("member", person.id);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url.toString())
+        .then(() => onNotice("Đã sao chép đường dẫn hồ sơ."))
+        .catch(() => window.prompt("Sao chép đường dẫn hồ sơ:", url.toString()));
+    } else {
+      window.prompt("Sao chép đường dẫn hồ sơ:", url.toString());
+    }
+  };
+
+  return <>
+    <div className="person-profile-page">
+      <div className="person-profile-toolbar">
+        <button className="button subtle" onClick={onBack}>← Quay lại {returnTitle}</button>
+        <div>
+          <button className="button subtle" onClick={shareProfile}>↗ Chia sẻ hồ sơ</button>
+          {canManage && <><button className="button danger" onClick={onDelete}>Xóa hồ sơ</button><button className="button primary" onClick={onEdit}>Chỉnh sửa hồ sơ</button></>}
+        </div>
+      </div>
+      <header className="card person-profile-hero">
+        <div className="person-profile-portrait">
+          <PersonAvatar person={person} className="person-profile-avatar" />
+          {!person.photo && canManage && <button className="text-button" onClick={onEdit}>＋ Thêm ảnh</button>}
+        </div>
+        <div className="person-profile-intro">
+          <span className="eyebrow">HỒ SƠ THÀNH VIÊN · ĐỜI {person.generation}</span>
+          <h1>{person.name}</h1>
+          <p>{person.relation || "Thành viên"}{person.branch ? ` · ${person.branch}` : ""}</p>
+          <div className="person-profile-badges">
+            <span>{person.gender === "female" ? "Nữ" : "Nam"}</span>
+            <span>{person.death ? "Đã khuất" : "Còn sống / chưa rõ"}</span>
+          </div>
+        </div>
+      </header>
+      <div className="person-profile-grid">
+        <div className="person-profile-main">
+          <section className="card person-profile-section">
+            <div className="person-profile-section-heading"><div><span className="eyebrow">THÔNG TIN CÁ NHÂN</span><h2>Thông tin cơ bản</h2></div>{canManage && <button className="text-button" onClick={onEdit}>Chỉnh sửa</button>}</div>
+            <dl className="person-info-grid">
+              <div><dt>Giới tính</dt><dd>{person.gender === "female" ? "Nữ" : "Nam"}</dd></div>
+              <div><dt>Năm sinh</dt><dd>
+                {person.birth || (canManage ? <span className="text-button" onClick={onEdit}>Chưa cập nhật</span> : "Chưa cập nhật")}
+              </dd></div>
+              <div><dt>Năm mất</dt><dd>
+                {person.death || (canManage ? <span className="text-button" onClick={onEdit}>Còn sống / chưa rõ</span> : "Còn sống / chưa rõ")}
+              </dd></div>
+              <div><dt>Đời thứ</dt><dd>{person.generation}</dd></div>
+              <div><dt>Quan hệ</dt><dd>{person.relation || "Thành viên"}</dd></div>
+              <div><dt>Chi / nhánh</dt><dd>{person.branch || "Chưa phân chi"}</dd></div>
+              <div className="person-info-wide"><dt>Địa chỉ / quê quán</dt><dd>
+                {person.address || (canManage ? <span className="text-button" onClick={onEdit}>Chưa cập nhật</span> : "Chưa cập nhật")}
+              </dd></div>
+            </dl>
+          </section>
+          <section className="card person-profile-section">
+            <div className="person-profile-section-heading"><div><span className="eyebrow">TIỂU SỬ</span><h2>Cuộc đời và dấu ấn</h2></div>{person.bio && canManage && <button className="text-button" onClick={onEdit}>Chỉnh sửa</button>}</div>
+            {person.bio ? <p className="person-biography">{person.bio}</p> : <div className="person-bio-empty"><p>Chưa có thông tin tiểu sử cho hồ sơ này.</p>{canManage && <button className="button subtle" onClick={onEdit}>＋ Thêm tiểu sử</button>}</div>}
+          </section>
+        </div>
+        <aside className="person-profile-side">
+          <section className="card person-profile-section">
+            <div className="person-profile-section-heading"><div><span className="eyebrow">PHẢ HỆ</span><h2>Các mối quan hệ</h2></div></div>
+            <div className="person-relations-grid">
+              <PersonRelationCard label="Vợ / chồng" person={spouse} onSelect={onSelect} />
+              <div className="person-relation-card">
+                <span className="person-relation-label">Cha</span>
+                {father ? (
+                  <button className="person-relation-link" onClick={() => onSelect(father)}>
+                    {father.name}
+                    <b aria-hidden="true">↗</b>
+                  </button>
+                ) : (
+                  <button className="person-relation-link" onClick={onEdit} style={{ cursor: "pointer" }}>
+                    Chưa cập nhật
+                    <b aria-hidden="true">→</b>
+                  </button>
+                )}
+              </div>
+              <div className="person-relation-card">
+                <span className="person-relation-label">Mẹ</span>
+                {mother ? (
+                  <button className="person-relation-link" onClick={() => onSelect(mother)}>
+                    {mother.name}
+                    <b aria-hidden="true">↗</b>
+                  </button>
+                ) : (
+                  <button className="person-relation-link" onClick={onEdit} style={{ cursor: "pointer" }}>
+                    Chưa cập nhật
+                    <b aria-hidden="true">→</b>
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="person-children-heading"><h3>Con</h3><span>{children.length}</span></div>
+            {children.length ? <div className="person-children-list">{children.map((child) => <PersonRelationCard key={child.id} label={child.gender === "female" ? "Con gái" : "Con trai"} person={child} onSelect={onSelect} />)}</div> : <p className="person-relation-empty">Chưa cập nhật thông tin con.</p>}
+          </section>
+        </aside>
+      </div>
+    </div>
+  </>;
+}
+
+function ModalDialog({ modal, family, onClose, onPerson, onUpdatePerson, onEvent, onUpdateEvent, onEditEvent, onDeleteEvent, onPost, onAlbum }) {
+  const titles = { person: "Thêm thành viên", personEdit: "Chỉnh sửa hồ sơ thành viên", event: "Tạo sự kiện", eventEdit: "Chỉnh sửa sự kiện", post: "Viết bài mới", album: "Tạo album ảnh", message: modal.message?.subject };
+  if (modal.type === "message") return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className="modal message-modal"><div className="modal-header"><div><span className="eyebrow">LỜI NHẮN TỪ CON CHÁU</span><h2>{modal.message.subject}</h2></div><button className="close-button" onClick={onClose}>×</button></div><div className="message-sender"><span className="message-avatar">{modal.message.name.charAt(0)}</span><span><strong>{modal.message.name}</strong><small>{modal.message.date}</small></span></div><p className="message-full-text">{modal.message.text}</p><div className="modal-footer"><button className="button subtle" onClick={onClose}>Đóng</button><button className="button primary" onClick={() => { window.location.href = `mailto:?subject=${encodeURIComponent(`Phản hồi: ${modal.message.subject}`)}`; }}>Trả lời qua email</button></div></section></div>;
+  if (modal.type === "eventDetail") return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className="modal event-detail-modal"><div className="modal-header"><div><span className="eyebrow">CHI TIẾT SỰ KIỆN</span><h2>{modal.event.title}</h2></div><button className="close-button" onClick={onClose}>×</button></div><span className="event-detail-badge">{modal.event.lunar ? "Âm lịch" : "Dương lịch"}</span><dl className="event-detail-facts"><EventWhenFacts event={modal.event} /><div><dt>Địa điểm</dt><dd>{modal.event.location || "Chưa cập nhật"}</dd></div><div><dt>Nhắc lịch</dt><dd>{modal.event.reminder === false ? "Không nhắc" : "Trước sự kiện 7 ngày"}</dd></div></dl><div className="event-detail-description"><strong>Nội dung</strong><p>{modal.event.description || "Chưa có nội dung chi tiết cho sự kiện này."}</p></div><div className="modal-footer event-detail-actions">{modal.canManage && <button className="button danger" onClick={() => onDeleteEvent(modal.event)}>Xóa sự kiện</button>}<button className="button subtle" onClick={onClose}>Đóng</button>{modal.canManage && <button className="button primary" onClick={() => onEditEvent(modal.event)}>Chỉnh sửa</button>}</div></section></div>;
+  const submitter = { person: onPerson, personEdit: onUpdatePerson, event: onEvent, eventEdit: onUpdateEvent, album: onAlbum }[modal.type];
+  const isPersonForm = modal.type === "person" || modal.type === "personEdit";
+  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><form className={`modal ${isPersonForm ? "person-edit-modal" : ""}`} onSubmit={submitter}><div className="modal-header"><div><span className="eyebrow">KHÔNG GIAN DÒNG HỌ</span><h2>{titles[modal.type]}</h2></div><button type="button" className="close-button" onClick={onClose}>×</button></div>
+    {isPersonForm && <><PersonFormFields key={modal.person?.id || "new-person"} person={modal.person} family={family} />{modal.type === "personEdit" && <input type="hidden" name="id" value={modal.person.id} />}</>}
+    {modal.type === "eventEdit" && <input type="hidden" name="id" value={modal.event.id} />}
+    {(modal.type === "event" || modal.type === "eventEdit") && <><label className="form-label">Tên sự kiện *<input name="title" required defaultValue={modal.event?.title || ""} placeholder="Lễ giỗ, họp mặt…" /></label><EventDateFields key={modal.event?.id || "new-event"} event={modal.event} /><label className="form-label">Địa điểm<input name="location" defaultValue={modal.event?.location || ""} placeholder="Từ đường dòng họ" /></label><label className="form-label">Thông tin<textarea name="description" rows="3" defaultValue={modal.event?.description || ""} placeholder="Nội dung, chương trình, người liên hệ…" /></label><label className="checkbox-label"><input type="checkbox" name="reminder" defaultChecked={modal.type === "event" || modal.event?.reminder !== false} /> Nhắc trước sự kiện 7 ngày</label></>}
+    {modal.type === "album" && <><label className="form-label">Tên album *<input name="title" required placeholder="Ví dụ: Lễ giỗ tổ năm 2026" /></label><label className="form-label">Mô tả<textarea name="description" rows="3" placeholder="Ghi chú về album…" /></label><label className="form-label">Ảnh / video<input type="file" name="media" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label></>}
+    <div className="modal-footer"><button type="button" className="button subtle" onClick={onClose}>Hủy</button><button type="submit" className="button primary">{modal.type === "person" ? "Thêm thành viên" : "Lưu thay đổi"}</button></div>
+  </form></div>;
+}
+
+function LegacyPublicSite({ family, posts, siteName, siteIntro, theme, onBack, onOpenTree }) {
+  const [section, setSection] = useState("Trang chủ");
+  const [query, setQuery] = useState("");
+  const items = ["Trang chủ", "Phả ký", "Phả đồ", "Tin tức", "Sự kiện", "Công đức", "Liên hệ"];
+  return <div className="public-site"><header className="public-nav"><button className="public-brand" onClick={() => setSection("Trang chủ")}><span className="seal">GP</span><span><strong>{siteName}</strong><small>UỐNG NƯỚC NHỚ NGUỒN</small></span></button><nav>{items.map((item) => <button className={section === item ? "selected" : ""} key={item} onClick={() => item === "Phả đồ" ? onOpenTree() : setSection(item)}>{item}</button>)}</nav><button className="public-return" onClick={onBack}>‹ Về quản trị</button></header><main className="public-content">
+      {siteName.includes("Demo") && <div className="demo-label" role="note">BẢN MÔ PHỎNG · Không sử dụng thông tin người thật</div>}{section === "Trang chủ" ? <><section className="public-hero" style={{ background: `linear-gradient(110deg, ${themes.find((item) => item.id === theme)?.color || "#493729"}eF, #493729c7), radial-gradient(circle at 75% 30%, #bb9b69, #493729)` }}><span>GỐC TÍCH · PHẢ HỆ · TRUYỀN THỐNG</span><h1>{siteName}</h1><p>{siteIntro}</p><button className="button light" onClick={onOpenTree}>Tra cứu phả đồ <b>→</b></button><div className="public-counts"><div><strong>{family?.people.length || 0}</strong><span>Thành viên</span></div><div><strong>{family ? new Set(family.people.map((person) => person.generation)).size : 0}</strong><span>Thế hệ</span></div><div><strong>{posts.length}</strong><span>Bài viết</span></div><div><strong>{family?.events.length || 0}</strong><span>Sự kiện</span></div></div></section><section className="public-intro"><span className="eyebrow">LỜI GIỚI THIỆU</span><h2>Gìn giữ gốc tích, tiếp nối nếp nhà</h2><p>{siteIntro} Mỗi thành viên là một phần trong câu chuyện chung của dòng họ.</p></section><section className="public-posts"><div className="card-heading"><div><span className="eyebrow">CẬP NHẬT</span><h2>Tin tức & phả ký</h2></div><button className="text-button" onClick={() => setSection("Tin tức")}>Xem tất cả →</button></div><div className="public-post-grid">{posts.filter((post) => post.status === "Đã đăng").slice(0, 3).map((post) => <article className="public-post" key={post.id}><span>{post.category} · {post.date}</span><h3>{post.title}</h3><p>{post.excerpt}</p></article>)}</div></section></> : section === "Phả đồ" ? <section className="public-section"><span className="eyebrow">PHẢ HỆ TRỰC QUAN</span><h1>Phả đồ dòng họ</h1><button className="button primary" onClick={onOpenTree}>Mở công cụ tra cứu</button></section> : section === "Sự kiện" ? <section className="public-section"><span className="eyebrow">LỊCH DÒNG HỌ</span><h1>Sự kiện & ngày giỗ</h1>{family?.events.map((event) => <article className="public-list-row" key={event.id}><strong>{event.title}</strong><span>{event.date} · {event.lunar ? "Âm lịch" : "Dương lịch"}</span></article>)}</section> : section === "Tin tức" || section === "Phả ký" || section === "Công đức" ? <section className="public-section"><span className="eyebrow">CHUYỆN DÒNG HỌ</span><h1>{section}</h1>{posts.filter((post) => post.status === "Đã đăng" && (section === "Tin tức" || post.category === section)).map((post) => <article className="public-list-row" key={post.id}><strong>{post.title}</strong><span>{post.category} · {post.date}</span><p>{post.excerpt}</p></article>)}</section> : <section className="public-section"><span className="eyebrow">KẾT NỐI</span><h1>Liên hệ Ban liên lạc</h1><p>Gửi thông tin bổ sung, tư liệu hoặc lời nhắn cho dòng họ.</p><label className="search-field public-search"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Họ tên hoặc email" /></label><textarea rows="4" placeholder="Nội dung lời nhắn…" /><button className="button primary" onClick={() => window.alert(query ? "Đã ghi nhận lời nhắn trong bản demo." : "Vui lòng nhập tên hoặc email.")}>Gửi lời nhắn</button></section>}<footer className="public-footer"><span>Gìn giữ nguồn cội qua từng thế hệ</span><button onClick={onBack}>Quay lại trang quản trị</button></footer></main></div>;
+}
+
+function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bootstrapRequired = false, bootstrapEnabled = false, bootstrapTokenRequired = false, loadError = "", onAuthenticate, onJoin, onContact, onBack }) {
+  const sections = ["Trang chủ", "Về dòng họ", "Sự kiện", "Tin tức", "Ký ức & Phả ký", "Liên hệ"];
+  const [section, setSection] = useState("Trang chủ");
+  const [openPostId, setOpenPostId] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(loadError);
+  const [notice, setNotice] = useState("");
+  const preview = Boolean(onBack);
+  const siteName = siteNameOverride || publicData?.siteName || publicData?.name || "Gia phả dòng họ";
+  const siteIntro = siteIntroOverride || publicData?.siteIntro || publicData?.description || "Gìn giữ cội nguồn, kết nối con cháu và tiếp nối những giá trị tốt đẹp qua nhiều thế hệ.";
+  const activeTheme = theme || publicData?.theme;
+  const themeColor = themes.find((item) => item.id === activeTheme)?.color || "#2b1114";
+  const templeAddress = publicData?.templeAddress || "";
+  const posts = publicData?.posts || [];
+  const events = publicData?.events || [];
+
+  async function submit(event, action) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    setBusy(true);
+    const form = event.currentTarget;
+    try {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const result = await action(values);
+      if (result) setNotice(result);
+      form.reset();
+    } catch (cause) {
+      setError(cause.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const openJoin = () => setSection("Yêu cầu gia nhập");
+  const openLogin = () => setSection(bootstrapRequired ? "Thiết lập quản trị" : "Đăng nhập");
+
+  return <div className="public-site">
+    <header className="public-nav">
+      <button className="public-brand" onClick={() => setSection("Trang chủ")}><span className="seal">GP</span><span><strong>{siteName}</strong><small>GỐC TÍCH · PHẢ HỆ · TRUYỀN THỐNG</small></span></button>
+      <nav aria-label="Điều hướng website">{sections.map((item) => <button className={section === item ? "selected" : ""} aria-current={section === item ? "page" : undefined} key={item} onClick={() => {setOpenPostId(""); setSection(item);}}><Icon className="public-menu-icon">{publicNavigationIcons[item]}</Icon><span>{item}</span></button>)}</nav>
+      <div className="public-auth-actions"><DisplaySettings />
+        {!preview && <button className="public-login" onClick={openLogin}>{bootstrapRequired ? "Thiết lập quản trị" : "Đăng nhập"}</button>}
+        {!preview && <button className="button primary" onClick={openJoin}>Xin gia nhập</button>}
+        {preview && <button className="public-return" onClick={onBack}>‹ Về quản trị</button>}
+      </div>
+    </header>
+    <main className="public-content">
+      {siteName.includes("Demo") && <div className="demo-label" role="note">BẢN MÔ PHỎNG · Không sử dụng thông tin người thật</div>}
+      {error && <div className="public-form-message error" role="alert">{error}</div>}
+      {notice && <div className="public-form-message success" role="status">{notice}</div>}
+      {section === "Trang chủ" && <>
+        <section className="public-hero public-hero-home" style={{ "--public-theme": themeColor }}>
+          <span>UỐNG NƯỚC NHỚ NGUỒN</span>
+          <h1>{siteName}</h1>
+          <p>{siteIntro}</p>
+          <div className="public-hero-actions"><button className="button light" onClick={openJoin}>Yêu cầu gia nhập <b>→</b></button><button className="button public-outline" onClick={() => setSection("Về dòng họ")}>Tìm hiểu dòng họ</button></div>
+        </section>
+        <section className="public-intro"><span className="eyebrow">VỀ DÒNG HỌ</span><h2>Gìn giữ gốc tích, tiếp nối nếp nhà</h2><p>{siteIntro}</p></section>
+        <section className="public-home-columns">
+          <article className="card public-feature-card"><span className="eyebrow">LỊCH DÒNG HỌ</span><h2>Sự kiện sắp tới</h2><UpcomingEventsList events={events} limit={2} variant="public" emptyText="Thông tin sự kiện sẽ được cập nhật tại đây." /><button className="text-button" onClick={() => setSection("Sự kiện")}>Xem lịch sự kiện →</button></article>
+          <article className="card public-feature-card"><span className="eyebrow">CHUYỆN DÒNG HỌ</span><h2>Tin tức & phả ký</h2>{posts.slice(0, 2).map((post) => <div className="public-list-row" key={post.id}><strong><button type="button" className="post-title-link" onClick={() => { setOpenPostId(post.id); setSection(post.category === "Phả ký" ? "Ký ức & Phả ký" : "Tin tức"); }}>{post.title}</button></strong><span>{post.category} · {post.date}</span></div>)}{!posts.length && <p>Bài viết mới sẽ được Ban liên lạc cập nhật.</p>}<button className="text-button" onClick={() => setSection("Tin tức")}>Đọc bài viết →</button></article>
+        </section>
+        <section className="public-join-banner"><div><span className="eyebrow">KẾT NỐI CON CHÁU</span><h2>Bạn là người trong dòng họ?</h2><p>Gửi yêu cầu để Ban quản trị xác minh và cấp quyền truy cập khu vực thành viên.</p></div><button className="button primary" onClick={openJoin}>Gửi yêu cầu gia nhập</button></section>
+      </>}
+      {section === "Về dòng họ" && <section className="public-section public-story-section"><span className="eyebrow">LỊCH SỬ CHUNG</span><h1>Về dòng họ</h1><p>{siteIntro}</p><p>Trang công khai chỉ giới thiệu thông tin chung. Phả đồ, hồ sơ cá nhân và thông tin liên hệ nội bộ chỉ dành cho tài khoản đã được Ban quản trị duyệt.</p><button className="button primary" onClick={openJoin}>Yêu cầu gia nhập</button></section>}
+      {section === "Sự kiện" && <section className="public-section"><span className="eyebrow">LỊCH DÒNG HỌ</span><h1>Sự kiện & ngày giỗ</h1><PublicEventRows events={events} /></section>}
+      {["Tin tức","Ký ức & Phả ký"].includes(section) && <section className="public-section">{openPostId ? <PublicPostArticle postId={openPostId} onBack={() => setOpenPostId("")} /> : <><span className="eyebrow">CHUYỆN DÒNG HỌ</span><h1>{section}</h1><PublicPostList posts={section === "Ký ức & Phả ký" ? posts.filter(p=>p.category==="Phả ký") : posts.filter(p=>p.category!=="Phả ký")} onOpen={setOpenPostId} /></>}</section>}
+      {section === "Liên hệ" && <section className="public-section public-form-section"><span className="eyebrow">BAN LIÊN LẠC</span><h1>Liên hệ</h1><p>Gửi câu hỏi hoặc thông tin chung cho Ban liên lạc. Không gửi thông tin cá nhân nhạy cảm trong biểu mẫu công khai.</p>{templeAddress && <p><strong>Địa chỉ từ đường:</strong> {templeAddress}</p>}<form onSubmit={(event) => submit(event, onContact)}>
+        <label className="form-label">Họ tên *<input name="name" required maxLength="120" /></label>
+        <label className="form-label">Email *<input name="email" type="email" required maxLength="200" /></label>
+        <label className="form-label">Lời nhắn *<textarea name="message" rows="5" required maxLength="3000" /></label>
+        <button className="button primary" disabled={busy || !onContact}>{busy ? "Đang gửi…" : "Gửi lời nhắn"}</button>
+      </form></section>}
+      {section === "Yêu cầu gia nhập" && <section className="public-section public-form-section"><span className="eyebrow">KHU VỰC THÀNH VIÊN</span><h1>Yêu cầu gia nhập</h1><p>Ban quản trị sẽ xét duyệt yêu cầu trước khi tài khoản có thể xem phả đồ và dữ liệu nội bộ.</p><form onSubmit={(event) => submit(event, onJoin)}>
+        <label className="form-label">Họ tên *<input name="name" required minLength="2" maxLength="120" /></label>
+        <label className="form-label">Email *<input name="email" type="email" required maxLength="200" /></label>
+        <label className="form-label">Tạo mật khẩu *<input name="password" type="password" required minLength="12" autoComplete="new-password" /><small>Tối thiểu 12 ký tự; mật khẩu chỉ dùng cho tài khoản của bạn.</small></label>
+        <label className="form-label">Lời nhắn xác minh<textarea name="reason" rows="3" maxLength="1000" placeholder="Chi họ hoặc thông tin giúp Ban quản trị nhận diện mối liên hệ." /></label>
+        <button className="button primary" disabled={busy || !onJoin}>{busy ? "Đang gửi…" : "Gửi yêu cầu xét duyệt"}</button>
+      </form></section>}
+      {(section === "Đăng nhập" || section === "Thiết lập quản trị") && <section className="public-section public-form-section"><span className="eyebrow">{bootstrapRequired ? "BƯỚC KHỞI TẠO" : "KHU VỰC THÀNH VIÊN"}</span><h1>{section}</h1><p>{bootstrapRequired ? "Tạo tài khoản quản trị đầu tiên. Sau đó, mọi tài khoản thành viên đều cần được duyệt." : "Đăng nhập bằng tài khoản đã được Ban quản trị phê duyệt."}</p>
+        {bootstrapRequired && !bootstrapEnabled ? <div className="public-form-message error">Máy chủ chưa bật khởi tạo quản trị an toàn. Hãy cấu hình ADMIN_BOOTSTRAP_TOKEN rồi thử lại.</div> : <form onSubmit={(event) => submit(event, (values) => onAuthenticate(bootstrapRequired ? "bootstrap" : "login", values))}>
+          {bootstrapRequired && <label className="form-label">Họ tên quản trị viên *<input name="name" required minLength="2" maxLength="120" /></label>}
+          <label className="form-label">Email hoặc tên đăng nhập *<input name="email" type={bootstrapRequired ? "email" : "text"} required autoComplete="username" /></label>
+          <label className="form-label">Mật khẩu *<input name="password" type={showPassword ? "text" : "password"} required minLength={bootstrapRequired ? 12 : undefined} autoComplete={bootstrapRequired ? "new-password" : "current-password"} /><button type="button" className="text-button" aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button></label>
+          {bootstrapRequired && bootstrapTokenRequired && <label className="form-label">Mã khởi tạo *<input name="bootstrapToken" type="password" required autoComplete="off" /></label>}
+          <button className="button primary" disabled={busy || !onAuthenticate}>{busy ? "Đang xử lý…" : bootstrapRequired ? "Tạo tài khoản quản trị" : "Đăng nhập"}</button>
+        </form>}{!bootstrapRequired && <button className="text-button" onClick={openJoin}>Chưa có tài khoản? Gửi yêu cầu gia nhập</button>}</section>}
+      {loadError && <p className="public-load-error">Không tải được dữ liệu công khai. Thử tải lại trang sau.</p>}
+      <footer className="public-footer"><span>Gìn giữ nguồn cội qua từng thế hệ</span>{preview && <button onClick={onBack}>Quay lại khu vực thành viên</button>}</footer>
+    </main>
+  </div>;
+}
+
+function EmptyState({ icon, title, description }) {
+  return <div className="empty-state"><span>{icon}</span><h3>{title}</h3><p>{description}</p></div>;
+}
+
+createRoot(document.getElementById("root")).render(<ErrorBoundary><DisplayProvider><App /></DisplayProvider></ErrorBoundary>);

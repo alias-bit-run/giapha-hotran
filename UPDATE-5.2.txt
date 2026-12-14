@@ -1,0 +1,1 @@
+Cumulative Phase 5.1 plus bounded streaming JSON parser, invalid JSON handling, security headers for API and static assets, safer error logging and updated deployment instructions. Ten backend test groups passed using SQLite adapter. No schema changes in 5.2. Unknown routes still return 501. No remote changes.

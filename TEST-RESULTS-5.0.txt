@@ -1,0 +1,10 @@
+(node:4152) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS: health, public privacy, auth guard, CSRF, bootstrap secret, single admin, secure cookie, 200 people, write blocked, logout, wrong password, login
+PASS: inbox, pending requests, contributions, discussions, album metadata, activity CSV, read status, auth and CSRF
+PASS: post and event CRUD, auth, CSRF, validation
+PASS: person CRUD, cycle guard, referenced deletion guard
+PASS: account creation, forced password change, member access guard, disable, unlock, reset
+PASS: membership submission, approval/rejection, contact, contributions, discussion/replies, duplicate approval guard, permissions, 200 people, foreign keys
+PASS: album creation, image upload/read/delete, import validation, JSON backup, auth, foreign keys
+PASS: bulk province, settings, validation and authentication

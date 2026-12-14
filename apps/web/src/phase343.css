@@ -1,0 +1,12 @@
+/* One visual language; photographic primary tiles, restrained bronze symbols. */
+:is(.public-nav,.side-nav) .heritage-tile{width:clamp(44px,2.8rem,58px);height:clamp(44px,2.8rem,58px);flex:none;border-radius:22%;padding:0;transition:transform .18s,filter .18s,box-shadow .18s}
+:is(.public-nav,.side-nav,.album-tile) .heritage-symbol.heritage-tile{display:inline-grid;place-items:center;color:#f4d59b;background:radial-gradient(ellipse at 35% 20%,#9b5740,#53271f 75%);border:3px solid #bd9658;box-shadow:inset 0 0 0 1px #f4d59b,inset 0 3px 7px #210c08,0 2px 3px #0005;box-sizing:border-box}
+.heritage-symbol.heritage-tile svg{width:65%;height:65%;filter:drop-shadow(0 1px 0 #432411) drop-shadow(0 -1px 0 #ffe4aa);stroke-width:1.9}
+:is(.public-nav,.side-nav,.album-tile) button:hover .heritage-tile,.album-tile:hover .heritage-tile,:is(.public-nav,.side-nav) button:focus-visible .heritage-tile{transform:translateY(-3px);filter:brightness(1.12) drop-shadow(0 3px 3px #0005)}
+:is(.public-nav,.side-nav) button:active .heritage-tile,.album-tile:active .heritage-tile{transform:translateY(1px);filter:brightness(.92)}
+.side-nav .nav-item{min-height:56px;gap:.65rem;align-items:center}.side-nav .nav-item>span:not(.icon){min-width:0;overflow-wrap:anywhere}.side-nav .nav-item.active{outline:1px solid #c8a56b;outline-offset:-1px}
+.heritage-action.heritage-symbol,.icon-button .heritage-action.heritage-symbol{display:inline-grid;place-items:center;width:1.45em;height:1.45em;padding:0;background:none;box-shadow:none;border:0;color:inherit;vertical-align:middle;flex:none}.heritage-action svg,.icon-button .heritage-action svg{width:100%;height:100%;stroke-width:1.8}.sidebar-password{display:flex;align-items:center;gap:.5rem}.album-tile .heritage-tile{width:56px;height:56px;margin-bottom:.4rem;border-radius:22%}
+:is(.side-nav,.public-nav,.album-grid) button:focus-visible{outline:3px solid #e5b96b;outline-offset:2px}
+html[data-contrast=true] .heritage-symbol.heritage-tile{background:#321711!important;color:#fff!important;border-color:#e7c888!important}html[data-senior=true] .heritage-tile{transition:none!important;transform:none!important}
+@media(max-width:480px){.side-nav .heritage-tile,.public-nav .heritage-tile{width:44px;height:44px}.side-nav .nav-item{min-height:56px}}
+@media(prefers-reduced-motion:reduce){.heritage-tile,.heritage-action{transition:none!important;transform:none!important}}

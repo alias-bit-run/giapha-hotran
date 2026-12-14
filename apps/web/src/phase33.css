@@ -1,0 +1,13 @@
+:root{--app-font-family:"Segoe UI",Arial,sans-serif}
+body{font-family:var(--app-font-family);font-size:1rem;line-height:1.55}
+.app-shell .main-area,.public-site{background-color:#f7f4ed;background-image:linear-gradient(#f7f4edeb,#f7f4edeb),url('./assets/long-phung-relief.svg');background-repeat:no-repeat;background-position:center,right 24px top 90px;background-size:auto,min(48vw,580px) auto;background-attachment:fixed}
+.app-shell .page-heading h1,.public-site h1{font-size:clamp(25px,3vw,32px);line-height:1.25}
+.app-shell .card h2,.public-site h2{font-size:1.4rem;line-height:1.35}
+.app-shell .card p,.app-shell .page-heading p,.public-site p{font-size:1rem;line-height:1.6}
+.app-shell .button,.public-site .button{font-family:inherit;font-size:0.9333rem;min-height:44px;padding:10px 15px;line-height:1.35;border-radius:8px}
+.app-shell .form-label,.public-site .form-label{font-size:0.9333rem;font-weight:600}
+.app-shell .form-label input,.app-shell .form-label select,.app-shell .form-label textarea,.public-site input,.public-site textarea{font:400 16px/1.5 var(--app-font-family);min-height:44px}
+.app-shell .icon svg,.public-menu-icon svg{width:20px;height:20px;stroke-width:1.7}
+.app-shell .members-table th,.app-shell .members-table td,.app-shell .members-table .table-person strong{font-size:0.8667rem}.app-shell .members-table .table-person small,.app-shell .members-table .member-status{font-size:0.8rem}.members-responsive-table{overflow-x:auto}.members-table{min-width:850px}
+.album-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin:16px 0 24px}.album-tile{display:grid;gap:8px;text-align:left;padding:20px;border:1px solid #d9cbb8;border-radius:12px;background:#fffdf8;color:#392b22;font:inherit;cursor:pointer;overflow-wrap:anywhere}.album-tile svg{width:42px;height:42px;color:#926b35}.album-tile strong{font-size:1.133rem}.album-tile small{font-size:0.8667rem;color:#65594b}.album-tile[aria-pressed=true]{border:2px solid #802c26;background:#fbf1e7}.album-tile:focus-visible{outline:3px solid #926b35;outline-offset:3px}.phase32-approvals .approval-row{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.phase32-approvals .approval-row>div:last-child{display:flex;gap:10px;flex-wrap:wrap}.phase32-approvals .approval-row .button{min-width:110px}.public-nav nav button{font-size:0.9333rem}.public-nav{height:auto;min-height:70px;flex-wrap:wrap}.public-nav nav{flex-wrap:wrap}
+@media(max-width:600px){.app-shell .main-area,.public-site{background-size:auto,85vw auto}.album-grid{grid-template-columns:1fr}.public-nav nav button{font-size:0.8667rem}}
