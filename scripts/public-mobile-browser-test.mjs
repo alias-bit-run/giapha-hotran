@@ -26,14 +26,20 @@ async function geometry(page){return page.evaluate(()=>{
  const lum=a=>a.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
  const fg=rgb(style.color),bg=rgb(style.backgroundColor);
  const a=lum(fg),b=lum(bg);
- return {viewport:innerWidth,rootWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,controls:rect(controls),slider:rect(slider),summary:rect(summary),track:rect(slider.querySelector('input')),steps:[...slider.querySelectorAll('button')].map(rect),button:rect(button),banner:rect(banner),foreground:style.color,background:style.backgroundColor,backgroundImage:style.backgroundImage,opaque:bg.length<4||bg[3]===1,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),buttonOverflow:button.scrollWidth>button.clientWidth+1,readingSize:getComputedStyle(document.documentElement).getPropertyValue('--reading-size').trim()};
+ return {viewport:innerWidth,rootWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,controls:rect(controls),slider:rect(slider),summary:rect(summary),summaryOverflow:summary.scrollWidth>summary.clientWidth+1,track:rect(slider.querySelector('input')),steps:[...slider.querySelectorAll('button')].map(rect),button:rect(button),banner:rect(banner),foreground:style.color,background:style.backgroundColor,backgroundImage:style.backgroundImage,opaque:bg.length<4||bg[3]===1,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),buttonOverflow:button.scrollWidth>button.clientWidth+1,readingSize:getComputedStyle(document.documentElement).getPropertyValue('--reading-size').trim()};
  });}
 async function open(page,preview,size,contrast=false){
- await page.evaluate(p=>localStorage.setItem('giapha.display.v1',JSON.stringify(p)),{size,senior:false,contrast,background:true});
- await page.reload({waitUntil:'domcontentloaded'});
+ // Seed on the NEW document: pagehide deliberately persists the old page's
+ // committed preferences, so writing storage immediately before reload is wrong.
+ if(!page.mobilePresetInstalled){
+  await page.addInitScript(()=>{const q=new URL(location.href).searchParams;if(q.has('qa-font'))localStorage.setItem('giapha.display.v1',JSON.stringify({size:Number(q.get('qa-font')),senior:false,contrast:q.get('qa-contrast')==='1',background:true}));});
+  page.mobilePresetInstalled=true;
+ }
+ await page.goto(origin+`?qa-font=${size}&qa-contrast=${Number(contrast)}`,{waitUntil:'domcontentloaded'});
  if(preview)await page.locator('.topbar button[title="Xem website công khai"]').click();
  await page.locator('.public-join-banner').waitFor();
  await page.evaluate(()=>document.fonts.ready);await tick(page);
+ assert.equal((await geometry(page)).readingSize,`${size}px`,'Test must use the requested reading size');
 }
 try{
  rmSync(state,{recursive:true,force:true});
@@ -51,7 +57,6 @@ try{
    const context=await browser.newContext({viewport:{width:390,height:844}});
    if(preview)await context.addCookies([{name:'family_session',value:cookie,domain:'127.0.0.1',path:'/',httpOnly:true,secure:false,sameSite:'Strict'}]);
    const page=await context.newPage();lastPage=page;page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(`${engine}: ${e.message}`));
-   await page.goto(origin);
    if(baseline){
     await open(page,preview,22);const g=await geometry(page);checks.push({engine,preview,size:22,...g});
     assert.ok(g.controls.height>70,'Expected original mobile controls to wrap');
@@ -65,7 +70,7 @@ try{
       await open(page,preview,size);await page.mouse.move(0,0);const g=await geometry(page);checks.push({engine,preview,size,width,...g});
       const tag=`${engine} preview=${preview} width=${width} font=${size}`;
       assert.ok(g.rootWidth<=width+1&&g.bodyWidth<=width+1,'Horizontal page overflow: '+tag);
-      if(width<=800){assert.ok(g.controls.height<=48,'Controls wrap: '+tag);assert.ok(Math.abs(g.slider.y-g.summary.y)<=3,'Controls not aligned: '+tag);assert.ok(g.track.width>=30,'Range track too narrow: '+tag);assert.ok(g.summary.right<=width-8,'Settings leave viewport: '+tag);}
+      if(width<=800){assert.ok(g.controls.height<=48,'Controls wrap: '+tag);assert.ok(Math.abs(g.slider.y-g.summary.y)<=3,'Controls not aligned: '+tag);assert.ok(g.track.width>=30,'Range track too narrow: '+tag);assert.ok(g.summary.right<=width-8,'Settings leave viewport: '+tag);assert.ok(!g.summaryOverflow,'Settings caption clipped: '+tag);}
       assert.ok(g.steps.every(r=>r.width>=43.5&&r.height>=43.5),'Touch targets shrunk: '+tag);
       assert.ok(g.opaque&&g.contrast>=4.5,'Join text contrast: '+tag+JSON.stringify(g));
       assert.ok(!g.buttonOverflow&&g.button.height>=47.5&&g.button.right<=g.banner.right+1,'Join button clipped: '+tag);
@@ -95,7 +100,7 @@ try{
   if(!baseline){
    const touch=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const p=await touch.newPage();lastPage=p;p.setDefaultTimeout(12000);p.on('pageerror',e=>errors.push(e.message));await p.goto(origin);await p.locator('.public-nav').waitFor();
    await p.getByRole('button',{name:'Tăng cỡ chữ',exact:true}).tap();await tick(p);assert.equal((await geometry(p)).readingSize,'19px');
-   await p.locator('.display-options > summary').tap();await p.getByLabel('Giao diện dễ đọc',{exact:true}).check();await p.locator('.display-options > summary').tap();await p.locator('.public-join-banner > .button').tap();await p.locator('.public-form-section h1').filter({hasText:'Yêu cầu gia nhập'}).waitFor();
+   await p.locator('.display-options > summary').tap();await p.getByLabel('Giao diện dễ đọc',{exact:true}).check();await p.locator('.public-brand').tap();await p.locator('.public-join-banner > .button').tap();await p.locator('.public-form-section h1').filter({hasText:'Yêu cầu gia nhập'}).waitFor();
    checks.push({engine,touch:'mobile tap, senior mode and join action passed'});await touch.close();
   }
   await browser.close();browser=null;
