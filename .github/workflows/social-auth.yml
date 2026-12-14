@@ -1,16 +1,16 @@
 name: Social registration verification
 on:
   push:
-    branches: [feature/google-apple-membership]
-    paths: ['.github/workflows/social-auth.yml', 'scripts/social-ready.json']
+    branches: [main, feature/google-apple-membership]
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/social-*.mjs', 'scripts/social-ready.json', '.github/workflows/social-auth.yml', 'wrangler.jsonc', 'package*.json']
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: social-auth-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feature/google-apple-membership'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     defaults:
@@ -18,12 +18,12 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - name: Integrate opt-in registration on feature branch only
-        run: node scripts/integrate-social-auth.mjs
       - run: npm ci
       - name: Identity security and preservation tests
         run: |
@@ -52,24 +52,15 @@ jobs:
           node scripts/toolbar-browser-test.mjs
           node scripts/safety-browser-runner.mjs
         timeout-minutes: 7
-      - name: Commit only tested integration files
+      - name: Confirm tests did not modify tracked source
         run: |
           git diff --check
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {execFileSync} from 'node:child_process';
-          const files=execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
-          const allowed=['apps/web/src/main.jsx','apps/web/src/ToolbarControls.jsx','cloudflare/safety-store.mjs','wrangler.jsonc'];
-          assert.ok(files.every(p=>allowed.includes(p)), 'Unexpected source changes');
-          JS
-          git add apps/web/src/main.jsx apps/web/src/ToolbarControls.jsx cloudflare/safety-store.mjs wrangler.jsonc
-          if ! git diff --cached --quiet; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Integrate tested opt-in social registration and preserve account recovery'
-            git push origin HEAD:feature/google-apple-membership
-          fi
+          git diff --exit-code
           git rev-parse HEAD > social-artifacts/verified-commit.txt
+      - name: Verify deployed registration with read-only public browsing
+        if: github.ref == 'refs/heads/main'
+        run: node scripts/social-production-check.mjs
+        timeout-minutes: 4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
