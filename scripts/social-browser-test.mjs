@@ -61,7 +61,7 @@ try{
  const bootstrap=await direct('/api/auth/bootstrap','POST',{name:'Browser Test Admin',email:'browser-social-admin@example.org',password:'isolated-browser-admin-12345',bootstrapToken:env.ADMIN_BOOTSTRAP_TOKEN});assert.equal(bootstrap.status,200);const adminCookie=bootstrap.headers.getSetCookie()[0].split(';')[0];
  for(const [engine,type] of Object.entries({chromium,webkit})){
   browser=await type.launch();
-  const disabled=await contextFor(browser,engine+'-disabled');page=await disabled.newPage();page.on('pageerror',e=>errors.push(e.message));
+  const disabled=await contextFor(browser,engine+'-disabled');page=await disabled.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
   delete env.SOCIAL_AUTH_ORIGIN;
   for(const width of [320,390,1440])for(const size of [18,32]){
    await page.setViewportSize({width,height:1000});await page.goto(origin+'?size='+size);await page.locator('.public-auth-actions .button.primary').click();
@@ -74,7 +74,7 @@ try{
   }
   await disabled.close();env.SOCIAL_AUTH_ORIGIN=origin;
   for(const provider of ['google','apple']){
-   const subject=engine+'-'+provider;const context=await contextFor(browser,subject);page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+   const subject=engine+'-'+provider;const context=await contextFor(browser,subject);page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
    await page.goto(origin);await page.locator('.public-auth-actions .button.primary').click();
    await expect(page.locator('.social-'+provider)).toBeEnabled();await page.locator('.social-'+provider).click();
    await page.locator('.social-enrollment').waitFor();await expect(page.locator('.social-enrollment input[type="email"]')).toHaveValue(subject+(provider==='apple'?'@privaterelay.appleid.com':'@example.org'));
@@ -83,7 +83,7 @@ try{
    await page.locator('.social-enrollment button[type="submit"]').click();await page.locator('.social-success').waitFor();assert.equal((await context.request.get(origin+'/api/family')).status(),401);
    const email=subject+(provider==='apple'?'@privaterelay.appleid.com':'@example.org');const pending=sqlite.prepare("SELECT id FROM membership_requests WHERE email=? AND status='pending'").get(email);assert.ok(pending);
    if(provider==='google'){
-    const adminContext=await contextFor(browser,engine+'-admin');await adminContext.addCookies([{name:'family_session',value:adminCookie.split('=')[1],url:origin,httpOnly:true,secure:true,sameSite:'Strict'}]);const admin=await adminContext.newPage();await admin.setViewportSize({width:1440,height:1000});await admin.goto(origin);
+    const adminContext=await contextFor(browser,engine+'-admin');await adminContext.addCookies([{name:'family_session',value:adminCookie.split('=')[1],url:origin,httpOnly:true,secure:true,sameSite:'Strict'}]);const admin=await adminContext.newPage();admin.on('dialog',dialog=>dialog.accept());await admin.setViewportSize({width:1440,height:1000});await admin.goto(origin);
     await admin.locator('.side-nav button').filter({hasText:'Xét duyệt nội dung'}).click();const row=admin.locator('.approval-row').filter({hasText:email});await expect(row).toContainText('Xác thực Google');await row.getByRole('button',{name:'Duyệt',exact:true}).click();await expect(row).toHaveCount(0);await adminContext.close();
    }else assert.equal((await direct('/api/admin/membership-requests/'+pending.id+'/approve','POST',{},adminCookie)).status,201);
    await page.locator('.public-login').click();await page.locator('.social-'+provider).click();await page.locator('.app-shell').waitFor();
