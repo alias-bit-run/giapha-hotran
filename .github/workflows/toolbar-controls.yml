@@ -1,0 +1,62 @@
+name: Toolbar controls verification
+on:
+  push:
+    branches: [fix/toolbar-controls]
+    paths: ['scripts/toolbar-ready.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: toolbar-controls-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/toolbar-controls
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Integrate exact toolbar changes on feature branch
+        run: node scripts/integrate-toolbar-controls.mjs
+      - run: npm ci
+      - name: Existing API and contact safety regression
+        run: |
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/contact.test.mjs
+          npm test -w apps/web
+      - name: Production frontend build
+        run: npm run build
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Existing contact browser flows
+        run: node scripts/contact-browser-test.mjs
+        timeout-minutes: 5
+      - name: Toolbar drag and action browser tests
+        run: node scripts/toolbar-browser-test.mjs
+        timeout-minutes: 5
+      - name: Commit tested integration only to feature branch
+        run: |
+          git diff --check
+          git add apps/web/src/main.jsx apps/web/src/ContactCenter.jsx
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Integrate verified toolbar controls and inbox event synchronization'
+            git push origin HEAD:fix/toolbar-controls
+          fi
+          git rev-parse HEAD > toolbar-artifacts/verified-commit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: toolbar-test-evidence
+          path: |
+            toolbar-artifacts/
+            contact-artifacts/
+          retention-days: 7
