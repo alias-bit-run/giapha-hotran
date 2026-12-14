@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import worker from './safety-worker.mjs';
+import {sha256,validateArchive,checkpointStatements} from './safety-store.mjs';
+import {encryptArchive,decryptArchive} from '../apps/web/src/backup-crypto.mjs';
+import {reviewGenealogy} from '../apps/web/src/data-quality.mjs';
+const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('./demo-d1.sql',import.meta.url),'utf8'));sqlite.exec('PRAGMA foreign_keys=ON');
+let queryCount=0,maxQueries=0,inject=false,ip=0,cookie='',adminId='';
+const queries=[];
+function statement(sql,values=[]){
+ const run=(kind)=>{queryCount++;queries.push(sql.slice(0,100));assert.ok(queryCount<=50,'D1 Free request query budget exceeded: '+queryCount);assert.ok(Buffer.byteLength(sql)<=100000);assert.ok(values.length<=100);for(const v of values)if(typeof v==='string')assert.ok(Buffer.byteLength(v)<=2000000,'D1 bound string limit');
+  if(inject&&sql.startsWith('INSERT INTO "posts"'))throw Error('intentional restore write failure');
+  try{const s=sqlite.prepare(sql),args=values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v);if(kind==='first')return s.get(...args())||null;if(kind==='all')return {results:s.all(...args()),success:true};if(s.columns().length)return {results:s.all(...args()),meta:{changes:0},success:true};return {results:[],meta:s.run(...args()),success:true};}catch(e){console.error('TEST SQL:',sql.slice(0,250),e.message);throw e;}
+ };
+ return {bind(...args){return statement(sql,args);},async first(){return run('first');},async all(){return run('all');},async run(){return run('run');}};
+}
+const DB={prepare:sql=>statement(sql),async batch(ops){sqlite.exec('BEGIN');try{const results=[];for(const op of ops)results.push(await op.run());sqlite.exec('COMMIT');return results;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
+const password='ci-safety-admin-password-12345',archivePassword='ci-archive-password-only-12345';
+const env={DB,ADMIN_BOOTSTRAP_TOKEN:'ci-only-safety-bootstrap-token-1234567890'};
+const origin='https://safety.test';
+async function request(path,method='GET',data,options={}){
+ queryCount=0;queries.length=0;
+ const r=await worker.fetch(new Request(origin+path,{method,headers:{Origin:options.origin??origin,'Content-Type':options.contentType??'application/json','CF-Connecting-IP':'192.0.2.'+(++ip%240),Cookie:options.cookie??cookie},...(data===undefined?{}:{body:JSON.stringify(data)})}),env);
+ maxQueries=Math.max(maxQueries,queryCount);return r;
+}
+const okay=async(r,status=200)=>{const b=await r.json();assert.equal(r.status,status,JSON.stringify(b));return b;};
+const rows=t=>sqlite.prepare('SELECT * FROM '+t+' ORDER BY 1').all().map(r=>({...r}));
+const count=t=>sqlite.prepare('SELECT COUNT(*) n FROM '+t).get().n;
+const person=async id=>(await okay(await request('/api/family'))).people.find(p=>p.id===id);
+async function exportNow(){return (await okay(await request('/api/admin/safety/export','POST',{password}))).backup;}
+async function preview(backup){return okay(await request('/api/admin/safety/restore','POST',{backup,preview:true}));}
+async function restore(backup,p){return request('/api/admin/safety/restore','POST',{backup,fingerprint:p.fingerprint,revision:p.revision,confirm:'RESTORE CONTENT',password});}
+async function syntheticCookie(id,role,forced=false){const template=sqlite.prepare('SELECT * FROM users WHERE id=?').get(adminId);sqlite.prepare('INSERT INTO users(id,name,email,password_hash,role,status,created_at,must_change_password) VALUES(?,?,?,?,?,?,?,?)').run(id,id,id+'@example.org',template.password_hash,role,'active',new Date().toISOString(),Number(forced));const raw=crypto.getRandomValues(new Uint8Array(32));const value=[...raw].map(x=>x.toString(16).padStart(2,'0')).join('');sqlite.prepare('INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,?)').run(await sha256(value),id,Date.now()+600000);return 'family_session='+value;}
+let root,child,backup;
+test('safety platform integration',async t=>{
+ await t.test('bootstrap and additive initialization preserve current records',async()=>{
+  const people=rows('people'),users=count('users'),messages=rows('public_messages');
+  const r=await request('/api/auth/bootstrap','POST',{name:'Safety Admin',email:'safety-admin@example.org',password,bootstrapToken:env.ADMIN_BOOTSTRAP_TOKEN},{cookie:''});const auth=await okay(r);adminId=auth.user.id;cookie=r.headers.get('set-cookie').split(';')[0];
+  let ready=false;for(let i=0;i<10;i++){const data=await okay(await request('/api/admin/safety/init','POST',{}));if(data.ready){ready=true;break;}}assert.ok(ready);
+  assert.deepEqual(rows('people'),people);assert.deepEqual(rows('public_messages'),messages);assert.equal(count('users'),users+1);
+  assert.equal((await okay(await request('/api/admin/safety/status'))).ready,true);assert.equal((await okay(await request('/api/health'))).safetyEdition,'safety-v1');
+ });
+ await t.test('guest, member and forced-password accounts cannot use privileged safety routes',async()=>{
+  const member=await syntheticCookie('safety-member','member'),forced=await syntheticCookie('safety-forced','admin',true);
+  for(const [path,method,data] of [['/api/admin/safety/status','GET'],['/api/admin/safety/quality','GET'],['/api/admin/safety/history','GET'],['/api/admin/safety/trash','GET'],['/api/admin/safety/export','POST',{password}],['/api/admin/safety/restore','POST',{}],['/api/admin/restore','POST',{}],['/api/people','POST',{name:'No',gender:'male',generation:1}],['/api/people/import','POST',{people:[]}],['/api/people/bulk-province','POST',{}]]){
+   assert.equal((await request(path,method,data,{cookie:''})).status,401,path);
+   assert.equal((await request(path,method,data,{cookie:member})).status,403,path);
+   assert.equal((await request(path,method,data,{cookie:forced})).status,403,path);
+  }
+  assert.equal((await request('/api/family','GET',undefined,{cookie:member})).status,200);
+  assert.equal((await request('/api/admin/safety/export','POST',{password},{origin:'https://other.test'})).status,403);
+  assert.equal((await request('/api/admin/safety/export','POST',{password},{contentType:'text/plain'})).status,415);
+  assert.equal((await request('/api/admin/safety/export','POST',{})).status,428);
+  assert.equal((await request('/api/admin/safety/export','POST',{password:'wrong'})).status,401);
+ });
+ await t.test('profile editing records the actor and rejects stale saves and ancestry cycles',async()=>{
+  root=await okay(await request('/api/people','POST',{name:'Safety Parent',gender:'male',generation:1,birth:'1900',parentIds:[],spouseId:''}),201);
+  child=await okay(await request('/api/people','POST',{name:'Safety Child',gender:'female',generation:2,birth:'1930',parentIds:[root.id],spouseId:''}),201);
+  assert.equal(root.recordVersion,1);assert.equal(child.recordVersion,1);
+  const edited=await okay(await request('/api/people/'+child.id,'PATCH',{bio:'First correction',recordVersion:child.recordVersion}));assert.equal(edited.recordVersion,2);
+  assert.equal((await request('/api/people/'+child.id,'PATCH',{bio:'Stale overwrite',recordVersion:1})).status,409);
+  assert.equal((await request('/api/people/'+root.id,'PATCH',{parentIds:[child.id],recordVersion:1})).status,400);
+  assert.equal((await person(child.id)).bio,'First correction');
+  const history=await okay(await request('/api/admin/safety/history?person='+child.id));assert.ok(history.items.some(h=>h.actor==='Safety Admin'&&h.action==='update'&&h.fields.includes('bio')));
+ });
+ await t.test('undo restores one change and never overwrites a newer edit',async()=>{
+  let h=(await okay(await request('/api/admin/safety/history?person='+child.id))).items.find(h=>h.action==='update');
+  await okay(await request('/api/admin/safety/history/'+h.id+'/undo','POST',{confirm:'UNDO'}));assert.equal((await person(child.id)).bio,undefined);
+  const now=await person(child.id);await okay(await request('/api/people/'+child.id,'PATCH',{bio:'New approved fact',recordVersion:now.recordVersion}));
+  assert.equal((await request('/api/admin/safety/history/'+h.id+'/undo','POST',{confirm:'UNDO'})).status,409);assert.equal((await person(child.id)).bio,'New approved fact');
+ });
+ await t.test('archive linked profiles without deleting their facts or relationship edges',async()=>{
+  const initial=sqlite.prepare('SELECT * FROM people WHERE id=?').get(root.id),n=count('people');
+  const r=await request('/api/people/'+root.id,'DELETE',{recordVersion:(await person(root.id)).recordVersion});assert.equal(r.status,204);assert.equal(count('people'),n);assert.deepEqual(sqlite.prepare('SELECT * FROM people WHERE id=?').get(root.id),initial);
+  assert.equal(await person(root.id),undefined);
+  const current=await person(child.id);await okay(await request('/api/people/'+child.id,'PATCH',{parentIds:[],bio:'Updated while parent archived',recordVersion:current.recordVersion}));
+  assert.deepEqual(JSON.parse(sqlite.prepare('SELECT parent_ids FROM people WHERE id=?').get(child.id).parent_ids),[root.id]);
+  const trash=await okay(await request('/api/admin/safety/trash')),entry=trash.find(x=>x.person_id===root.id);assert.ok(entry);
+  await okay(await request('/api/admin/safety/trash/'+root.id+'/restore','POST',{recordVersion:entry.recordVersion}));assert.ok(await person(root.id));assert.deepEqual((await person(child.id)).parentIds,[root.id]);
+ });
+ await t.test('bulk import and province edit preserve revision checks and attribution',async()=>{
+  const imported=await okay(await request('/api/people/import','POST',{people:[{name:'Imported Person',gender:'male',generation:1,province:'ha-noi'}]}),201);assert.equal(imported.imported,1);const p=imported.people[0];assert.ok(p.recordVersion>0);
+  const good={ids:[p.id],province:'bac-ninh',recordVersions:{[p.id]:p.recordVersion}};
+  await okay(await request('/api/people/bulk-province','POST',good));assert.equal((await person(p.id)).province,'bac-ninh');
+  assert.equal((await request('/api/people/bulk-province','POST',good)).status,409);
+  const h=await okay(await request('/api/admin/safety/history?person='+p.id));assert.ok(h.items.some(x=>x.actor==='Safety Admin'&&x.fields.includes('province')));
+ });
+ await t.test('quality inspection finds known hazards without changing any record',async()=>{
+  const before=rows('people');const report=await okay(await request('/api/admin/safety/quality'));assert.equal(report.changedRecords,0);assert.deepEqual(rows('people'),before);
+  const data=[{id:'a',name:'Same Name',birth:'1900',death:'1899',generation:2,parentIds:['b']},{id:'b',name:'Same Name',birth:'1900',generation:1,parentIds:['a']},{id:'c',name:'Orphan',parentIds:['missing']}];const snapshot=JSON.stringify(data),r=reviewGenealogy(data);assert.ok(r.issues.some(x=>x.code==='ancestry_cycle'));assert.ok(r.issues.some(x=>x.code==='possible_duplicate'));assert.ok(r.issues.some(x=>x.code==='death_before_birth'));assert.ok(r.issues.some(x=>x.code==='missing_parent'));assert.equal(JSON.stringify(data),snapshot);
+  const deep=Array.from({length:15000},(_,i)=>({id:String(i),name:'Person '+i,generation:i+1,parentIds:i?[String(i-1)]:[]}));assert.equal(reviewGenealogy(deep).totals.error,0);
+ });
+ await t.test('full archive includes contact files, media, accounts and history, excludes live sessions',async()=>{
+  const png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,1,0,0,0,1]).toString('base64');
+  await okay(await request('/api/public/contact','POST',{name:'Safety Guest',email:'archive@example.org',subject:'Archive attachment',category:'documents',message:'A private test file',attachments:[{name:'proof.png',mime:'image/png',data:png}]},{cookie:''}),201);
+  const album=sqlite.prepare('SELECT id FROM albums LIMIT 1').get().id;sqlite.prepare('INSERT INTO album_media(id,album_id,name,mime,size) VALUES(?,?,?,?,?)').run('safety-photo',album,'test.png','image/png',16);sqlite.prepare('INSERT INTO media_payload(id,payload) VALUES(?,?)').run('safety-photo',Buffer.from(png,'base64'));
+  backup=await exportNow();assert.equal(backup.format,'giapha-site-v1');assert.equal(backup.data.sessions,undefined);assert.equal(backup.data.rate_limits,undefined);assert.equal(backup.data.people.length,count('people'));assert.equal(backup.data.users.length,count('users'));assert.ok(backup.data.users.find(u=>u.id===adminId).password_hash.startsWith('pbkdf2:'));assert.equal(backup.data.contact_files.length,1);assert.ok(backup.data.safety_person_history.length>0);assert.equal(backup.data.media_payload.find(x=>x.id==='safety-photo').payload_hex,Buffer.from(png,'base64').toString('hex').toUpperCase());
+  const full=structuredClone(backup);sqlite.exec('CREATE TABLE future_private_table(id TEXT PRIMARY KEY,secret TEXT)');assert.equal((await request('/api/admin/safety/export','POST',{password})).status,409);sqlite.exec('DROP TABLE future_private_table');backup=full;
+ });
+ await t.test('encrypted files reject wrong passwords, tampering and dangerous KDF parameters',async()=>{
+  const encrypted=await encryptArchive(backup,archivePassword),text=JSON.stringify(encrypted);assert.equal(text.includes('Safety Admin'),false);assert.equal(text.includes('pbkdf2:'),false);assert.deepEqual(await decryptArchive(encrypted,archivePassword),backup);
+  await assert.rejects(()=>decryptArchive(encrypted,'wrong-password-12345'));
+  await assert.rejects(()=>decryptArchive({...encrypted,iterations:999999999},archivePassword));
+  const bad=structuredClone(encrypted);bad.ciphertext=(bad.ciphertext[0]==='A'?'B':'A')+bad.ciphertext.slice(1);await assert.rejects(()=>decryptArchive(bad,archivePassword));
+  const second=await encryptArchive(backup,archivePassword);assert.notEqual(second.iv,encrypted.iv);assert.notEqual(second.salt,encrypted.salt);
+ });
+ await t.test('restore preview does not mutate content and rejects corrupted structures',async()=>{
+  const before=rows('people');const p=await preview(backup);assert.equal(p.scope,'content-only');assert.equal(p.accountsUnchanged,true);assert.deepEqual(rows('people'),before);
+  const modified=structuredClone(backup);modified.data.people[0].name='tampered';assert.equal((await request('/api/admin/safety/restore','POST',{backup:modified,preview:true})).status,400);
+  const cycle=structuredClone(backup);cycle.data.people[0].parent_ids=JSON.stringify([cycle.data.people[0].id]);cycle.sha256=await sha256(JSON.stringify(cycle.data));assert.equal((await request('/api/admin/safety/restore','POST',{backup:cycle,preview:true})).status,400);
+  const malformed=structuredClone(backup);malformed.data.public_messages[0].read=5;malformed.sha256=await sha256(JSON.stringify(malformed.data));assert.equal((await request('/api/admin/safety/restore','POST',{backup:malformed,preview:true})).status,400);
+  assert.equal((await request('/api/admin/safety/restore','POST',{backup,...p,confirm:'RESTORE CONTENT'})).status,428);
+ });
+ await t.test('changes after preview are detected before any restore writes',async()=>{
+  const p=await preview(backup),current=await person(child.id);await okay(await request('/api/people/'+child.id,'PATCH',{bio:'Changed after preview',recordVersion:current.recordVersion}));
+  assert.equal((await restore(backup,p)).status,409);assert.equal((await person(child.id)).bio,'Changed after preview');
+ });
+ await t.test('injected SQL failure rolls back content, checkpoints and revision guards',async()=>{
+  const p=await preview(backup),before=rows('people'),points=count('safety_restore_points');inject=true;const r=await restore(backup,p);inject=false;assert.equal(r.status,409);assert.deepEqual(rows('people'),before);assert.equal(count('safety_restore_points'),points);assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
+ });
+ await t.test('successful recovery preserves users/sessions and stores an intact previous checkpoint',async()=>{
+  const users=rows('users'),sessions=rows('sessions'),requests=rows('membership_requests'),beforeBio=(await person(child.id)).bio;
+  const p=await preview(backup),result=await okay(await restore(backup,p));assert.equal(result.accountsUnchanged,true);assert.deepEqual(rows('users'),users);assert.deepEqual(rows('sessions'),sessions);assert.deepEqual(rows('membership_requests'),requests);
+  assert.equal((await person(child.id)).bio,backup.data.people.find(x=>x.id===child.id).bio);
+  const prior=await okay(await request('/api/admin/safety/checkpoints/'+result.checkpoint));assert.equal(prior.data.people.find(x=>x.id===child.id).bio,beforeBio);assert.equal(prior.data.users,undefined);
+  assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]);assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
+  assert.equal(sqlite.prepare('SELECT hex(payload) h FROM media_payload WHERE id=?').get('safety-photo').h,backup.data.media_payload.find(x=>x.id==='safety-photo').payload_hex);
+ });
+ await t.test('legacy family archives preserve contact data and still require safe confirmation',async()=>{
+  const legacy=await okay(await request('/api/admin/backup')),messages=rows('public_messages'),files=rows('contact_files');const p=await okay(await request('/api/admin/restore','POST',{backup:legacy,preview:true}));
+  assert.equal(p.counts.public_messages,undefined);await okay(await request('/api/admin/restore','POST',{backup:legacy,revision:p.revision,fingerprint:p.fingerprint,confirm:'RESTORE CONTENT',password}));assert.deepEqual(rows('public_messages'),messages);assert.deepEqual(rows('contact_files'),files);
+ });
+ await t.test('checkpoint retention and checkpoint encrypted-export source work',async()=>{
+  for(let i=0;i<3;i++){const p=await preview(backup);await okay(await restore(backup,p));}
+  assert.equal(count('safety_restore_points'),3);assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM safety_restore_chunks WHERE point_id NOT IN (SELECT id FROM safety_restore_points)').get().n,0);
+  const point=rows('safety_restore_points')[0];const result=await okay(await request('/api/admin/safety/export','POST',{password,checkpointId:point.id}));assert.equal(result.backup.data.users,undefined);assert.equal(result.backup.scope,'content-only');
+ });
+ await t.test('snapshot chunks preserve emoji and multibyte text',async()=>{
+  queryCount=0;const sample={format:'test',sha256:'test',data:{text:'đ🌳'.repeat(450000)}};const id='unicode-checkpoint';await DB.batch(checkpointStatements(DB,sample,{name:'Test'},id));const joined=sqlite.prepare('SELECT payload FROM safety_restore_chunks WHERE point_id=? ORDER BY part').all(id).map(r=>r.payload).join('');assert.deepEqual(JSON.parse(joined),sample);
+ });
+ console.log('Largest observed D1 request:',maxQueries,'queries; production writes: none');sqlite.close();
+});
