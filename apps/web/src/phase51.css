@@ -75,3 +75,17 @@
   .modal-backdrop .archive-form-modal .archive-modal-body select,
   .modal-backdrop .archive-form-modal .archive-modal-body textarea {font-size:16px !important;}
 }
+
+
+/* Contact inbox: consistent typography and responsive controls */
+.inbox-card .inbox-toolbar strong {font-size:18px;font-weight:700}
+.inbox-card .inbox-toolbar span {font-size:14px}
+.inbox-card input,.inbox-card select,.inbox-card .button {font-family:inherit;font-size:14px;line-height:1.5;min-height:42px;border-radius:8px;box-sizing:border-box}
+.inbox-card input {flex:1 1 260px;min-width:0;padding:10px 12px;border:1px solid #d9cbb9}
+.inbox-card select {padding:8px 12px;border:1px solid #d9cbb9}
+.inbox-card .message-content strong {font-size:15px}
+.inbox-card .message-content b,.inbox-card .message-content small {font-size:14px;line-height:1.5}
+.inbox-card .message-row time {font-size:12px}
+.inbox-card .message-row {min-width:0}
+.inbox-card .button {white-space:normal;text-decoration:none}
+@media(max-width:600px){.inbox-card input,.inbox-card select{font-size:16px}.inbox-card .message-row{width:100%}.inbox-card .button{margin:0 0 8px 8px}}
