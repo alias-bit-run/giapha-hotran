@@ -29,6 +29,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p social-artifacts
+          git rev-parse HEAD > social-artifacts/checked-source.txt
+          sha256sum scripts/contact-browser-test.mjs scripts/toolbar-browser-test.mjs > social-artifacts/regression-source-hashes.txt
           node --test cloudflare/social-auth.test.mjs | tee social-artifacts/unit-tests.txt
           node --test cloudflare/safety*.test.mjs cloudflare/data-policy.test.mjs cloudflare/contact.test.mjs
           node cloudflare/test.mjs cloudflare/demo-d1.sql
@@ -45,13 +47,18 @@ jobs:
       - name: Social signup and approval on simulated providers only
         run: node scripts/social-browser-test.mjs
         timeout-minutes: 5
-      - name: Existing UI regression on local D1 only
-        run: |
-          node scripts/menu-icons-browser-test.mjs
-          node scripts/contact-browser-test.mjs
-          node scripts/toolbar-browser-test.mjs
-          node scripts/safety-browser-runner.mjs
-        timeout-minutes: 7
+      - name: Existing menu regression on local D1
+        run: node scripts/menu-icons-browser-test.mjs
+        timeout-minutes: 3
+      - name: Existing contact regression on local D1
+        run: node scripts/contact-browser-test.mjs
+        timeout-minutes: 4
+      - name: Existing toolbar regression on local D1
+        run: node scripts/toolbar-browser-test.mjs
+        timeout-minutes: 3
+      - name: Existing recovery regression on local D1
+        run: node scripts/safety-browser-runner.mjs
+        timeout-minutes: 3
       - name: Confirm tests did not modify tracked source
         run: |
           git diff --check
@@ -61,6 +68,16 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: node scripts/social-production-check.mjs
         timeout-minutes: 4
+      - name: Collect only safe local-fixture regression evidence
+        if: always()
+        run: |
+          mkdir -p social-artifacts/regressions
+          for folder in contact-artifacts toolbar-artifacts; do
+            if [ -d "$folder" ]; then
+              mkdir -p "social-artifacts/regressions/$folder"
+              find "$folder" -maxdepth 1 -type f \( -name '*.png' -o -name 'results.json' -o -name 'stage.txt' \) -exec cp {} "social-artifacts/regressions/$folder/" \;
+            fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
