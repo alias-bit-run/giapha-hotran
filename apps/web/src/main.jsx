@@ -30,6 +30,8 @@ import "./phase51.css";
 import { ContactInbox, PublicContact } from "./ContactCenter.jsx";
 // Toolbar controls integration v1
 import { ToolbarMailbox, ToolbarAccount } from "./ToolbarControls.jsx";
+// Safety center integration v1
+import { SafetyCenter } from "./SafetyCenter.jsx";
 
 const navigation = [
   { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
@@ -46,6 +48,7 @@ const navigation = [
   { id: "gallery", label: "Thư viện", icon: "gallery" },
   { id: "inbox", label: "Hòm thư", icon: "mail", badge: true },
   { id: "website", label: "Website dòng họ", icon: "palace", group: "Thiết lập & quản trị" },
+  { id: "safety", label: "An toàn dữ liệu", icon: "archive" },
   { id: "admins", label: "Quản trị viên", icon: "stewards" },
   { id: "approvals", label: "Xét duyệt nội dung", icon: "seal" },
   { id: "activity", label: "Nhật ký hoạt động", icon: "activity" }
@@ -66,7 +69,7 @@ const pageTitles = {
   gallery: "Thư viện dòng họ", inbox: "Hòm thư dòng họ", website: "Thiết lập website",
   admins: "Quản lý tài khoản", approvals: "Xét duyệt nội dung", locations: "Quê quán các chi",
   timeline: "Nhật ký thế hệ", contribute: "Gửi câu chuyện dòng họ", forum: "Trao đổi nội bộ",
-  activity: "Nhật ký hoạt động", personProfile: "Hồ sơ thành viên"
+  safety: "An toàn dữ liệu", activity: "Nhật ký hoạt động", personProfile: "Hồ sơ thành viên"
 };
 
 const defaultMenuItems = ["Trang chủ", "Phả ký", "Phả đồ", "Tin tức", "Sự kiện", "Liên hệ"];
@@ -136,7 +139,8 @@ function getPersonFormValues(form, family) {
   const parents = family.people.filter((person) => parentIds.includes(person.id));
   delete values.fatherId;
   delete values.motherId;
-  values.generation = parents.length ? Math.max(...parents.map((person) => person.generation)) + 1 : Number(values.generation) || 1;
+  values.generation = Number(values.generation) || 1;
+  if ("recordVersion" in values) values.recordVersion = Number(values.recordVersion);
   values.parentIds = parentIds;
   values.spouseId = values.spouseId || "";
   values.photo = values.photo || "";
@@ -402,6 +406,21 @@ function App() {
     window.history.replaceState({ page: section }, "", url);
   }
 
+  async function refreshFamilySafely() {
+    try {
+      const response = await fetch('/api/family', { cache: 'no-store' });
+      const next = await readJson(response);
+      if (!response.ok) throw Error(next.error || 'Không tải được gia phả.');
+      setFamily(next);
+      setSelected(old => old ? next.people.find(p => p.id === old.id) || null : null);
+    } catch (cause) { setError('Thao tác có thể đã được lưu, nhưng chưa tải lại được dữ liệu: ' + cause.message); }
+  }
+  useEffect(() => {
+    const open = () => navigateToSection('safety');
+    window.addEventListener('giapha:open-safety', open);
+    return () => window.removeEventListener('giapha:open-safety', open);
+  }, []);
+
   async function addPerson(event) {
     event.preventDefault();
     const person = getPersonFormValues(event.currentTarget, family);
@@ -417,6 +436,7 @@ function App() {
       setModal(null);
       log(`đã thêm thành viên ${result.name}`);
       setNotice("Đã thêm thành viên vào phả đồ.");
+      await refreshFamilySafely();
     } catch (cause) {
       setError(cause.message);
     }
@@ -441,20 +461,22 @@ function App() {
       setModal(null);
       log(`đã cập nhật hồ sơ ${result.name}`);
       setNotice("Đã cập nhật hồ sơ thành viên.");
+      await refreshFamilySafely();
     } catch (cause) {
       setError(cause.message);
     }
   }
 
   async function deletePerson(person) {
-    if (!window.confirm(`Xóa hồ sơ ${person.name}?`)) return;
+    if (!window.confirm(`Chuyển hồ sơ ${person.name} vào thùng rác? Hồ sơ sẽ ẩn khỏi phả đồ; nội dung và quan hệ gốc vẫn được giữ để khôi phục.`)) return;
     try {
-      const response = await fetch(`/api/people/${person.id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Không thể xóa hồ sơ thành viên.");
+      const response = await fetch(`/api/people/${person.id}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recordVersion: person.recordVersion }) });
+      if (!response.ok) { const failure = await readJson(response); throw new Error(failure.error || "Không thể chuyển hồ sơ vào thùng rác."); }
       setFamily((current) => ({ ...current, people: current.people.filter((member) => member.id !== person.id) }));
       closePersonProfile();
       log(`đã xóa hồ sơ ${person.name}`);
-      setNotice("Đã xóa hồ sơ thành viên.");
+      setNotice("Đã chuyển hồ sơ vào thùng rác. Có thể khôi phục trong An toàn dữ liệu.");
+      await refreshFamilySafely();
     } catch (cause) {
       setError(cause.message);
     }
@@ -565,6 +587,7 @@ function App() {
       setImportResult(`Đã nhập ${result.imported} thành viên. Hãy kiểm tra phả đồ và danh sách.`);
       log(`đã nhập ${result.imported} thành viên từ tệp Excel`);
       setNotice("Nhập dữ liệu thành công.");
+      await refreshFamilySafely();
     } catch (cause) {
       setImportResult(cause.message);
     } finally {
@@ -581,19 +604,20 @@ function App() {
   }
 
   async function assignProvince(person, province) {
-    const response = await fetch(`/api/people/${person.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ province }) });
+    const response = await fetch(`/api/people/${person.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ province, recordVersion: person.recordVersion }) });
     const result = await readJson(response).catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Không thể lưu tỉnh/thành.");
     setFamily((current) => ({ ...current, people: current.people.map((item) => (item.id === result.id ? result : item)) }));
   }
 
   async function bulkAssignProvince(ids, province) {
-    const response = await fetch("/api/people/bulk-province", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, province }) });
+    const response = await fetch("/api/people/bulk-province", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, province, recordVersions: Object.fromEntries(family.people.filter(p => ids.includes(p.id)).map(p => [p.id, p.recordVersion])) }) });
     const result = await readJson(response).catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Không thể gán tỉnh/thành.");
     const changed = new Set(ids);
     setFamily((current) => ({ ...current, people: current.people.map((item) => (changed.has(item.id) ? { ...item, province } : item)) }));
     log(`đã gán tỉnh/thành cho ${result.updated} hồ sơ`);
+    await refreshFamilySafely();
     return result.updated;
   }
 
@@ -763,7 +787,7 @@ function App() {
 
   const currentPageTitle = active === "personProfile" ? selected?.name || pageTitles.personProfile : pageTitles[active];
   const isAdmin = auth.user.role === "admin";
-  const visibleNavigation = navigation.filter((item) => isAdmin || !["import", "website", "admins", "approvals", "inbox"].includes(item.id));
+  const visibleNavigation = navigation.filter((item) => isAdmin || !["import", "website", "admins", "approvals", "inbox", "safety"].includes(item.id));
   const todayLabel = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
 
   return (
@@ -847,6 +871,7 @@ function App() {
             {active === "website" && isAdmin && <WebsitePage family={family} theme={theme} setTheme={setTheme} siteName={siteName} setSiteName={setSiteName} siteIntro={siteIntro} setSiteIntro={setSiteIntro} templeAddress={templeAddress} setTempleAddress={setTempleAddress} menuItems={menuItems} setMenuItems={setMenuItems} customDomain={customDomain} setCustomDomain={setCustomDomain} onPreview={showPublicSite} onSave={() => saveWebsiteSettings()} />}
             {active === "admins" && isAdmin && <AdminsPage onNotice={setNotice} currentUserId={auth.user.id} />}
             {active === "approvals" && isAdmin && <AdminApprovalsPage onNotice={setNotice} onPublished={post=>setPosts(current=>[post,...current.filter(p=>p.id!==post.id)])} onError={(message) => setError(message)} />}
+            {active === "safety" && isAdmin && <SafetyCenter people={family.people} onFamilyChanged={refreshFamilySafely} onOpenPerson={id => { const person = family.people.find(p => p.id === id); if (person) openPersonProfile(person); else setError("Hồ sơ không ở danh sách hoạt động. Hãy kiểm tra Thùng rác."); }} />}
             {active === "activity" && <ActivityPage activity={activity} isAdmin={isAdmin} />}
           </>}
         </div>
@@ -875,6 +900,7 @@ function sectionSubtitle(section) {
     inbox: "Tiếp nhận thông tin và lời nhắn từ con cháu.",
     website: "Tùy chỉnh trang giới thiệu công khai của dòng họ.",
     admins: "Phân công người cùng gìn giữ và cập nhật gia phả.",
+    safety: "Sao lưu an toàn, khôi phục và kiểm tra chất lượng hồ sơ.",
     activity: "Theo dõi các thay đổi trong không gian gia phả."
   })[section];
 }
@@ -1335,6 +1361,7 @@ function PersonFormFields({ person, family }) {
   }
 
   return <div className="person-form-fields">
+    <input type="hidden" name="recordVersion" value={person?.recordVersion ?? 0} readOnly />
     <PersonPhotoField key={person?.id || "new-person"} person={person} defaultValue={person?.photo || ""} />
     <label className="form-label">Họ và tên *<input name="name" required defaultValue={person?.name || ""} placeholder="Nguyễn Văn…" /></label>
     <div className="form-columns">
@@ -1710,7 +1737,7 @@ function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEd
         <button className="button subtle" onClick={onBack}>← Quay lại {returnTitle}</button>
         <div>
           <button className="button subtle" onClick={shareProfile}>↗ Chia sẻ hồ sơ</button>
-          {canManage && <><button className="button danger" onClick={onDelete}>Xóa hồ sơ</button><button className="button primary" onClick={onEdit}>Chỉnh sửa hồ sơ</button></>}
+          {canManage && <><button className="button danger" onClick={onDelete}>Đưa vào thùng rác</button><button className="button primary" onClick={onEdit}>Chỉnh sửa hồ sơ</button></>}
         </div>
       </div>
       <header className="card person-profile-hero">

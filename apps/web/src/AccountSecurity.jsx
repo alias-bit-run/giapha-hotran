@@ -105,66 +105,7 @@ export function TemporaryPasswordPanel({ result, onClose }) {
   </div>;
 }
 
+// Safety launch card v1
 export function BackupCard() {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-
-  async function download() {
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const response = await fetch("/api/admin/backup");
-      if (!response.ok) {
-        const result = await readJson(response);
-        throw new Error(result.error || "Không thể tạo bản sao lưu.");
-      }
-      const blob = await response.blob();
-      const name = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") || "")?.[1] || "family-archive.json";
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage(`Đã tải ${name}.`);
-    } catch (cause) {
-      setError(cause.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function restore(file) {
-    if (!file) return;
-    setBusy(true); setError(""); setMessage("");
-    try {
-      if (file.size > 8000000) throw new Error("Tệp vượt quá 8 MB.");
-      const backup = JSON.parse(await file.text());
-      const send = async (extra) => {
-        const response = await fetch("/api/admin/restore", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({backup,...extra})});
-        const result = await readJson(response);
-        if (!response.ok) throw new Error(result.error || "Không thể phục hồi.");
-        return result;
-      };
-      const preview = await send({preview:true});
-      if (!window.confirm(`Phục hồi ${preview.counts.people} thành viên, ${preview.counts.posts} bài viết, ${preview.counts.events} sự kiện? Dữ liệu hiện tại sẽ bị thay thế. Hãy tải bản sao lưu hiện tại trước khi tiếp tục.`)) return;
-      if (window.prompt("Sau khi lưu bản sao hiện tại, nhập RESTORE để xác nhận") !== "RESTORE") return;
-      await send({confirm:"RESTORE"});
-      setMessage("Đã phục hồi dữ liệu. Hãy tải lại trang.");
-    } catch (cause) { setError(cause.message); }
-    finally { setBusy(false); }
-  }
-
-  return <section className="card settings-card backup-card">
-    <div className="settings-title"><span className="settings-icon">⛁</span><div><h2>Sao lưu dữ liệu</h2><p>Tải bản sao nội dung gia phả. Không bao gồm tài khoản, hộp thư và diễn đàn.</p></div></div>
-    {error && <div className="inline-error" role="alert">{error}</div>}
-    {message && <p className="backup-message" role="status">{message}</p>}
-    <button type="button" className="button primary" onClick={download} disabled={busy}>{busy ? "Đang tạo bản sao lưu…" : "Tải bản sao lưu"}</button>
-    <label className="field-hint">Phục hồi nội dung gia phả (JSON, tối đa 8 MB)<input type="file" accept=".json,application/json" disabled={busy} onChange={e => { const file=e.target.files?.[0]; e.target.value=""; restore(file); }} /></label>
-    <small className="field-hint">Tệp chứa dữ liệu gia đình riêng tư: chỉ lưu ở nơi an toàn, không gửi cho người khác. Nên tải định kỳ và cất thêm ở một nơi khác máy chủ.</small>
-  </section>;
+ return <section className="card settings-card backup-card"><div className="settings-title"><span className="settings-icon">⛁</span><div><h2>Sao lưu và an toàn dữ liệu</h2><p>Tạo bản sao mã hóa có hòm thư, ảnh và tài khoản; khôi phục nội dung mà không thay đổi tài khoản hiện có.</p></div></div><button type="button" className="button primary" onClick={() => window.dispatchEvent(new Event('giapha:open-safety'))}>Mở An toàn dữ liệu</button><p className="field-hint">Có thùng rác hồ sơ, lịch sử sửa và công cụ rà soát quan hệ. Không tự sửa hoặc gộp dữ liệu.</p></section>;
 }

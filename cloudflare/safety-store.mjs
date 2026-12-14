@@ -1,4 +1,7 @@
+// D1 compound select compatibility v3
+// Safety storage hardening v2
 import { ensureContactSchema } from './contact-worker.mjs';
+import { snapshotQuery } from './snapshot-query.mjs';
 import { reviewGenealogy } from '../apps/web/src/data-quality.mjs';
 export const MAX_ARCHIVE = 8000000;
 export const FORMAT = 'giapha-site-v1';
@@ -30,6 +33,10 @@ const rowJSON=(table,prefix='')=>'json_object('+columns[table].flatMap(c=>["'"+c
 const prepared = new WeakMap();
 export async function ensureSafetyBase(db) {
  if (!prepared.has(db)) prepared.set(db,(async()=>{
+  // Avoid replaying DDL on the first request of every new Worker isolate.
+  const baseTables=['safety_control','safety_context','safety_guards','safety_person_versions','safety_trash','safety_person_history','safety_events','safety_restore_points','safety_restore_chunks'];
+  const existing=await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE (type='table' AND name IN ("+baseTables.map(t=>"'"+t+"'").join(',')+")) OR (type='trigger' AND name IN ('safety_person_insert','safety_person_update','safety_person_delete'))").first();
+  if(existing.n===12)return;
   const sql=[
    "CREATE TABLE IF NOT EXISTS safety_control(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL DEFAULT 0)",
    "INSERT OR IGNORE INTO safety_control(id,revision) VALUES(1,0)",
@@ -75,13 +82,13 @@ export const audit=(db,user,kind,details={})=>db.prepare('INSERT INTO safety_eve
 export const revisionGuard=(db,revision,id)=>db.prepare('INSERT INTO safety_guards(id,ok) SELECT ?,CASE WHEN revision=? THEN 1 ELSE 0 END FROM safety_control WHERE id=1').bind(id,revision);
 export const personGuard=(db,id,version,key)=>db.prepare('INSERT INTO safety_guards(id,ok) SELECT ?,CASE WHEN COALESCE((SELECT version FROM safety_person_versions WHERE person_id=?),0)=? THEN 1 ELSE 0 END').bind(key,id,version);
 export async function siteSnapshot(db,{origin='',contentOnly=false}={}) {
- const existing=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all()).results.map(r=>r.name);
+ const existing=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND substr(name,1,7)<>'sqlite_' AND substr(name,1,4)<>'_cf_'").all()).results.map(r=>r.name);
  const unknown=existing.filter(t=>!Object.hasOwn(columns,t)&&!INTERNAL.has(t));
  if(unknown.length)fail('Có bảng dữ liệu chưa được hỗ trợ trong bản sao an toàn: '+unknown.join(', ')+'. Không xuất bản sao thiếu dữ liệu.',409);
  const names=Object.keys(columns).filter(t=>existing.includes(t)&&(!contentOnly||CONTENT.includes(t)));
  const parts=names.map(t=>`SELECT '${t}' t,CAST(${q(columns[t][0]==='seq'?'id':columns[t][0])} AS TEXT) k,${rowJSON(t)} r FROM ${q(t)}`);
  parts.push("SELECT '__revision__','1',json_object('revision',revision) FROM safety_control WHERE id=1");
- const sql=`WITH records AS (${parts.join(' UNION ALL ')}), budget AS (SELECT COALESCE(SUM(length(CAST(r AS BLOB))),0) bytes,COUNT(*) n FROM records) SELECT t,k,r FROM records WHERE (SELECT bytes FROM budget)<=${MAX_ARCHIVE} AND (SELECT n FROM budget)<=50000 UNION ALL SELECT '__budget__','',json_object('bytes',bytes,'n',n) FROM budget ORDER BY t,k`;
+ const sql=snapshotQuery(parts,MAX_ARCHIVE);
  const rows=(await db.prepare(sql).all()).results,budget=JSON.parse(rows.find(x=>x.t==='__budget__')?.r||'{}');
  if(budget.bytes>MAX_ARCHIVE||budget.n>50000)fail('Dữ liệu vượt giới hạn bản sao trình duyệt (8 MB / 50.000 dòng). Cần xuất D1 SQL; không xuất thiếu dữ liệu.',413);
  const data=Object.fromEntries(names.map(t=>[t,[]]));let revision=0;
@@ -115,6 +122,8 @@ export async function validateArchive(backup) {
  for(const r of data.contact_files||[]){
   if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(r.mime)||r.size<1||r.size>250000||/[\\/\r\n]/.test(r.name)||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(r.data))fail('Tệp đính kèm không hợp lệ.');
   const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));if(bytes.length!==r.size)fail('Kích thước tệp đính kèm không khớp.');
+  const signature=r.mime==='image/png'?[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v):r.mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:r.mime==='image/webp'?String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP':String.fromCharCode(...bytes.slice(0,5))==='%PDF-';
+  if(!signature)fail('Nội dung tệp không khớp định dạng khai báo.');
   const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');if(digest!==r.sha256)fail('Tệp đính kèm đã bị thay đổi.');
  }
  if((data.contact_directory||[]).some(r=>r.id!=='main')||(data.contact_directory||[]).length>1)fail('Cấu hình liên lạc không hợp lệ.');
@@ -135,7 +144,7 @@ export function restoreStatements(db,data) {
 export function checkpointStatements(db,snapshot,user,id) {
  const raw=JSON.stringify(snapshot),chunks=[];let start=0,size=0;
  // JSON strings may contain multibyte Vietnamese characters; bound each chunk by bytes.
- for(let i=0;i<raw.length;i++){size+=raw.charCodeAt(i)<128?1:raw.charCodeAt(i)<2048?2:3;if(size>1200000){chunks.push(raw.slice(start,i));start=i;size=raw.charCodeAt(i)<128?1:3;}}
+ for(let i=0;i<raw.length;){const cp=raw.codePointAt(i),width=cp>65535?2:1,bytes=cp<128?1:cp<2048?2:cp<65536?3:4;if(size+bytes>1200000){chunks.push(raw.slice(start,i));start=i;size=0;}size+=bytes;i+=width;}
  chunks.push(raw.slice(start));
  const ops=[db.prepare('INSERT INTO safety_restore_points(id,created_at,actor_name,scope,sha256,bytes) VALUES(?,?,?,?,?,?)').bind(id,new Date().toISOString(),user.name,'content-only',snapshot.sha256,new TextEncoder().encode(raw).length)];
  chunks.forEach((text,i)=>ops.push(db.prepare('INSERT INTO safety_restore_chunks(point_id,part,payload) VALUES(?,?,?)').bind(id,i,text)));

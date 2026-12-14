@@ -1,6 +1,8 @@
 /* Safety overlay: existing authentication, contact, posts and event routes remain intact. */
 import previous from './contact-worker.mjs';
 import { mapPerson } from './maps.mjs';
+// Bulk safety integration v1
+import { bulkPeople } from './safety-bulk.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
 import { reviewGenealogy, parentIdsOf } from '../apps/web/src/data-quality.mjs';
 import { SafetyError, fail, sha256, ensureSafetyBase, initializeSafety, monitoringReady, siteSnapshot, validateArchive, restoreStatements, checkpointStatements, contextOps, endContext, audit, revisionGuard, personGuard, CONTENT, PRESERVED, MAX_ARCHIVE, columns } from './safety-store.mjs';
@@ -84,19 +86,20 @@ async function restoreArchive(db,user,b,origin){
 }
 export default {async fetch(req,env,ctx){
  const url=new URL(req.url),p=url.pathname,m=req.method,personRoute=p.match(/^\/api\/people(?:\/([^/]+))?$/);
- const admin=p.startsWith('/api/admin/safety')||p==='/api/admin/restore';
+ const admin=p.startsWith('/api/admin/safety')||p==='/api/admin/restore',bulk=m==='POST'&&['/api/people/import','/api/people/bulk-province'].includes(p);
  const family=p==='/api/family'&&m==='GET',personWrite=personRoute&&['POST','PATCH','DELETE'].includes(m)&&!['import','bulk-province'].includes(personRoute[1]),province=p==='/api/stats/provinces'&&m==='GET';
  if(p==='/api/health'&&m==='GET'){const r=await previous.fetch(req,env,ctx);if(!r.ok)return r;return json({...await r.json(),safetyEdition:'safety-v1'});}
- if(!admin&&!family&&!personWrite&&!province)return previous.fetch(req,env,ctx);
+ if(!admin&&!family&&!personWrite&&!province&&!bulk)return previous.fetch(req,env,ctx);
  try{
   if(!['GET','HEAD'].includes(m)&&req.headers.get('Origin')!==url.origin)fail('Yêu cầu khác nguồn.',403);
   const status=await previous.fetch(new Request(url.origin+'/api/auth/status',{headers:{Cookie:req.headers.get('Cookie')||''}}),env,ctx);
   if(!status.ok)fail('Không xác minh được phiên đăng nhập.',503);
   const user=(await status.json()).user;if(!user)fail('Vui lòng đăng nhập.',401);if(user.mustChangePassword)fail('Cần đổi mật khẩu trước khi tiếp tục.',403);
-  if((admin||personWrite)&&user.role!=='admin')fail('Chỉ quản trị viên được thực hiện thao tác này.',403);
+  if((admin||personWrite||bulk)&&user.role!=='admin')fail('Chỉ quản trị viên được thực hiện thao tác này.',403);
   const db=env.DB;await ensureSafetyBase(db);
   if(family){const original=await previous.fetch(req,env,ctx);if(!original.ok)return original;const data=await original.json(),rows=await rowsOf(db),meta=new Map(rows.map(r=>[r.id,r]));return json({...data,people:data.people.filter(p=>!meta.get(p.id)?.is_trashed).map(p=>({...p,recordVersion:meta.get(p.id)?.record_version||0})),archivedCount:rows.filter(r=>r.is_trashed).length});}
   if(province)return json((await db.prepare("SELECT address AS province,COUNT(*) memberCount FROM people p WHERE address<>'' AND NOT EXISTS(SELECT 1 FROM safety_trash t WHERE t.person_id=p.id) GROUP BY address ORDER BY memberCount DESC").all()).results);
+  if(bulk)return json(await bulkPeople(db,user,p,await body(req,500000)),p.endsWith("/import")?201:200);
   if(personWrite){
    const id=personRoute[1]?idOf(decodeURIComponent(personRoute[1])):crypto.randomUUID();if((m==='POST')===!!personRoute[1])fail('Đường dẫn không hợp lệ.');
    const b=await body(req,850000);
@@ -115,7 +118,9 @@ export default {async fetch(req,env,ctx){
   if(p==='/api/admin/safety/quality'&&m==='GET'){const rows=await rowsOf(db);return json(reviewGenealogy(rows,{deletedIds:rows.filter(r=>r.is_trashed).map(r=>r.id)}));}
   if(p==='/api/admin/safety/export'&&m==='POST'){
    if(!await monitoringReady(db))fail('Cần hoàn tất khởi tạo An toàn dữ liệu.',503);const b=await body(req);await reauthenticate(db,user,b.password);
-   const {backup}=await siteSnapshot(db,{origin:url.origin});backup.scope='site-with-accounts';const id=crypto.randomUUID();await audit(db,user,'archive-generated',{id,sha256:backup.sha256,counts:Object.fromEntries(Object.entries(backup.data).map(([t,r])=>[t,r.length])),encryptedOnServer:false}).run();return json({backup,exportId:id});
+   let backup;
+   if(b.checkpointId){const chunks=(await db.prepare('SELECT payload FROM safety_restore_chunks WHERE point_id=? ORDER BY part').bind(idOf(b.checkpointId)).all()).results;if(!chunks.length)fail('Không tìm thấy bản dự phòng.',404);backup=JSON.parse(chunks.map(r=>r.payload).join(''));}
+   else {backup=(await siteSnapshot(db,{origin:url.origin})).backup;backup.scope='site-with-accounts';}const id=crypto.randomUUID();await audit(db,user,'archive-generated',{id,sha256:backup.sha256,counts:Object.fromEntries(Object.entries(backup.data).map(([t,r])=>[t,r.length])),encryptedOnServer:false}).run();return json({backup,exportId:id});
   }
   if((p==='/api/admin/safety/restore'||p==='/api/admin/restore')&&m==='POST')return json(await restoreArchive(db,user,await body(req,MAX_ARCHIVE+20000),url.origin));
   const checkpoint=p.match(/^\/api\/admin\/safety\/checkpoints\/([^/]+)$/);

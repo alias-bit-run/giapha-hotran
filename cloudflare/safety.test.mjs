@@ -1,3 +1,4 @@
+// Safety test adapter v2
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -12,7 +13,7 @@ const queries=[];
 function statement(sql,values=[]){
  const run=(kind)=>{queryCount++;queries.push(sql.slice(0,100));assert.ok(queryCount<=50,'D1 Free request query budget exceeded: '+queryCount);assert.ok(Buffer.byteLength(sql)<=100000);assert.ok(values.length<=100);for(const v of values)if(typeof v==='string')assert.ok(Buffer.byteLength(v)<=2000000,'D1 bound string limit');
   if(inject&&sql.startsWith('INSERT INTO "posts"'))throw Error('intentional restore write failure');
-  try{const s=sqlite.prepare(sql),args=values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v);if(kind==='first')return s.get(...args())||null;if(kind==='all')return {results:s.all(...args()),success:true};if(s.columns().length)return {results:s.all(...args()),meta:{changes:0},success:true};return {results:[],meta:s.run(...args()),success:true};}catch(e){console.error('TEST SQL:',sql.slice(0,250),e.message);throw e;}
+  try{const s=sqlite.prepare(sql),args=values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v);if(kind==='first')return s.get(...args)||null;if(kind==='all')return {results:s.all(...args),success:true};if(s.columns().length)return {results:s.all(...args),meta:{changes:0},success:true};return {results:[],meta:s.run(...args),success:true};}catch(e){console.error('TEST SQL:',sql.slice(0,250),e.message);throw e;}
  };
  return {bind(...args){return statement(sql,args);},async first(){return run('first');},async all(){return run('all');},async run(){return run('run');}};
 }
