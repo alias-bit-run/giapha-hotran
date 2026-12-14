@@ -1,0 +1,25 @@
+name: Platform foundation verification
+on:
+  push:
+    branches: [feature/platform-safety-relationships]
+    paths: ['.github/workflows/platform-foundation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record exact tracked source for isolated verification
+        run: |
+          mkdir -p source-evidence
+          git archive HEAD | tar -x -C source-evidence
+          git rev-parse HEAD > source-evidence/SOURCE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foundation-source
+          path: source-evidence/
+          include-hidden-files: true
+          retention-days: 1
