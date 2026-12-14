@@ -29,4 +29,11 @@ edit('apps/web/src/backup-crypto.mjs','// Bounded linear base64 validation v2',s
  s=once(s,'  const raw = encoder.encode(JSON.stringify(archive));',"  if(!archive||typeof archive!=='object'||Array.isArray(archive))throw Error('Thiếu nội dung sao lưu.');\n  const raw = encoder.encode(JSON.stringify(archive));");
  return '// Bounded linear base64 validation v2\n'+s;
 });
+edit('cloudflare/safety-store.mjs','// D1 compound select compatibility v3',s=>{
+ s=once(s,"import { ensureContactSchema } from './contact-worker.mjs';","import { ensureContactSchema } from './contact-worker.mjs';\nimport { snapshotQuery } from './snapshot-query.mjs';");
+ s=once(s,"name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'","substr(name,1,7)<>'sqlite_' AND substr(name,1,4)<>'_cf_'");
+ const start=s.indexOf(' const sql=`WITH records AS ('),end=s.indexOf('\n const rows=',start);assert.ok(start>=0&&end>start);
+ s=s.slice(0,start)+' const sql=snapshotQuery(parts,MAX_ARCHIVE);'+s.slice(end);
+ return '// D1 compound select compatibility v3\n'+s;
+});
 console.log('Safety hardening applied to isolated source only.');
