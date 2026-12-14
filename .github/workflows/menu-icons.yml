@@ -1,0 +1,23 @@
+name: Heritage menu verification
+on:
+  push:
+    branches: [feature/heritage-menu-icons]
+    paths: ['.github/workflows/menu-icons.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir menu-source
+          git archive HEAD | tar -x -C menu-source
+          git rev-parse HEAD > menu-source/SOURCE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: menu-source
+          path: menu-source/
+          include-hidden-files: true
+          retention-days: 1
