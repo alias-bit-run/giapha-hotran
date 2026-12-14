@@ -595,19 +595,15 @@ function App() {
     }
   }
 
-  async function markMessage(messageId) {
-    const target = messages.find((message) => message.id === messageId);
-    if (!target || target.read) return;
-    setMessages((current) => current.map((message) => message.id === messageId ? { ...message, read: true } : message));
+  async function markMessage(messageId, read = true) {
     try {
-      await fetch(`/api/admin/contact-messages/${messageId}/read`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ read: true })
+      const response = await fetch(`/api/admin/contact-messages/${encodeURIComponent(messageId)}/read`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ read })
       });
-    } catch {
-      // Keep UI responsive; next reload reflects server state.
-    }
+      const result = await readJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể cập nhật lời nhắn.");
+      setMessages(current => current.map(message => message.id === messageId ? { ...message, read } : message));
+    } catch (cause) { setError(cause.message); }
   }
 
   async function saveWebsiteSettings(overrides = {}) {
@@ -805,7 +801,7 @@ function App() {
             {active === "contribute" && <MemberContributionPage onNotice={setNotice} onBrowse={()=>navigateToSection("posts")} />}
             {active === "forum" && <DiscussionPage />}
             {active === "gallery" && <GalleryPage albums={albums} onRefresh={refreshAlbums} onCreate={() => setModal({ type: "album" })}  canManage={isAdmin} />}
-            {active === "inbox" && isAdmin && <InboxPage messages={messages} onSelect={(message) => { markMessage(message.id); setModal({ type: "message", message }); }} />}
+            {active === "inbox" && isAdmin && <InboxPage messages={messages} onRead={markMessage} onSelect={(message) => { markMessage(message.id); setModal({ type: "message", message }); }} />}
             {active === "website" && isAdmin && <WebsitePage family={family} theme={theme} setTheme={setTheme} siteName={siteName} setSiteName={setSiteName} siteIntro={siteIntro} setSiteIntro={setSiteIntro} templeAddress={templeAddress} setTempleAddress={setTempleAddress} menuItems={menuItems} setMenuItems={setMenuItems} customDomain={customDomain} setCustomDomain={setCustomDomain} onPreview={showPublicSite} onSave={() => saveWebsiteSettings()} />}
             {active === "admins" && isAdmin && <AdminsPage onNotice={setNotice} currentUserId={auth.user.id} />}
             {active === "approvals" && isAdmin && <AdminApprovalsPage onNotice={setNotice} onPublished={post=>setPosts(current=>[post,...current.filter(p=>p.id!==post.id)])} onError={(message) => setError(message)} />}
@@ -1462,8 +1458,19 @@ function TimelinePage({ events, posts }) {
 }
 
 
-function InboxPage({ messages, onSelect }) {
-  return <section className="card inbox-card"><div className="inbox-toolbar"><div><strong>Hòm thư đến</strong><span>{messages.filter((message) => !message.read).length} chưa đọc</span></div></div>{messages.length ? messages.map((message) => <button className={`message-row ${message.read ? "" : "unread"}`} key={message.id} onClick={() => onSelect(message)}><span className="message-avatar">{message.name.charAt(0)}</span><span className="message-content"><strong>{message.name}</strong><b>{message.subject}</b><small>{message.text}</small></span><time>{message.date}</time><i className={message.read ? "read-dot" : "unread-dot"} /></button>) : <EmptyState icon="✉" title="Chưa có lời nhắn" description="Lời nhắn gửi từ biểu mẫu liên hệ công khai sẽ xuất hiện tại đây." />}</section>;
+function InboxPage({ messages, onSelect, onRead }) {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [order, setOrder] = useState("new");
+  const visible = messages.filter(m => (filter === "all" || (filter === "read" ? m.read : !m.read)) && foldSearch([m.name,m.email,m.subject,m.text].join(" ")).includes(foldSearch(search)));
+  if (order === "old") visible.reverse();
+  return <section className="card inbox-card"><div className="inbox-toolbar"><div><strong>Hòm thư đến</strong><span>{messages.filter(m => !m.read).length} chưa đọc</span></div></div>
+    <div style={{display:"flex",flexWrap:"wrap",gap:8,padding:12}}>
+      <input aria-label="Tìm lời nhắn" placeholder="Tìm tên, email, nội dung…" value={search} onChange={e=>setSearch(e.target.value)} />
+      <select aria-label="Lọc thư" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tất cả</option><option value="unread">Chưa đọc</option><option value="read">Đã đọc</option></select>
+      <select aria-label="Sắp xếp" value={order} onChange={e=>setOrder(e.target.value)}><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select>
+    </div>
+    {visible.length ? visible.map(message => <div key={message.id} style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:8}}><button style={{flex:"1 1 240px"}} className={`message-row ${message.read ? "" : "unread"}`} onClick={()=>onSelect(message)}><span className="message-avatar">{String(message.name || "?").charAt(0)}</span><span className="message-content"><strong>{message.name}</strong><b>{message.subject}</b><small>{message.text}</small></span><time>{message.date}</time><i className={message.read ? "read-dot" : "unread-dot"} /></button><button className="button subtle" onClick={()=>onRead(message.id,!message.read)}>{message.read ? "Đánh dấu chưa đọc" : "Đánh dấu đã đọc"}</button>{message.email && <a className="button subtle" href={`mailto:${encodeURIComponent(message.email)}?subject=${encodeURIComponent("Re: "+message.subject)}`}>Trả lời email</a>}</div>) : <EmptyState icon="✉" title="Không có lời nhắn phù hợp" description="Thử thay đổi bộ lọc hoặc từ khóa." />}</section>;
 }
 
 function WebsitePage({ family, theme, setTheme, siteName, setSiteName, siteIntro, setSiteIntro, templeAddress, setTempleAddress, menuItems, setMenuItems, customDomain, setCustomDomain, onPreview, onSave }) {
