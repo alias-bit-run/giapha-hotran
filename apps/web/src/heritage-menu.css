@@ -10,7 +10,7 @@
   filter:none!important;transform:none!important;
   transition:background-color 140ms ease,border-color 140ms ease,box-shadow 140ms ease;
 }
-.heritage-symbol[data-icon] svg {display:block;stroke-width:1.7;filter:none;overflow:visible;}
+.heritage-symbol[data-icon] svg {display:block;stroke-width:1.7!important;filter:none;overflow:visible;}
 :is(.public-nav,.sidebar) .heritage-symbol.heritage-tile[data-icon] svg {width:65%!important;height:65%!important;filter:none!important;}
 .heritage-symbol.heritage-action[data-icon] svg {width:100%;height:100%;}
 :is(.public-nav,.sidebar) :is(button.selected,.nav-item.active,.hm-contains-current) > .heritage-symbol.heritage-tile[data-icon] {
@@ -51,10 +51,10 @@
 @media screen and (max-width:800px) {
   :is(.public-nav,.sidebar) .heritage-symbol.heritage-tile[data-icon] {--hm-size:44px;border-radius:11px!important;}
   .public-site .public-nav nav.hm-public {display:block!important;width:100%;min-width:0;}
+  /* Reflow at large reading sizes instead of hiding More outside the viewport. */
   .hm-public > .hm-primary,.app-shell .sidebar .hm-member-quick > .hm-primary {
-    display:grid;grid-template-columns:repeat(5,minmax(max(58px,2.9rem),1fr));gap:4px;
-    width:100%;max-width:100%;overflow-x:auto;padding:3px 0 6px;scrollbar-width:thin;
-    scrollbar-color:#bd9658 #351719;overscroll-behavior-x:contain;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(52px,2.8rem)),1fr));gap:4px;
+    width:100%;max-width:100%;padding:3px 0 6px;
   }
   .public-site .public-nav nav.hm-public button.hm-item,.app-shell .sidebar .hm-member-quick button.hm-item {display:flex!important;gap:6px;padding:8px 3px;font-size:max(14px,.78rem);}
   .public-site .public-nav nav.hm-public > .hm-extra {display:none;}
