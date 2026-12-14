@@ -63,6 +63,8 @@ try{
    await page.setViewportSize({width:390,height:900});await open(mode,22);
    if(['guest','preview'].includes(mode)){
     const more=page.locator('.hm-public .hm-more');await more.focus();await page.keyboard.press('Enter');await expect(more).toHaveAttribute('aria-expanded','true');await page.keyboard.press('Tab');await expect(page.locator('.hm-extra button').first()).toBeFocused();
+    // Menu boundary regression
+    await page.keyboard.press('Tab');await page.keyboard.press('Tab');await expect(more).toHaveAttribute('aria-expanded','false');await more.focus();await page.keyboard.press('Enter');await page.keyboard.press('Tab');
     await page.keyboard.press('Escape');await expect(more).toBeFocused();await expect(more).toHaveAttribute('aria-expanded','false');
     await more.tap();await page.locator('.public-brand').tap();await expect(more).toHaveAttribute('aria-expanded','false');
     await more.tap();if(engine==='chromium'&&mode==='guest')await shot('mobile-more-open','.public-nav');await page.locator('.hm-extra button').filter({hasText:'Liên hệ'}).tap();await page.locator('.public-content h1').filter({hasText:'Liên hệ'}).waitFor();await expect(more).toHaveAttribute('aria-expanded','false');await expect(more).toHaveClass(/hm-contains-current/);
@@ -77,6 +79,7 @@ try{
     await more.tap();await page.locator('.side-nav button').filter({hasText:'Thành viên'}).tap();await expect(more).toHaveAttribute('aria-expanded','false');
     await page.locator('.toolbar-avatar').tap();await expect(page.getByRole('region',{name:'Tài khoản của tôi'})).toContainText(mode==='admin'?'Menu Test Admin':'Menu Test Member');await page.keyboard.press('Escape');
     if(mode==='admin'){await more.tap();await page.locator('.side-nav button').filter({hasText:'Hòm thư'}).tap();await page.locator('.cc-inbox').waitFor();assert.equal(await page.locator('.toolbar-mailbox [data-icon="inbox"]').count(),1);}else{assert.equal(await page.locator('.toolbar-mailbox').count(),0);const denied=await context.request.get(origin+'/api/admin/contact-messages');assert.equal(denied.status(),403);}
+    await more.tap();if(engine==='chromium'&&mode==='admin')await shot('admin-mobile-expanded','.sidebar');await page.locator('.sidebar-password').tap();await page.getByRole('dialog',{name:'Đổi mật khẩu',exact:true}).waitFor();await page.getByRole('button',{name:'Hủy',exact:true}).click();await expect(more).toHaveAttribute('aria-expanded','false');
     checks.push({engine,mode,actions:'quick routes, More, dismissal, account and permission checks passed'});
    }
    await context.close();
