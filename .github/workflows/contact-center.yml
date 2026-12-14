@@ -1,29 +1,24 @@
 name: Contact center verification
 on:
   push:
-    branches: [feature/contact-center-complete]
-    paths: ['scripts/contact-ready.json']
+    branches: [main, feature/contact-center-complete]
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/contact-*.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/contact-center.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
-  group: contact-center-verification
+  group: contact-center-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: feature/contact-center-complete
-          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - name: Integrate contact components without replacing other features
-        run: node scripts/integrate-contact-center.mjs
       - run: npm ci
       - name: Existing API regression tests
         run: node cloudflare/test.mjs cloudflare/demo-d1.sql
@@ -38,18 +33,39 @@ jobs:
           npm install --no-save --package-lock=false @playwright/test
           npx playwright install --with-deps chromium
       - name: Actual Workers runtime and desktop/mobile browser checks
+        timeout-minutes: 5
         run: node scripts/contact-browser-test.mjs
-      - name: Commit only verified integration changes on feature branch
+      - name: Ensure verification did not change tracked application source
         run: |
           git diff --check
-          git add apps/web/src/main.jsx wrangler.jsonc
-          if ! git diff --cached --quiet; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Integrate tested contact center and preserve existing application'
-            git push origin HEAD:feature/contact-center-complete
-          fi
+          git diff --exit-code -- apps/web/src/main.jsx wrangler.jsonc package-lock.json
           git rev-parse HEAD > contact-artifacts/verified-commit.txt
+      - name: Verify public deployment and unauthenticated access guards
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {writeFileSync} from 'node:fs';
+          const origin='https://giapha-hotran.hotran.workers.dev';
+          let last='';
+          for(let attempt=0;attempt<30;attempt++){
+            try{
+              const get=path=>fetch(origin+path,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
+              const health=await get('/api/health'); assert.equal(health.status,200); assert.equal((await health.json()).status,'ok');
+              const settings=await get('/api/public/contact-settings'); assert.equal(settings.status,200);
+              const config=await settings.json();for(const key of ['name','email','phone','address','hours'])assert.equal(typeof config[key],'string');
+              const inbox=await get('/api/admin/contact-messages');assert.equal(inbox.status,401);
+              const backup=await get('/api/admin/contact-backup');assert.equal(backup.status,401);
+              const home=await get('/');assert.equal(home.status,200);const html=await home.text();
+              const script=html.match(/src="(\/assets\/index-[^"]+\.js)"/)?.[1];assert.ok(script,'Built frontend script missing');
+              const bundle=await get(script);assert.equal(bundle.status,200);assert.match(await bundle.text(),/contact-backup/);
+              const result={passed:true,checkedAt:new Date().toISOString(),commit:process.env.GITHUB_SHA,health:200,publicContactSettings:200,unauthenticatedInbox:401,unauthenticatedBackup:401,contactFrontendPresent:true,productionWrites:false};
+              writeFileSync('contact-artifacts/production-readonly.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));process.exit(0);
+            }catch(e){last=String(e.message);await new Promise(r=>setTimeout(r,5000));}
+          }
+          writeFileSync('contact-artifacts/production-readonly.json',JSON.stringify({passed:false,error:last}));throw Error('Production verification failed: '+last);
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
