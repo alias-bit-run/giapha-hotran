@@ -27,7 +27,9 @@ try{
  await page.locator('.public-nav').screenshot({path:dir+'/production-mobile-menu.png',animations:'disabled'});
  await more.tap();await expect(more).toHaveAttribute('aria-expanded','true');
  await page.locator('.public-nav').screenshot({path:dir+'/production-mobile-more.png',animations:'disabled'});
- const contactLink=page.locator('.hm-extra').getByRole('button',{name:'Liên hệ',exact:true});
+ // DOM locator also allows checking aria-current after the panel closes.
+ // tap/click still require this button to be visible and actionable.
+ const contactLink=page.locator('.hm-extra button').filter({hasText:/^Liên hệ$/});
  await contactLink.tap();
  // PublicContact renders "Liên hệ dòng họ", not the shorter navigation label.
  // Assert the actual screen and usable fields rather than just a matching label.
