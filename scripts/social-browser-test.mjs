@@ -36,17 +36,21 @@ async function contextFor(engine,subject){
  const context=await engine.newContext({viewport:{width:390,height:900},hasTouch:true,ignoreHTTPSErrors:true});
  await context.addInitScript(()=>{const n=Number(new URL(location.href).searchParams.get('size'))||18;localStorage.setItem('giapha.display.v1',JSON.stringify({size:n,senior:false,contrast:false,background:true}));});
  await context.route('**/*',async route=>{
-  const request=route.request(),url=new URL(request.url());if(url.origin===origin)return route.continue();
-  const provider=url.host==='accounts.google.com'?'google':url.host==='appleid.apple.com'?'apple':'';
-  if(!provider){external.push(url.origin);return route.abort();}
-  assert.equal(request.method(),'GET');assert.equal(url.searchParams.get('redirect_uri'),origin+'/api/auth/social/'+provider+'/callback');
-  const code=crypto.randomUUID(),now=Math.floor(Date.now()/1000),email=provider==='apple'?subject+'@privaterelay.appleid.com':subject+'@example.org';
-  issued.set(code,{iss:provider==='apple'?'https://appleid.apple.com':'https://accounts.google.com',aud:provider==='apple'?env.APPLE_CLIENT_ID:env.GOOGLE_CLIENT_ID,nonce:url.searchParams.get('nonce'),sub:subject+'-'+provider,email,email_verified:provider==='apple'?'true':true,name:'Browser Test Member',iat:now,exp:now+300});
-  const params=new URLSearchParams({state:url.searchParams.get('state'),code});
-  if(provider==='google')return route.fulfill({status:302,headers:{location:origin+'/api/auth/social/google/callback?'+params}});
-  const user=JSON.stringify({name:{firstName:'Apple',lastName:'Test Member'}});
-  const html=`<!doctype html><title>Isolated Apple simulator</title><form method="post" action="${origin}/api/auth/social/apple/callback"><input name="state" value="${url.searchParams.get('state')}"><input name="code" value="${code}"><input name="user" value="${user.replaceAll('"','&quot;')}"></form><script>document.forms[0].submit()</script>`;
-  return route.fulfill({status:200,contentType:'text/html',body:html});
+  try {
+   const request=route.request(),url=new URL(request.url());if(url.origin===origin)return await route.continue();
+   const provider=url.host==='accounts.google.com'?'google':url.host==='appleid.apple.com'?'apple':'';
+   if(!provider){external.push(url.origin);return await route.abort();}
+   assert.equal(request.method(),'GET');assert.equal(url.searchParams.get('redirect_uri'),origin+'/api/auth/social/'+provider+'/callback');
+   const code=crypto.randomUUID(),now=Math.floor(Date.now()/1000),email=provider==='apple'?subject+'@privaterelay.appleid.com':subject+'@example.org';
+   issued.set(code,{iss:provider==='apple'?'https://appleid.apple.com':'https://accounts.google.com',aud:provider==='apple'?env.APPLE_CLIENT_ID:env.GOOGLE_CLIENT_ID,nonce:url.searchParams.get('nonce'),sub:subject+'-'+provider,email,email_verified:provider==='apple'?'true':true,name:'Browser Test Member',iat:now,exp:now+300});
+   const params=new URLSearchParams({state:url.searchParams.get('state'),code});
+   // WebKit cannot route.fulfill a synthetic 302. Keep a real cross-site GET
+   // navigation from a provider document, so cookie and callback checks still run.
+   if(provider==='google')return await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Isolated Google simulator</title><script>location.replace('+JSON.stringify(origin+'/api/auth/social/google/callback?'+params)+')</script>'});
+   const user=JSON.stringify({name:{firstName:'Apple',lastName:'Test Member'}});
+   const html=`<!doctype html><title>Isolated Apple simulator</title><form method="post" action="${origin}/api/auth/social/apple/callback"><input name="state" value="${url.searchParams.get('state')}"><input name="code" value="${code}"><input name="user" value="${user.replaceAll('"','&quot;')}"></form><script>document.forms[0].submit()</script>`;
+   return await route.fulfill({status:200,contentType:'text/html',body:html});
+  } catch(error) {errors.push('Provider fixture: '+error.message);await route.abort().catch(()=>{});}
  });
  return context;
 }
@@ -95,5 +99,5 @@ try{
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(JSON.stringify(sqlite.prepare('SELECT * FROM people ORDER BY id').all()),originalPeople);assert.deepEqual(sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
  writeFileSync(dir+'/browser-results.json',JSON.stringify({passed:true,checks,providerMode:'isolated cryptographic simulation; no live provider login',productionWrites:false,errors,external},null,2));console.log('PASS',checks.length,'social browser cases; simulated providers only');
-}catch(error){writeFileSync(dir+'/browser-results.json',JSON.stringify({passed:false,checks,error:String(error),productionWrites:false},null,2));if(page&&!page.isClosed())await page.screenshot({path:dir+'/browser-failure.png',fullPage:true}).catch(()=>{});throw error;}
+}catch(error){writeFileSync(dir+'/browser-results.json',JSON.stringify({passed:false,checks,error:String(error),errors,productionWrites:false},null,2));if(page&&!page.isClosed())await page.screenshot({path:dir+'/browser-failure.png',fullPage:true}).catch(()=>{});throw error;}
 finally{await browser?.close();await new Promise(r=>server?server.close(r):r());sqlite.close();rmSync(certdir,{recursive:true,force:true});}
