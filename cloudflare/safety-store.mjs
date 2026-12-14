@@ -2,13 +2,14 @@
 // Safety storage hardening v2
 import { ensureContactSchema } from './contact-worker.mjs';
 import { snapshotQuery } from './snapshot-query.mjs';
+import { mediaProblem, validBase64 } from './safety-media.mjs';
 import { reviewGenealogy } from '../apps/web/src/data-quality.mjs';
 export const MAX_ARCHIVE = 8000000;
 export const FORMAT = 'giapha-site-v1';
 export const columns = Object.fromEntries(Object.entries({
  family_settings:'id name description site_name site_intro theme temple_address menu_items custom_domain',
  people:'seq id name gender generation relation birth death spouse_id parent_ids branch address bio photo province',
- events:'seq id title date lunar location description reminder is_public repeat lunar_leap',
+ events:'seq id title title_unused',
  posts:'seq id title category date status excerpt content cover_image updated_at',
  albums:'seq id title description count date color', album_media:'id album_id name mime size', media_payload:'id payload_hex',
  discussions:'id title body author created_at', discussion_replies:'id discussion_id author body created_at',
@@ -21,6 +22,7 @@ export const columns = Object.fromEntries(Object.entries({
  safety_person_history:'id person_id actor_id actor_name action before_json after_json created_at',
  safety_events:'id kind created_at actor_id actor_name details'
 }).map(([t,c])=>[t,c.split(' ')]));
+columns.events='seq id title date lunar location description reminder is_public repeat lunar_leap'.split(' ');
 export const CONTENT = ['family_settings','people','events','posts','albums','album_media','media_payload','discussions','discussion_replies','contributions','public_messages','contact_meta','contact_files','contact_directory','safety_trash'];
 export const PRESERVED = ['users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events'];
 const INTERNAL = new Set(['sessions','rate_limits','contact_revision','contact_restore_points','safety_control','safety_context','safety_guards','safety_person_versions','safety_restore_points','safety_restore_chunks','d1_migrations']);
@@ -33,7 +35,6 @@ const rowJSON=(table,prefix='')=>'json_object('+columns[table].flatMap(c=>["'"+c
 const prepared = new WeakMap();
 export async function ensureSafetyBase(db) {
  if (!prepared.has(db)) prepared.set(db,(async()=>{
-  // Avoid replaying DDL on the first request of every new Worker isolate.
   const baseTables=['safety_control','safety_context','safety_guards','safety_person_versions','safety_trash','safety_person_history','safety_events','safety_restore_points','safety_restore_chunks'];
   const existing=await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE (type='table' AND name IN ("+baseTables.map(t=>"'"+t+"'").join(',')+")) OR (type='trigger' AND name IN ('safety_person_insert','safety_person_update','safety_person_delete'))").first();
   if(existing.n===12)return;
@@ -61,7 +62,6 @@ export async function ensureSafetyBase(db) {
  return prepared.get(db);
 }
 export async function initializeSafety(db) {
- // Small resumable batches stay below the Free-plan D1 query budget.
  await ensureSafetyBase(db);
  const names=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(r=>r.name));
  if (!names.has('contact_directory')) { await ensureContactSchema(db); return {ready:false,remaining:45}; }
@@ -86,6 +86,8 @@ export async function siteSnapshot(db,{origin='',contentOnly=false}={}) {
  const unknown=existing.filter(t=>!Object.hasOwn(columns,t)&&!INTERNAL.has(t));
  if(unknown.length)fail('Có bảng dữ liệu chưa được hỗ trợ trong bản sao an toàn: '+unknown.join(', ')+'. Không xuất bản sao thiếu dữ liệu.',409);
  const names=Object.keys(columns).filter(t=>existing.includes(t)&&(!contentOnly||CONTENT.includes(t)));
+ const schema=(await db.prepare("SELECT m.name t,p.name c FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type='table'").all()).results;
+ for(const t of names){const actual=schema.filter(r=>r.t===t).map(r=>r.c).sort().join('|'),expected=columns[t].map(c=>c==='payload_hex'?'payload':c).sort().join('|');if(actual!==expected)fail('Cấu trúc bảng '+t+' đã thay đổi. Cần cập nhật công cụ sao lưu; không bỏ sót cột dữ liệu.',409);}
  const parts=names.map(t=>`SELECT '${t}' t,CAST(${q(columns[t][0]==='seq'?'id':columns[t][0])} AS TEXT) k,${rowJSON(t)} r FROM ${q(t)}`);
  parts.push("SELECT '__revision__','1',json_object('revision',revision) FROM safety_control WHERE id=1");
  const sql=snapshotQuery(parts,MAX_ARCHIVE);
@@ -118,18 +120,15 @@ export async function validateArchive(backup) {
  if(data.people.some(p=>!['male','female'].includes(p.gender)||p.generation<1||p.generation>100))fail('Giới tính hoặc số đời không hợp lệ.');
  const links=[['album_media','album_id','albums'],['media_payload','id','album_media'],['discussion_replies','discussion_id','discussions'],['contact_meta','message_id','public_messages'],['contact_files','message_id','public_messages'],['safety_trash','person_id','people']];
  for(const [t,c,parent] of links)for(const r of data[t]||[])if(!ids[parent]?.has(r[c]))fail('Liên kết bị thiếu: '+t+'.'+c);
- for(const r of data.media_payload||[])if(!/^(?:[0-9a-fA-F]{2})*$/.test(r.payload_hex)||r.payload_hex.length>1000000)fail('Dữ liệu ảnh không hợp lệ.');
+ const mediaError=mediaProblem(data);if(mediaError)fail(mediaError);
  for(const r of data.contact_files||[]){
-  if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(r.mime)||r.size<1||r.size>250000||/[\\/\r\n]/.test(r.name)||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(r.data))fail('Tệp đính kèm không hợp lệ.');
-  const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));if(bytes.length!==r.size)fail('Kích thước tệp đính kèm không khớp.');
-  const signature=r.mime==='image/png'?[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v):r.mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:r.mime==='image/webp'?String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP':String.fromCharCode(...bytes.slice(0,5))==='%PDF-';
-  if(!signature)fail('Nội dung tệp không khớp định dạng khai báo.');
+  if(/[\\/\r\n]/.test(r.name)||!validBase64(r.data,250000))fail('Tên hoặc dữ liệu tệp đính kèm không hợp lệ.');
+  const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));
   const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');if(digest!==r.sha256)fail('Tệp đính kèm đã bị thay đổi.');
  }
  if((data.contact_directory||[]).some(r=>r.id!=='main')||(data.contact_directory||[]).length>1)fail('Cấu hình liên lạc không hợp lệ.');
  if((data.contact_meta||[]).some(r=>!['new','processing','resolved'].includes(r.status)||!['general','family_update','find_relative','feedback','documents'].includes(r.category)))fail('Trạng thái hòm thư không hợp lệ.');
  if((data.public_messages||[]).some(r=>![0,1].includes(r.read)))fail('Trạng thái đọc thư không hợp lệ.');
- // Legacy family-only archives must never silently replace the contact system.
  const restoreData=Object.fromEntries(CONTENT.filter(t=>Object.hasOwn(data,t)).map(t=>[t,data[t]]));
  if(legacy)restoreData.safety_trash=[];
  return {legacy,data:restoreData,counts:Object.fromEntries(Object.entries(restoreData).map(([t,r])=>[t,r.length])),warnings:report.totals.warning,preserved:PRESERVED,fingerprint:await sha256(JSON.stringify(backup))};
@@ -143,7 +142,6 @@ export function restoreStatements(db,data) {
 }
 export function checkpointStatements(db,snapshot,user,id) {
  const raw=JSON.stringify(snapshot),chunks=[];let start=0,size=0;
- // JSON strings may contain multibyte Vietnamese characters; bound each chunk by bytes.
  for(let i=0;i<raw.length;){const cp=raw.codePointAt(i),width=cp>65535?2:1,bytes=cp<128?1:cp<2048?2:cp<65536?3:4;if(size+bytes>1200000){chunks.push(raw.slice(start,i));start=i;size=0;}size+=bytes;i+=width;}
  chunks.push(raw.slice(start));
  const ops=[db.prepare('INSERT INTO safety_restore_points(id,created_at,actor_name,scope,sha256,bytes) VALUES(?,?,?,?,?,?)').bind(id,new Date().toISOString(),user.name,'content-only',snapshot.sha256,new TextEncoder().encode(raw).length)];
