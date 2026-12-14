@@ -58,9 +58,9 @@ jobs:
           import assert from 'node:assert/strict';
           import {execFileSync} from 'node:child_process';
           const files=execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
-          assert.ok(files.every(p=>['apps/web/src/main.jsx','scripts/contact-browser-test.mjs'].includes(p)),'Unexpected modified source');
+          assert.ok(files.every(p=>['apps/web/src/main.jsx','scripts/contact-browser-test.mjs','scripts/menu-icons-browser-test.mjs'].includes(p)),'Unexpected modified source');
           JS
-          git add apps/web/src/main.jsx scripts/contact-browser-test.mjs
+          git add apps/web/src/main.jsx scripts/contact-browser-test.mjs scripts/menu-icons-browser-test.mjs
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
