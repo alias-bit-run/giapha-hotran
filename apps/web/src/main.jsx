@@ -1814,14 +1814,16 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
   }
 
   const openJoin = () => setSection("Yêu cầu gia nhập");
-  const openLogin = () => setSection(bootstrapRequired ? "Thiết lập quản trị" : "Đăng nhập");
+  const openLogin = () => setSection("Đăng nhập");
+  const isBootstrap = section === "Thiết lập quản trị" && bootstrapRequired === true;
 
   return <div className="public-site">
     <header className="public-nav">
       <button className="public-brand" onClick={() => setSection("Trang chủ")}><span className="seal">GP</span><span><strong>{siteName}</strong><small>GỐC TÍCH · PHẢ HỆ · TRUYỀN THỐNG</small></span></button>
       <nav aria-label="Điều hướng website">{sections.map((item) => <button className={section === item ? "selected" : ""} aria-current={section === item ? "page" : undefined} key={item} onClick={() => {setOpenPostId(""); setSection(item);}}><Icon className="public-menu-icon">{publicNavigationIcons[item]}</Icon><span>{item}</span></button>)}</nav>
       <div className="public-auth-actions"><DisplaySettings />
-        {!preview && <button className="public-login" onClick={openLogin}>{bootstrapRequired ? "Thiết lập quản trị" : "Đăng nhập"}</button>}
+        {!preview && <button className="public-login" onClick={openLogin}>Đăng nhập</button>}
+{!preview && bootstrapRequired === true && <button className="public-login" onClick={() => setSection("Thiết lập quản trị")}>Thiết lập quản trị</button>}
         {!preview && <button className="button primary" onClick={openJoin}>Xin gia nhập</button>}
         {preview && <button className="public-return" onClick={onBack}>‹ Về quản trị</button>}
       </div>
@@ -1860,14 +1862,14 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
         <label className="form-label">Lời nhắn xác minh<textarea name="reason" rows="3" maxLength="1000" placeholder="Chi họ hoặc thông tin giúp Ban quản trị nhận diện mối liên hệ." /></label>
         <button className="button primary" disabled={busy || !onJoin}>{busy ? "Đang gửi…" : "Gửi yêu cầu xét duyệt"}</button>
       </form></section>}
-      {(section === "Đăng nhập" || section === "Thiết lập quản trị") && <section className="public-section public-form-section"><span className="eyebrow">{bootstrapRequired ? "BƯỚC KHỞI TẠO" : "KHU VỰC THÀNH VIÊN"}</span><h1>{section}</h1><p>{bootstrapRequired ? "Tạo tài khoản quản trị đầu tiên. Sau đó, mọi tài khoản thành viên đều cần được duyệt." : "Đăng nhập bằng tài khoản đã được Ban quản trị phê duyệt."}</p>
-        {bootstrapRequired && !bootstrapEnabled ? <div className="public-form-message error">Máy chủ chưa bật khởi tạo quản trị an toàn. Hãy cấu hình ADMIN_BOOTSTRAP_TOKEN rồi thử lại.</div> : <form onSubmit={(event) => submit(event, (values) => onAuthenticate(bootstrapRequired ? "bootstrap" : "login", values))}>
-          {bootstrapRequired && <label className="form-label">Họ tên quản trị viên *<input name="name" required minLength="2" maxLength="120" /></label>}
-          <label className="form-label">Email hoặc tên đăng nhập *<input name="email" type={bootstrapRequired ? "email" : "text"} required autoComplete="username" /></label>
-          <label className="form-label">Mật khẩu *<input name="password" type={showPassword ? "text" : "password"} required minLength={bootstrapRequired ? 12 : undefined} autoComplete={bootstrapRequired ? "new-password" : "current-password"} /><button type="button" className="text-button" aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button></label>
-          {bootstrapRequired && bootstrapTokenRequired && <label className="form-label">Mã khởi tạo *<input name="bootstrapToken" type="password" required autoComplete="off" /></label>}
-          <button className="button primary" disabled={busy || !onAuthenticate}>{busy ? "Đang xử lý…" : bootstrapRequired ? "Tạo tài khoản quản trị" : "Đăng nhập"}</button>
-        </form>}{!bootstrapRequired && <button className="text-button" onClick={openJoin}>Chưa có tài khoản? Gửi yêu cầu gia nhập</button>}</section>}
+      {(section === "Đăng nhập" || section === "Thiết lập quản trị") && <section className="public-section public-form-section"><span className="eyebrow">{isBootstrap ? "BƯỚC KHỞI TẠO" : "KHU VỰC THÀNH VIÊN"}</span><h1>{section}</h1><p>{isBootstrap ? "Tạo tài khoản quản trị đầu tiên. Sau đó, mọi tài khoản thành viên đều cần được duyệt." : "Đăng nhập bằng tài khoản đã được Ban quản trị phê duyệt."}</p>
+        {isBootstrap && !bootstrapEnabled ? <div className="public-form-message error">Máy chủ chưa bật khởi tạo quản trị an toàn. Hãy cấu hình ADMIN_BOOTSTRAP_TOKEN rồi thử lại.</div> : <form onSubmit={(event) => submit(event, (values) => onAuthenticate(isBootstrap ? "bootstrap" : "login", values))}>
+          {isBootstrap && <label className="form-label">Họ tên quản trị viên *<input name="name" required minLength="2" maxLength="120" /></label>}
+          <label className="form-label">Email hoặc tên đăng nhập *<input name="email" type={isBootstrap ? "email" : "text"} required autoComplete="username" /></label>
+          <label className="form-label">Mật khẩu *<input name="password" type={showPassword ? "text" : "password"} required minLength={isBootstrap ? 12 : undefined} autoComplete={isBootstrap ? "new-password" : "current-password"} /><button type="button" className="text-button" aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button></label>
+          {isBootstrap && bootstrapTokenRequired && <label className="form-label">Mã khởi tạo *<input name="bootstrapToken" type="password" required autoComplete="off" /></label>}
+          <button className="button primary" disabled={busy || !onAuthenticate}>{busy ? "Đang xử lý…" : isBootstrap ? "Tạo tài khoản quản trị" : "Đăng nhập"}</button>
+        </form>}{!isBootstrap && <button className="text-button" onClick={openJoin}>Chưa có tài khoản? Gửi yêu cầu gia nhập</button>}</section>}
       {loadError && <p className="public-load-error">Không tải được dữ liệu công khai. Thử tải lại trang sau.</p>}
       <footer className="public-footer"><span>Gìn giữ nguồn cội qua từng thế hệ</span>{preview && <button onClick={onBack}>Quay lại khu vực thành viên</button>}</footer>
     </main>
