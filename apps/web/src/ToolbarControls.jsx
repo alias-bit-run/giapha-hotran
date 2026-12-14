@@ -6,7 +6,7 @@ export function ToolbarMailbox({ unreadCount = 0, onOpen, active = false }) {
   const count = Math.max(0, Number(unreadCount) || 0);
   const label = count ? `Mở hòm thư, ${count} thư chưa đọc` : 'Mở hòm thư, không có thư chưa đọc';
   return <button type="button" className="notification-button toolbar-mailbox" onClick={onOpen} aria-label={label} title="Hòm thư" aria-current={active ? 'page' : undefined}>
-    <Icon small>mail</Icon>
+    <Icon small>inbox</Icon>
     {count > 0 && <span className="toolbar-mail-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
   </button>;
 }
@@ -22,7 +22,6 @@ export function ToolbarAccount({ user, onChangePassword, onLogout }) {
   const id = useId();
   const name = String(user?.name || 'Thành viên');
   const email = String(user?.email || '');
-  const initial = name.trim().charAt(0).toLocaleUpperCase('vi-VN') || '?';
   const role = user?.role === 'admin' ? 'Quản trị viên' : 'Thành viên';
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
@@ -46,7 +45,7 @@ export function ToolbarAccount({ user, onChangePassword, onLogout }) {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }}>
     <button ref={trigger} type="button" className="toolbar-avatar" aria-label={`Tài khoản: ${name}`} aria-expanded={open} aria-controls={id} title="Thông tin tài khoản, đổi mật khẩu, đăng xuất" onClick={() => { setError(''); setOpen(value => !value); }}>
-      <span aria-hidden="true">{initial}</span><small aria-hidden="true">▾</small>
+      <Icon small>user</Icon><small aria-hidden="true">▾</small>
     </button>
     {open && <section id={id} className="toolbar-account-panel" role="region" aria-label="Tài khoản của tôi">
       <strong>{name}</strong><span>{email}</span><small>{role}</small>
