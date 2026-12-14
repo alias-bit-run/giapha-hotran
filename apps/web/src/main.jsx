@@ -285,7 +285,7 @@ function App() {
       return undefined;
     }
     let activeRequest = true;
-    fetch("/api/admin/contact-messages")
+    const refreshMessages = () => fetch("/api/admin/contact-messages")
       .then(async (response) => {
         const result = await readJson(response);
         if (!response.ok) throw new Error(result.error || "Không tải được lời nhắn công khai.");
@@ -300,7 +300,9 @@ function App() {
         })));
       })
       .catch((cause) => { if (activeRequest) setError(cause.message); });
-    return () => { activeRequest = false; };
+    refreshMessages();
+    const timer = window.setInterval(refreshMessages, 30000);
+    return () => { activeRequest = false; window.clearInterval(timer); };
   }, [auth.user?.role]);
 
   useEffect(() => {
