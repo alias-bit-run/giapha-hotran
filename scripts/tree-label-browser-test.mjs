@@ -84,7 +84,7 @@ try {
   await page.goto(origin);
   await page.locator('.nav-item').filter({ hasText: /^Phả đồ$/ }).click();
   await page.locator('.tree-canvas').waitFor();
-  await page.getByLabel('Độ sâu hiển thị', { exact: true }).selectOption('5');
+  await page.getByLabel('Độ sâu hiển thị', { exact: true }).selectOption(baseline ? '4' : '5');
   await page.getByRole('button', { name: 'Mở tất cả nhánh', exact: true }).click();
   await page.locator('.tree-generation[data-generation="4"]:not([hidden])').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -92,9 +92,8 @@ try {
   if (baseline) {
     await page.evaluate(() => document.documentElement.style.setProperty('--reading-size', '32px'));
     await settle();
-    const old = await geometry('unmodified CSS, 32px');
+    const old = await geometry('unmodified CSS, generation 4 leaf row, 32px');
     assert.ok(old.rows.some(r => r.generation === '4' && r.overlaps > 0), 'Original generation-4 overlap was not reproduced');
-    await page.getByLabel('Độ sâu hiển thị', { exact: true }).selectOption('4');
     await screenshot('generation4-desktop');
   } else {
     for (const width of [360, 390, 768, 1440]) {
