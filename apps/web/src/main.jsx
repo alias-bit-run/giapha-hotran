@@ -597,6 +597,21 @@ function App() {
     }
   }
 
+  async function deleteMessages(ids) {
+    if (!ids.length || !window.confirm("Xóa vĩnh viễn "+ids.length+" lời nhắn đã chọn?")) return false;
+    try {
+      for(let i=0;i<ids.length;i+=100){
+        const batch=ids.slice(i,i+100);
+        const response=await fetch("/api/admin/contact-messages/bulk-delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ids:batch})});
+        const result=await readJson(response);
+        if(!response.ok)throw new Error(result.error || "Không thể xóa thư.");
+        setMessages(current=>current.filter(m=>!batch.includes(m.id)));
+      }
+      setNotice("Đã xóa lời nhắn.");
+      return true;
+    } catch(cause){setError(cause.message);return false;}
+  }
+
   async function markMessage(messageId, read = true) {
     try {
       const response = await fetch(`/api/admin/contact-messages/${encodeURIComponent(messageId)}/read`, {
@@ -803,7 +818,7 @@ function App() {
             {active === "contribute" && <MemberContributionPage onNotice={setNotice} onBrowse={()=>navigateToSection("posts")} />}
             {active === "forum" && <DiscussionPage />}
             {active === "gallery" && <GalleryPage albums={albums} onRefresh={refreshAlbums} onCreate={() => setModal({ type: "album" })}  canManage={isAdmin} />}
-            {active === "inbox" && isAdmin && <InboxPage messages={messages} onRead={markMessage} onSelect={(message) => { markMessage(message.id); setModal({ type: "message", message }); }} />}
+            {active === "inbox" && isAdmin && <InboxPage messages={messages} onRead={markMessage} onDelete={deleteMessages} onSelect={(message) => { markMessage(message.id); setModal({ type: "message", message }); }} />}
             {active === "website" && isAdmin && <WebsitePage family={family} theme={theme} setTheme={setTheme} siteName={siteName} setSiteName={setSiteName} siteIntro={siteIntro} setSiteIntro={setSiteIntro} templeAddress={templeAddress} setTempleAddress={setTempleAddress} menuItems={menuItems} setMenuItems={setMenuItems} customDomain={customDomain} setCustomDomain={setCustomDomain} onPreview={showPublicSite} onSave={() => saveWebsiteSettings()} />}
             {active === "admins" && isAdmin && <AdminsPage onNotice={setNotice} currentUserId={auth.user.id} />}
             {active === "approvals" && isAdmin && <AdminApprovalsPage onNotice={setNotice} onPublished={post=>setPosts(current=>[post,...current.filter(p=>p.id!==post.id)])} onError={(message) => setError(message)} />}
@@ -1460,7 +1475,8 @@ function TimelinePage({ events, posts }) {
 }
 
 
-function InboxPage({ messages, onSelect, onRead }) {
+function InboxPage({ messages, onSelect, onRead, onDelete }) {
+  const [selectedIds, setSelectedIds] = useState([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [order, setOrder] = useState("new");
@@ -1472,7 +1488,8 @@ function InboxPage({ messages, onSelect, onRead }) {
       <select aria-label="Lọc thư" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tất cả</option><option value="unread">Chưa đọc</option><option value="read">Đã đọc</option></select>
       <select aria-label="Sắp xếp" value={order} onChange={e=>setOrder(e.target.value)}><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select>
     </div>
-    {visible.length ? visible.map(message => <div key={message.id} style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:8}}><button style={{flex:"1 1 240px"}} className={`message-row ${message.read ? "" : "unread"}`} onClick={()=>onSelect(message)}><span className="message-avatar">{String(message.name || "?").charAt(0)}</span><span className="message-content"><strong>{message.name}</strong><b>{message.subject}</b><small>{message.text}</small></span><time>{message.date}</time><i className={message.read ? "read-dot" : "unread-dot"} /></button><button className="button subtle" onClick={()=>onRead(message.id,!message.read)}>{message.read ? "Đánh dấu chưa đọc" : "Đánh dấu đã đọc"}</button>{message.email && <a className="button subtle" href={`mailto:${encodeURIComponent(message.email)}?subject=${encodeURIComponent("Re: "+message.subject)}`}>Trả lời email</a>}</div>) : <EmptyState icon="✉" title="Không có lời nhắn phù hợp" description="Thử thay đổi bộ lọc hoặc từ khóa." />}</section>;
+    <div style={{display:"flex",gap:12,alignItems:"center",padding:12,flexWrap:"wrap"}}><label><input type="checkbox" checked={visible.length>0 && visible.every(m=>selectedIds.includes(m.id))} onChange={e=>setSelectedIds(e.target.checked?visible.map(m=>m.id):[])} /> Chọn tất cả thư đang hiển thị</label><button className="button subtle" disabled={!selectedIds.length} onClick={async()=>{if(await onDelete(selectedIds))setSelectedIds([]);}}>Xóa thư đã chọn ({selectedIds.length})</button></div>
+    {visible.length ? visible.map(message => <div key={message.id} style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:8}}><input style={{flex:"0 0 auto",minHeight:0,width:18,marginLeft:12}} type="checkbox" aria-label={"Chọn thư "+message.name} checked={selectedIds.includes(message.id)} onChange={e=>setSelectedIds(ids=>e.target.checked?[...ids,message.id]:ids.filter(id=>id!==message.id))}/><button style={{flex:"1 1 240px"}} className={`message-row ${message.read ? "" : "unread"}`} onClick={()=>onSelect(message)}><span className="message-avatar">{String(message.name || "?").charAt(0)}</span><span className="message-content"><strong>{message.name}</strong><b>{message.subject}</b><small>{message.text}</small></span><time>{message.date}</time><i className={message.read ? "read-dot" : "unread-dot"} /></button><button className="button subtle" onClick={()=>onRead(message.id,!message.read)}>{message.read ? "Đánh dấu chưa đọc" : "Đánh dấu đã đọc"}</button><button className="button subtle" onClick={async()=>{if(await onDelete([message.id]))setSelectedIds(ids=>ids.filter(id=>id!==message.id));}}>Xóa thư</button>{message.email && <a className="button subtle" href={`mailto:${encodeURIComponent(message.email)}?subject=${encodeURIComponent("Re: "+message.subject)}`}>Trả lời email</a>}</div>) : <EmptyState icon="✉" title="Không có lời nhắn phù hợp" description="Thử thay đổi bộ lọc hoặc từ khóa." />}</section>;
 }
 
 function WebsitePage({ family, theme, setTheme, siteName, setSiteName, siteIntro, setSiteIntro, templeAddress, setTempleAddress, menuItems, setMenuItems, customDomain, setCustomDomain, onPreview, onSave }) {
