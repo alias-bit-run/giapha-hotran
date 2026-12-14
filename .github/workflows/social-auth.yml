@@ -35,6 +35,9 @@ jobs:
           node --test scripts/menu-icons.test.mjs
           npm test -w apps/web
       - run: npm run build
+      - name: Native Worker and local D1 social transaction regression
+        run: node scripts/social-d1-test.mjs
+        timeout-minutes: 3
       - name: Install isolated browsers
         run: |
           npm install --no-save --package-lock=false @playwright/test
