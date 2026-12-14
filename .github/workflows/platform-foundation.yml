@@ -13,6 +13,9 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +28,7 @@ jobs:
           node scripts/harden-safety.mjs
       - name: Safety, encryption, concurrency and recovery tests
         run: |
+          set -euo pipefail
           mkdir -p safety-artifacts
           node --test cloudflare/safety.test.mjs cloudflare/safety-boundaries.test.mjs | tee safety-artifacts/backend-tests.txt
       - run: npm ci
@@ -41,7 +45,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Real local D1 safety and recovery browser flows
         timeout-minutes: 6
-        run: node scripts/safety-browser-test.mjs
+        run: node scripts/safety-browser-runner.mjs
       - name: Existing contact and toolbar browser flows
         timeout-minutes: 6
         run: |
