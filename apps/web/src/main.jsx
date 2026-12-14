@@ -1227,7 +1227,7 @@ function PersonPortrait({ person }) {
 function PersonAvatar({ person, className = "" }) {
   const genderClass = person.gender === "female" ? "female" : "";
   const classes = `avatar ${genderClass} ${className}`.trim();
-  const initial = person.name.split(" ").at(-1).charAt(0);
+  const initial = (String(person.name ?? "").trim().split(/\s+/).at(-1) || "?").charAt(0);
   return person.photo
     ? <img className={`${classes} person-photo-avatar`} src={person.photo} alt={`Ảnh ${person.name}`} />
     : <span className={`${classes} portrait-avatar`} aria-label={`Chân dung minh họa ${person.name}`}><PersonPortrait person={person} /><span className="visually-hidden">{initial}</span></span>;
