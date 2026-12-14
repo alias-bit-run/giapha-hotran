@@ -7,27 +7,29 @@ const origin='http://127.0.0.1:8799';
 const password='ci-contact-admin-12345';
 const bootstrap='ci-only-contact-bootstrap-123456789012345';
 writeFileSync('.dev.vars','ADMIN_BOOTSTRAP_TOKEN='+bootstrap+'\n');
-execFileSync('npx',['--yes','wrangler@4','d1','execute','giapha-hotran-db','--local','--file=cloudflare/demo-d1.sql'],{stdio:'inherit',env:{...process.env,CI:'true'}});
+execFileSync('npx',['--yes','wrangler@4','d1','execute','giapha-hotran-db','--local','--file=cloudflare/demo-d1.sql'],{stdio:'pipe',env:{...process.env,CI:'true'}});
 const server=spawn('npx',['--yes','wrangler@4','dev','--local','--ip','127.0.0.1','--port','8799'],{env:{...process.env,CI:'true'},stdio:['ignore','pipe','pipe']});
 const log=createWriteStream('contact-artifacts/worker.log');server.stdout.pipe(log);server.stderr.pipe(log);
-let browser;const results=[];
+let browser,page,publicPage;const results=[],errors=[];
 try{
  let ready=false;for(let i=0;i<300;i++){try{if((await fetch(origin+'/api/health')).status===200){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,400));}
  assert.ok(ready,'Wrangler runtime did not become ready');
  const r=await fetch(origin+'/api/auth/bootstrap',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({name:'CI Admin',email:'ci-admin@example.org',password,bootstrapToken:bootstrap})});assert.equal(r.status,200,await r.clone().text());
  const value=/family_session=([^;]+)/.exec(r.headers.get('set-cookie'))[1];assert.match(r.headers.get('set-cookie'),/Secure/);
  browser=await chromium.launch();const ctx=await browser.newContext({viewport:{width:1440,height:1000}});await ctx.addCookies([{name:'family_session',value,domain:'127.0.0.1',path:'/',httpOnly:true,secure:false,sameSite:'Strict'}]);
- const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const publicCtx=await browser.newContext({viewport:{width:390,height:844}});const publicPage=await publicCtx.newPage();publicPage.on('pageerror',e=>errors.push(e.message));
+ page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const publicCtx=await browser.newContext({viewport:{width:390,height:844}});publicPage=await publicCtx.newPage();publicPage.on('pageerror',e=>errors.push(e.message));
  await publicPage.goto(origin);await publicPage.locator('.public-nav nav button').filter({hasText:/^Liên hệ$/}).click();
  await publicPage.getByLabel('Họ và tên *',{exact:true}).fill('CI Guest');await publicPage.getByLabel('Email *',{exact:true}).fill('ci-guest@example.org');await publicPage.getByLabel('Tiêu đề *',{exact:true}).fill('CI browser message');await publicPage.getByLabel('Lời nhắn *',{exact:true}).fill('Contact form browser integration check.');
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhwsAAAAASUVORK5CYII=','base64');
  await publicPage.locator('input[name=files]').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:png});
  await publicPage.getByRole('button',{name:'Gửi lời nhắn',exact:true}).click();await publicPage.locator('.cc-success').waitFor();
  assert.match(await publicPage.locator('.cc-success').innerText(),/Đã gửi/);results.push('public form and attachment submitted through workerd');await publicPage.screenshot({path:'contact-artifacts/public-mobile.png',fullPage:true});
- await page.goto(origin);await page.locator('.nav-item').filter({hasText:'Hòm thư'}).click();await page.locator('.cc-open').filter({hasText:'CI browser message'}).waitFor();
+ await page.goto(origin);await page.locator('.notification-button[title="Hòm thư"]').click();await page.locator('.cc-open').filter({hasText:'CI browser message'}).waitFor();
  await page.screenshot({path:'contact-artifacts/inbox-desktop.png',fullPage:true});
- await page.locator('.cc-open').filter({hasText:'CI browser message'}).click();await page.locator('.cc-dialog').waitFor();await page.getByLabel('Trạng thái xử lý',{exact:true}).selectOption('processing');await page.getByLabel('Ghi chú nội bộ (chỉ quản trị viên)',{exact:true}).fill('Private browser note');await page.getByRole('button',{name:'Lưu xử lý',exact:true}).click();await page.locator('.cc-dialog .cc-success').waitFor();results.push('status and internal note saved through UI');
+ await page.locator('.cc-open').filter({hasText:'CI browser message'}).click();await page.locator('.cc-dialog textarea').first().waitFor();
+ writeFileSync('contact-artifacts/dialog-accessibility.txt',await page.locator('.cc-dialog').ariaSnapshot());
+ await page.getByRole('combobox',{name:/^Trạng thái xử lý/}).selectOption('processing');await page.getByLabel('Ghi chú nội bộ (chỉ quản trị viên)',{exact:true}).fill('Private browser note');await page.getByRole('button',{name:'Lưu xử lý',exact:true}).click();await page.locator('.cc-dialog .cc-success').waitFor();results.push('status and internal note saved through UI');
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'contact-artifacts/message-mobile.png',fullPage:true});
  assert.ok(await page.locator('.cc-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'Dialog horizontal overflow');
  await page.getByRole('button',{name:'Đóng cửa sổ',exact:true}).click();
@@ -38,5 +40,7 @@ try{
  for(const width of [360,390,768]){await page.setViewportSize({width,height:900});await page.evaluate(()=>document.documentElement.style.setProperty('--reading-size','28px'));await page.screenshot({path:'contact-artifacts/inbox-'+width+'-large-text.png',fullPage:true});assert.ok(await page.locator('.cc-inbox').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'Inbox overflow at '+width);}
  results.push('contact layouts at 360/390/768 pixels and 28px reading preference');assert.deepEqual(errors,[]);results.push('no browser runtime errors');
  writeFileSync('contact-artifacts/results.json',JSON.stringify({passed:true,results},null,2));console.log(JSON.stringify(results,null,2));
-} catch(e){writeFileSync('contact-artifacts/results.json',JSON.stringify({passed:false,results,error:String(e.stack)},null,2));throw e;}
-finally{await browser?.close();server.kill('SIGTERM');log.end();}
+} catch(e){
+ if(page){await page.screenshot({path:'contact-artifacts/failure.png',fullPage:true}).catch(()=>{});writeFileSync('contact-artifacts/failure-dom.html',await page.content());}
+ writeFileSync('contact-artifacts/results.json',JSON.stringify({passed:false,results,errors,error:String(e.stack)},null,2));throw e;
+} finally{await browser?.close();server.kill('SIGTERM');log.end();}
