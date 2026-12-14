@@ -2,8 +2,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from './HeritageIcon.jsx';
 import './heritage-menu.css';
 
-// A disclosure, not an ARIA application menu: ordinary buttons retain native
-// Tab/Enter navigation. No route or permission is invented by this component.
+// Disclosure navigation, not an ARIA application menu: native Tab/Enter works.
+// This component never invents routes, fetches data or changes permissions.
 function useDisclosure(root, trigger, open, close, panelId) {
   const currentClose = useRef(close);
   currentClose.current = close;
@@ -18,10 +18,12 @@ function useDisclosure(root, trigger, open, close, panelId) {
       event.preventDefault(); currentClose.current(); trigger.current?.focus();
     };
     const query = window.matchMedia('(max-width: 800px)');
-    const resize = () => { if (!query.matches) currentClose.current(); };
+    // Use the event's value, not a later query value, on rapid viewport changes.
+    const resize = event => { if (!event.matches) currentClose.current(); };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', key);
     query.addEventListener('change', resize);
+    if (!query.matches) currentClose.current();
     return () => {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', key);
