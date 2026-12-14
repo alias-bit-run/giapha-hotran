@@ -28,6 +28,8 @@ import "./phase431.css";
 import "./phase51.css";
 // Contact center integration v1
 import { ContactInbox, PublicContact } from "./ContactCenter.jsx";
+// Toolbar controls integration v1
+import { ToolbarMailbox, ToolbarAccount } from "./ToolbarControls.jsx";
 
 const navigation = [
   { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
@@ -192,6 +194,7 @@ function App() {
   const [posts, setPosts] = useState([]);
   const [albums, setAlbums] = useState([]);
   const [messages, setMessages] = useState([]);
+  const [inboxUnread, setInboxUnread] = useState(0);
   const [activity, setActivity] = useState([]);
   const [theme, setTheme] = useState("heritage");
   const [siteName, setSiteName] = useState("Gia phả dòng họ Trần");
@@ -282,30 +285,50 @@ function App() {
   }, [auth.user, initialPersonId]);
 
   useEffect(() => {
-    if (auth.user?.role !== "admin") {
-      setMessages([]);
+    if (auth.user?.role !== "admin" || auth.user?.mustChangePassword) {
+      setMessages([]); setInboxUnread(0);
       return undefined;
     }
-    let activeRequest = true;
-    const refreshMessages = () => fetch("/api/admin/contact-messages")
-      .then(async (response) => {
+    let alive = true, running = false, queued = false;
+    const controller = new AbortController();
+    async function refreshMessages() {
+      if (!alive || document.hidden) return;
+      if (running) { queued = true; return; }
+      running = true;
+      try {
+        const response = await fetch("/api/admin/contact-messages?page=1&read=unread", { cache: "no-store", signal: controller.signal });
         const result = await readJson(response);
-        if (!response.ok) throw new Error(result.error || "Không tải được lời nhắn công khai.");
-        if (activeRequest) setMessages(result.map((item) => ({
-          id: item.id,
-          name: item.name,
-          email: item.email,
+        if (!response.ok) throw new Error(result.error || "Không tải được thông báo hòm thư.");
+        if (!Array.isArray(result.items) || !Number.isInteger(result.summary?.unread)) throw new Error("Dữ liệu thông báo không hợp lệ.");
+        if (!alive) return;
+        setInboxUnread(result.summary.unread);
+        setMessages(result.items.map(item => ({
+          id: item.id, name: String(item.name || "Khách"), email: item.email,
           subject: item.subject || "Lời nhắn từ website",
-          date: new Intl.DateTimeFormat("vi-VN").format(new Date(item.createdAt)),
-          read: Boolean(item.read),
-          text: `${item.message}\nEmail liên hệ: ${item.email}`
+          date: Number.isNaN(Date.parse(item.createdAt)) ? "" : new Date(item.createdAt).toLocaleDateString("vi-VN"),
+          read: Boolean(item.read), text: String(item.message || "")
         })));
-      })
-      .catch((cause) => { if (activeRequest) setError(cause.message); });
+      } catch (cause) { if (alive && cause.name !== "AbortError") setError(cause.message); }
+      finally { running = false; if (queued && alive) { queued = false; refreshMessages(); } }
+    }
+    function syncSummary(event) {
+      if (alive && Number.isInteger(event.detail?.unread)) setInboxUnread(Math.max(0, event.detail.unread));
+    }
     refreshMessages();
     const timer = window.setInterval(refreshMessages, 30000);
-    return () => { activeRequest = false; window.clearInterval(timer); };
-  }, [auth.user?.role]);
+    document.addEventListener("visibilitychange", refreshMessages);
+    window.addEventListener("giapha:contact-changed", refreshMessages);
+    window.addEventListener("giapha:inbox-refresh", refreshMessages);
+    window.addEventListener("giapha:contact-summary", syncSummary);
+    return () => {
+      alive = false; controller.abort(); window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshMessages);
+      window.removeEventListener("giapha:contact-changed", refreshMessages);
+      window.removeEventListener("giapha:inbox-refresh", refreshMessages);
+      window.removeEventListener("giapha:contact-summary", syncSummary);
+    };
+  }, [auth.user?.id, auth.user?.role, auth.user?.mustChangePassword]);
+
 
   useEffect(() => {
     function syncProfileRoute() {
@@ -343,7 +366,7 @@ function App() {
     });
   }, [family, query, memberFilter]);
 
-  const unreadCount = messages.filter((message) => !message.read).length;
+  const unreadCount = inboxUnread;
   const generationCount = family ? new Set(family.people.map((person) => person.generation)).size : 0;
   function refreshActivity() {
     fetch("/api/activity")
@@ -778,8 +801,8 @@ function App() {
           <div className="breadcrumb"><span>Không gian dòng họ</span><b>/</b><strong>{currentPageTitle}</strong></div>
           <div className="topbar-actions"><DisplaySettings />
             <button className="icon-button" title="Xem website công khai" onClick={showPublicSite}><Icon small>external</Icon> <span>Xem website</span></button>
-            {isAdmin && <button className="icon-button notification-button" title="Hòm thư" onClick={() => setActive("inbox")}><Icon small>mail</Icon>{unreadCount > 0 && <i />}</button>}
-            <span className="top-avatar" title={auth.user.email}>{auth.user.name.charAt(0)}</span>
+            {isAdmin && <ToolbarMailbox unreadCount={unreadCount} active={active === "inbox"} onOpen={() => { navigateToSection("inbox"); setMobileMenu(false); window.dispatchEvent(new Event("giapha:inbox-refresh")); setNotice("Đã mở và làm mới hòm thư."); }} />}
+            <ToolbarAccount user={auth.user} onChangePassword={() => setModal({ type: "password" })} onLogout={logout} />
           </div>
         </header>
 
@@ -808,7 +831,7 @@ function App() {
                 {isAdmin && active === "gallery" && <button className="button primary" onClick={() => setModal({ type: "album" })}>＋ Tạo album</button>}
               </div>
             </div>
-            {active === "overview" && <Overview family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
+            {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
             {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} />}
             {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
@@ -856,7 +879,7 @@ function sectionSubtitle(section) {
   })[section];
 }
 
-function Overview({ family, posts, messages, onNavigate, onSelectPerson, isAdmin }) {
+function Overview({ family, posts, messages, onNavigate, onSelectPerson, isAdmin, unreadCount }) {
   const tasks = isAdmin ? [
     ["Hoàn thiện thông tin dòng họ", "Thêm lời giới thiệu và lịch sử dòng họ", "website"],
     ["Kiểm tra phả đồ", "Rà soát hồ sơ và các nhánh gia đình", "tree"],
@@ -904,7 +927,7 @@ function Overview({ family, posts, messages, onNavigate, onSelectPerson, isAdmin
       <aside className="overview-aside">
         <section className="card todo-card"><div className="card-heading"><div><h2>{isAdmin ? "Bắt đầu hoàn thiện" : "Kết nối dòng họ"}</h2><p>{isAdmin ? "Gợi ý các bước tiếp theo" : "Hoạt động dành cho thành viên"}</p></div><span className="task-count">{doneCount}/{tasks.length}</span></div>{tasks.map(([title, detail, target]) => <button className="task-row" key={target} onClick={() => openTask(target)}><span className="task-check">{doneTasks.includes(target) ? "✓" : "○"}</span><span><strong>{title}</strong><small>{detail}</small></span><b>›</b></button>)}</section>
         <section className="card upcoming-card"><div className="card-heading"><div><h2>Sắp diễn ra</h2><p>Lịch dòng họ</p></div><button className="text-button" onClick={() => onNavigate("events")}>Tất cả</button></div><UpcomingEventsList events={family.events} /></section>
-        {isAdmin && <section className="card message-teaser"><div className="card-heading"><div><h2>Lời nhắn mới</h2><p>{messages.filter((message) => !message.read).length} lời nhắn chưa đọc</p></div><button className="text-button" onClick={() => onNavigate("inbox")}>Mở hòm thư</button></div>{messages.filter((message) => !message.read).slice(0, 2).map((message) => <button className="teaser-row" key={message.id} onClick={() => onNavigate("inbox")}><span className="tiny-avatar">{message.name.charAt(0)}</span><span><strong>{message.name}</strong><small>{message.subject}</small></span></button>)}</section>}
+        {isAdmin && <section className="card message-teaser"><div className="card-heading"><div><h2>Lời nhắn mới</h2><p>{unreadCount} lời nhắn chưa đọc</p></div><button className="text-button" onClick={() => onNavigate("inbox")}>Mở hòm thư</button></div>{messages.filter((message) => !message.read).slice(0, 2).map((message) => <button className="teaser-row" key={message.id} onClick={() => onNavigate("inbox")}><span className="tiny-avatar">{message.name.charAt(0)}</span><span><strong>{message.name}</strong><small>{message.subject}</small></span></button>)}</section>}
       </aside>
     </div>
   );

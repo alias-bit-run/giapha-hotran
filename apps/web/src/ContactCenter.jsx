@@ -11,7 +11,8 @@ async function api(url,options={}){
  let data;try{data=await r.json();}catch{throw Error('Máy chủ trả về dữ liệu không hợp lệ.');}
  if(!r.ok)throw Error(data.error||'Không thể thực hiện yêu cầu.');return data;
 }
-const post=(url,data,method='POST')=>api(url,{method,body:JSON.stringify(data)});
+// Toolbar notification sync v1
+const post=async(url,data,method='POST')=>{const result=await api(url,{method,body:JSON.stringify(data)});if(url.startsWith('/api/admin/contact-'))window.dispatchEvent(new Event('giapha:contact-changed'));return result;};
 async function download(url,name){
  const r=await fetch(url,{credentials:'same-origin',cache:'no-store'});
  if(!r.ok){let b={};try{b=await r.json();}catch{}throw Error(b.error||'Không tải được tệp.');}
@@ -78,9 +79,10 @@ function MessageDialog({id,onClose,onChanged}){
 export function ContactInbox(){
  const [data,setData]=useState({items:[],total:0,summary:{}}),[search,setSearch]=useState(''),[query,setQuery]=useState(''),[read,setRead]=useState('all'),[status,setStatus]=useState('all'),[category,setCategory]=useState('all'),[order,setOrder]=useState('new'),[page,setPage]=useState(1),[selected,setSelected]=useState([]),[detail,setDetail]=useState(''),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[refresh,setRefresh]=useState(0),[settings,setSettings]=useState(false),[last,setLast]=useState('');
  const reload=()=>setRefresh(n=>n+1);
+ useEffect(()=>{const openInbox=()=>{setSettings(false);setRefresh(n=>n+1);};window.addEventListener('giapha:inbox-refresh',openInbox);return()=>window.removeEventListener('giapha:inbox-refresh',openInbox);},[]);
  useEffect(()=>{const timer=setTimeout(()=>{setQuery(search);setPage(1);},300);return()=>clearTimeout(timer);},[search]);
  useEffect(()=>{setSelected([]);},[page,query,read,status,category,order]);
- useEffect(()=>{let active=true,running=false;const ctrl=new AbortController();async function load(){if(running||document.hidden)return;running=true;setLoading(true);try{const q=new URLSearchParams({page:String(page),q:query,read,status,category,order});const result=await api(BASE+'?'+q,{signal:ctrl.signal});if(active){setData(result);setSelected(ids=>ids.filter(id=>result.items.some(m=>m.id===id)));setLast(new Date().toLocaleTimeString('vi-VN'));setError('');if(!result.items.length&&page>1&&result.total<=(page-1)*25)setPage(Math.max(1,Math.ceil(result.total/25)));}}catch(e){if(active&&e.name!=='AbortError')setError(e.message);}finally{running=false;if(active)setLoading(false);}}
+ useEffect(()=>{let active=true,running=false;const ctrl=new AbortController();async function load(){if(running||document.hidden)return;running=true;setLoading(true);try{const q=new URLSearchParams({page:String(page),q:query,read,status,category,order});const result=await api(BASE+'?'+q,{signal:ctrl.signal});if(active){window.dispatchEvent(new CustomEvent('giapha:contact-summary',{detail:result.summary}));setData(result);setSelected(ids=>ids.filter(id=>result.items.some(m=>m.id===id)));setLast(new Date().toLocaleTimeString('vi-VN'));setError('');if(!result.items.length&&page>1&&result.total<=(page-1)*25)setPage(Math.max(1,Math.ceil(result.total/25)));}}catch(e){if(active&&e.name!=='AbortError')setError(e.message);}finally{running=false;if(active)setLoading(false);}}
  load();const timer=setInterval(load,30000);document.addEventListener('visibilitychange',load);return()=>{active=false;ctrl.abort();clearInterval(timer);document.removeEventListener('visibilitychange',load);};},[query,read,status,category,order,page,refresh]);
  async function remove(ids){if(!ids.length||busy||!window.confirm('Xóa vĩnh viễn '+ids.length+' lời nhắn và tệp đính kèm?'))return;setBusy(true);setError('');try{await post(BASE+'/bulk-delete',{ids});setSelected([]);setSuccess('Đã xóa lời nhắn.');reload();}catch(e){setError(e.message);}finally{setBusy(false);}}
  async function toggle(m){if(busy)return;setBusy(true);setError('');try{await post(BASE+'/'+encodeURIComponent(m.id)+'/read',{read:!m.read},'PATCH');reload();}catch(e){setError(e.message);}finally{setBusy(false);}}
