@@ -20,7 +20,7 @@ Giới hạn tệp sao lưu 1,6 MB. Khi lớn hơn, hệ thống từ chối rõ
 
 Worker mới `cloudflare/contact-worker.mjs` giữ nguyên Worker cũ cho mọi API không thuộc liên lạc. Nâng cấp cộng thêm 5 bảng phụ và trigger phiên bản khi tính năng được sử dụng lần đầu; không DROP bảng, không nhập lại demo, không đổi tài khoản. `public_messages` giữ nguyên cấu trúc và thư đã có. Chỉ các lệnh xóa/khôi phục mà quản trị xác nhận mới xóa thư.
 
-Script `scripts/integrate-contact-center.mjs` tích hợp có kiểm tra vào hai vị trí giao diện và cập nhật Worker entrypoint. CI chạy trên nhánh tính năng, kiểm thử và build trước khi commit hai tệp tích hợp. Không tự push vào main. Dùng Pull Request sau khi kiểm tra kết quả CI.
+`scripts/integrate-contact-center.mjs` là công cụ tích hợp một lần có kiểm tra; hai tệp `main.jsx` và `wrangler.jsonc` đã được tích hợp vào mã nguồn. Quản trị không cần chạy script này. Quy trình GitHub Actions hiện chỉ đọc mã nguồn, chạy kiểm thử, build và tạo bằng chứng kiểm thử; không tự sửa hoặc đẩy code. Cloudflare tiếp tục triển khai từ nhánh `main` theo cấu hình đang có.
 
 ## Bảo mật và giới hạn
 
@@ -36,4 +36,8 @@ Script `scripts/integrate-contact-center.mjs` tích hợp có kiểm tra vào ha
 
 `node --test cloudflare/contact.test.mjs`: tính năng mới, dữ liệu cũ, phân quyền, CSRF, tệp giả mạo/quá lớn, xung đột ghi, xuất/nhập, bản dự phòng và rollback khi cố ý gây lỗi SQL.
 
-CI còn chạy kiểm thử API cũ, âm lịch, build Vite, runtime workerd với D1 local và Playwright Chromium (desktop, 360/390/768px và chữ lớn). Tất cả sử dụng dữ liệu mô phỏng; không đăng nhập hay gửi tin thử lên production. Kết quả và ảnh kiểm thử nằm trong artifact `contact-center-test-evidence` của GitHub Actions. Không thay thế nghiệm thu trên iPhone Safari thật.
+CI còn chạy kiểm thử API cũ, âm lịch, build Vite, runtime workerd với D1 local và Playwright Chromium (desktop, 360/390/768px và chữ lớn). Các thao tác gửi, sửa, xóa và phục hồi chỉ dùng dữ liệu mô phỏng trong runner.
+
+Sau cập nhật nhánh main, CI kiểm tra các URL công khai của production bằng GET và xác nhận người chưa đăng nhập không đọc được hòm thư/bản sao. Nó không tạo tài khoản, gửi lời nhắn hoặc phục hồi dữ liệu thật. Lần đọc tính năng mới đầu tiên có thể khởi tạo các bảng phụ như mô tả ở trên.
+
+Kết quả và ảnh kiểm thử nằm trong artifact `contact-center-test-evidence` của GitHub Actions (giữ 7 ngày). Kiểm thử kích thước điện thoại bằng Chromium không thay thế nghiệm thu trên iPhone Safari thật.
