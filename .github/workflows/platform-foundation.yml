@@ -1,0 +1,64 @@
+name: Platform foundation verification
+on:
+  push:
+    branches: [main, feature/platform-safety-relationships]
+    paths: ['apps/web/**','cloudflare/**','scripts/safety-*.mjs','package*.json','wrangler.jsonc','.github/workflows/platform-foundation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: platform-foundation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Safety, encryption, concurrency, media and recovery tests
+        run: |
+          set -euo pipefail
+          mkdir -p safety-artifacts
+          node --test cloudflare/safety*.test.mjs | tee safety-artifacts/backend-tests.txt
+      - run: npm ci
+      - name: Existing API, contact and calendar regression
+        run: |
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/contact.test.mjs
+          npm test -w apps/web
+      - name: Frontend build
+        run: npm run build
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Real local D1 safety and recovery browser flows
+        timeout-minutes: 6
+        run: node scripts/safety-browser-runner.mjs
+      - name: Existing contact and toolbar browser flows
+        timeout-minutes: 6
+        run: |
+          node scripts/contact-browser-test.mjs
+          node scripts/toolbar-browser-test.mjs
+      - name: Verify tests did not alter tracked application source
+        run: |
+          git diff --check
+          git diff --exit-code -- apps/web/src cloudflare package-lock.json wrangler.jsonc
+          git rev-parse HEAD > safety-artifacts/verified-commit.txt
+      - name: Verify deployed release with anonymous GET requests only
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        run: node scripts/safety-production-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: safety-verification
+          path: safety-artifacts/
+          retention-days: 7
