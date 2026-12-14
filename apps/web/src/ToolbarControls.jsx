@@ -49,8 +49,8 @@ export function ToolbarAccount({ user, onChangePassword, onLogout }) {
     </button>
     {open && <section id={id} className="toolbar-account-panel" role="region" aria-label="Tài khoản của tôi">
       <strong>{name}</strong><span>{email}</span><small>{role}</small>
-      <button ref={firstAction} type="button" disabled={busy} onClick={changePassword}>Đổi mật khẩu</button>
-      <button type="button" className="toolbar-sign-out" disabled={busy} onClick={signOut}>{busy ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
+      {user?.passwordEnabled !== false ? <button ref={firstAction} type="button" disabled={busy} onClick={changePassword}>Đổi mật khẩu</button> : <small>Đăng nhập bằng Google / Apple; không dùng mật khẩu website.</small>}
+      <button ref={user?.passwordEnabled === false ? firstAction : undefined} type="button" className="toolbar-sign-out" disabled={busy} onClick={signOut}>{busy ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
       {error && <p role="alert">{error}</p>}
     </section>}
   </div>;
