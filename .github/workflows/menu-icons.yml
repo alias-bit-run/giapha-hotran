@@ -1,29 +1,29 @@
 name: Heritage menu verification
 on:
   push:
-    branches: [feature/heritage-menu-icons]
-    paths: ['.github/workflows/menu-icons.yml', 'scripts/menu-ready.json']
+    branches: [main, feature/heritage-menu-icons]
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/menu-*.mjs', 'scripts/menu-ready.json', 'scripts/contact-browser-test.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/menu-icons.yml']
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: heritage-menu-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
-    if: github.ref == 'refs/heads/feature/heritage-menu-icons'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - name: Integrate approved frontend navigation on feature branch only
-        run: node scripts/integrate-heritage-menu.mjs
       - run: npm ci
       - name: SVG rendering and existing safety regression
         run: |
@@ -51,23 +51,15 @@ jobs:
           node scripts/safety-browser-runner.mjs
           node scripts/tree-label-browser-test.mjs
         timeout-minutes: 7
-      - name: Commit only checked integration files to the feature branch
+      - name: Verify tests did not alter tracked source
         run: |
           git diff --check
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {execFileSync} from 'node:child_process';
-          const files=execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
-          assert.ok(files.every(p=>['apps/web/src/main.jsx','scripts/contact-browser-test.mjs','scripts/menu-icons-browser-test.mjs'].includes(p)),'Unexpected modified source');
-          JS
-          git add apps/web/src/main.jsx scripts/contact-browser-test.mjs scripts/menu-icons-browser-test.mjs
-          if ! git diff --cached --quiet; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Integrate verified heritage menus without changing data or permission filters'
-            git push origin HEAD:feature/heritage-menu-icons
-          fi
+          git diff --exit-code
           git rev-parse HEAD > menu-artifacts/verified-commit.txt
+      - name: Verify deployed menus with read-only public navigation
+        if: github.ref == 'refs/heads/main'
+        run: node scripts/menu-icons-production-check.mjs
+        timeout-minutes: 5
       - uses: actions/upload-artifact@v4
         if: always()
         with:
