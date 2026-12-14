@@ -5,7 +5,7 @@ import './toolbar-controls.css';
 export function ToolbarMailbox({ unreadCount = 0, onOpen, active = false }) {
   const count = Math.max(0, Number(unreadCount) || 0);
   const label = count ? `Mở hòm thư, ${count} thư chưa đọc` : 'Mở hòm thư, không có thư chưa đọc';
-  return <button type="button" className="toolbar-mailbox" onClick={onOpen} aria-label={label} title={label} aria-current={active ? 'page' : undefined}>
+  return <button type="button" className="notification-button toolbar-mailbox" onClick={onOpen} aria-label={label} title="Hòm thư" aria-current={active ? 'page' : undefined}>
     <Icon small>mail</Icon>
     {count > 0 && <span className="toolbar-mail-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
   </button>;
@@ -25,7 +25,6 @@ export function ToolbarAccount({ user, onChangePassword, onLogout }) {
   const initial = name.trim().charAt(0).toLocaleUpperCase('vi-VN') || '?';
   const role = user?.role === 'admin' ? 'Quản trị viên' : 'Thành viên';
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-
   useEffect(() => {
     if (!open) return;
     firstAction.current?.focus();
@@ -35,12 +34,7 @@ export function ToolbarAccount({ user, onChangePassword, onLogout }) {
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', key); };
   }, [open]);
-
-  function changePassword() {
-    setOpen(false);
-    trigger.current?.focus();
-    onChangePassword();
-  }
+  function changePassword() { setOpen(false); trigger.current?.focus(); onChangePassword(); }
   async function signOut() {
     if (busy) return;
     setBusy(true); setError('');
