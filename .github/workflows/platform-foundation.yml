@@ -1,7 +1,7 @@
 name: Platform foundation verification
 on:
   push:
-    branches: [main, feature/platform-safety-relationships]
+    branches: [main, feature/platform-safety-relationships, fix/primary-data-tran-policy]
     paths: ['apps/web/**','cloudflare/**','scripts/safety-*.mjs','package*.json','wrangler.jsonc','.github/workflows/platform-foundation.yml']
   workflow_dispatch:
 permissions:
@@ -27,6 +27,10 @@ jobs:
           set -euo pipefail
           mkdir -p safety-artifacts
           node --test cloudflare/safety*.test.mjs | tee safety-artifacts/backend-tests.txt
+      - name: Primary dataset preservation and Tran lineage policy
+        run: |
+          set -euo pipefail
+          node --test cloudflare/data-policy.test.mjs | tee safety-artifacts/data-policy-tests.txt
       - run: npm ci
       - name: Existing API, contact and calendar regression
         run: |
