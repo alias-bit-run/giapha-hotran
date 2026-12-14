@@ -17,8 +17,6 @@ if (!source.includes('// Heritage menu integration v1')) {
   once('<nav aria-label="Điều hướng website">{sections.map((item) => <button className={section === item ? "selected" : ""} aria-current={section === item ? "page" : undefined} key={item} onClick={() => {setOpenPostId(""); setSection(item);}}><Icon className="public-menu-icon">{publicNavigationIcons[item]}</Icon><span>{item}</span></button>)}</nav>', '<PublicNavigation sections={sections} icons={publicNavigationIcons} section={section} onSelect={item => { setOpenPostId(""); setSection(item); }} />');
   writeFileSync(path, source);
 }
-// Existing mobile contact regression follows the newly disclosed menu, without
-// weakening any submission, attachment, permission or restore assertion.
 const testPath = 'scripts/contact-browser-test.mjs';
 let test = readFileSync(testPath, 'utf8');
 const old = "await publicPage.goto(origin);await publicPage.locator('.public-nav nav button').filter({hasText:/^Liên hệ$/}).click();";
@@ -27,4 +25,16 @@ if (!test.includes('const more=publicPage.locator')) {
   assert.equal(test.split(old).length, 2, 'Contact navigation anchor');
   writeFileSync(testPath, test.replace(old, replacement));
 }
-console.log('Menu integration complete: frontend and test navigation only. No database commands.');
+// One-time additional assertions become ordinary checked-in tests after CI.
+const menuPath = 'scripts/menu-icons-browser-test.mjs';
+let menu = readFileSync(menuPath, 'utf8');
+if (!menu.includes('// Menu boundary regression')) {
+ const keyboard="await expect(page.locator('.hm-extra button').first()).toBeFocused();";
+ assert.equal(menu.split(keyboard).length,2);
+ menu=menu.replace(keyboard,keyboard+"\n    // Menu boundary regression\n    await page.keyboard.press('Tab');await page.keyboard.press('Tab');await expect(more).toHaveAttribute('aria-expanded','false');await more.focus();await page.keyboard.press('Enter');await page.keyboard.press('Tab');");
+ const actions="checks.push({engine,mode,actions:'quick routes, More, dismissal, account and permission checks passed'});";
+ assert.equal(menu.split(actions).length,2);
+ menu=menu.replace(actions,"await more.tap();if(engine==='chromium'&&mode==='admin')await shot('admin-mobile-expanded','.sidebar');await page.locator('.sidebar-password').tap();await page.getByRole('dialog',{name:'Đổi mật khẩu',exact:true}).waitFor();await page.getByRole('button',{name:'Hủy',exact:true}).click();await expect(more).toHaveAttribute('aria-expanded','false');\n    "+actions);
+ writeFileSync(menuPath,menu);
+}
+console.log('Menu integration complete: frontend and regression tests only. No database commands.');
