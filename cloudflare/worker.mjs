@@ -136,6 +136,17 @@ export default {async fetch(req,env){try{
   }
   return error('Thao tác không hợp lệ.',400);
  }
+ if(method==='DELETE'&&/^\/api\/admin\/contact-messages\/[^/]+$/.test(p)){
+  const id=decodeURIComponent(p.split('/')[4]);
+  const result=await run('DELETE FROM public_messages WHERE id=?',id);
+  return result.meta.changes?json({id,deleted:true}):error('Không tìm thấy lời nhắn.',404);
+ }
+ if(method==='POST'&&p==='/api/admin/contact-messages/bulk-delete'){
+  const b=await body(), ids=b.ids;
+  if(!Array.isArray(ids)||!ids.length||ids.length>100||ids.some(id=>typeof id!=='string'||!id.length||id.length>128))return error('Danh sách thư không hợp lệ.',400);
+  await db.batch([...new Set(ids)].map(id=>stmt('DELETE FROM public_messages WHERE id=?',id)));
+  return json({deleted:true});
+ }
  if(method==='PATCH'&&/^\/api\/admin\/contact-messages\/[^/]+\/read$/.test(p)){
   const id=decodeURIComponent(p.split('/')[4]), b=await body(), read=b.read!==false;
   const r=await run('UPDATE public_messages SET read=? WHERE id=?',Number(read),id);
