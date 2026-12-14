@@ -1,0 +1,104 @@
+name: Public mobile verification
+on:
+  push:
+    branches: [main, fix/public-mobile-header-contrast]
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/public-mobile-*.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/public-mobile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: API, contact and calendar regression
+        run: |
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/contact.test.mjs
+          npm test -w apps/web
+      - name: Install Chromium and WebKit test tools
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium webkit
+      - name: Reproduce original mobile wrapping and low-contrast join button
+        timeout-minutes: 5
+        run: |
+          cp apps/web/src/toolbar-controls.css "$RUNNER_TEMP/toolbar-controls.css"
+          trap 'cp "$RUNNER_TEMP/toolbar-controls.css" apps/web/src/toolbar-controls.css' EXIT
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const path='apps/web/src/toolbar-controls.css';
+          const css=readFileSync(path,'utf8');
+          const marker=css.indexOf('/* Public mobile header and join CTA.');
+          if(marker<0)throw Error('Missing mobile fix marker');
+          writeFileSync(path,css.slice(0,marker));
+          JS
+          npm run build
+          node scripts/public-mobile-browser-test.mjs --baseline
+      - name: Build corrected frontend
+        run: npm run build
+      - name: Check mobile and desktop layouts and actions in Chromium and WebKit
+        timeout-minutes: 6
+        run: node scripts/public-mobile-browser-test.mjs
+      - name: Existing contact and toolbar browser regression
+        timeout-minutes: 5
+        run: |
+          node scripts/contact-browser-test.mjs
+          node scripts/toolbar-browser-test.mjs
+      - name: Verify tracked source remains unchanged
+        run: |
+          git diff --check
+          git diff --exit-code -- apps/web/src package-lock.json wrangler.jsonc
+          git rev-parse HEAD > public-mobile-artifacts/verified-commit.txt
+      - name: Verify public deployment without writing production data
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {writeFileSync} from 'node:fs';
+          import {chromium} from '@playwright/test';
+          const origin='https://giapha-hotran.hotran.workers.dev';
+          const get=p=>fetch(origin+p,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
+          let last='';
+          for(let attempt=0;attempt<30;attempt++){
+            try{
+              const h=await get('/api/health');assert.equal(h.status,200);assert.equal((await h.json()).status,'ok');
+              assert.equal((await get('/api/admin/contact-messages')).status,401);
+              const html=await (await get('/')).text();
+              const href=html.match(/href="(\/assets\/index-[^"]+\.css)"/)?.[1];assert.ok(href);
+              const css=await (await get(href)).text();assert.ok(css.includes('#7c2d28'));assert.match(css,/\.public-site\s+\.public-join-banner\s*>\s*\.button\.primary/);
+              const browser=await chromium.launch();
+              try{
+                const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+                await ctx.addInitScript(()=>localStorage.setItem('giapha.display.v1',JSON.stringify({size:22,senior:false,contrast:false,background:true})));
+                const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+                await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
+                await page.goto(origin);await page.locator('.public-join-banner').waitFor();await page.evaluate(()=>document.fonts.ready);
+                const measure=await page.evaluate(()=>{const s=document.querySelector('.public-nav .reading-slider').getBoundingClientRect(),t=document.querySelector('.public-nav summary').getBoundingClientRect(),b=getComputedStyle(document.querySelector('.public-join-banner>.button'));return {sliderTop:s.y,settingsTop:t.y,pageWidth:document.documentElement.scrollWidth,color:b.color,background:b.backgroundColor};});
+                assert.ok(Math.abs(measure.sliderTop-measure.settingsTop)<3);assert.ok(measure.pageWidth<=391);assert.equal(measure.color,'rgb(255, 255, 255)');assert.equal(measure.background,'rgb(124, 45, 40)');
+                await page.locator('.public-nav').screenshot({path:'public-mobile-artifacts/production-header-390.png'});
+                await page.locator('.public-join-banner').screenshot({path:'public-mobile-artifacts/production-join-390.png'});
+                await page.locator('.public-join-banner>.button').tap();await page.locator('.public-form-section h1').filter({hasText:'Yêu cầu gia nhập'}).waitFor();assert.deepEqual(errors,[]);
+                writeFileSync('public-mobile-artifacts/production-readonly.json',JSON.stringify({passed:true,commit:process.env.GITHUB_SHA,checkedAt:new Date().toISOString(),health:200,unauthenticatedInbox:401,measure,joinNavigation:true,productionWrites:false},null,2));
+              }finally{await browser.close();}
+              console.log('PASS: deployed mobile CSS, layout, contrast, join route and access guard; no production writes.');process.exit(0);
+            }catch(e){last=String(e.message);await new Promise(r=>setTimeout(r,5000));}
+          }
+          throw Error('Production verification failed: '+last);
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-mobile-evidence
+          path: public-mobile-artifacts/
+          retention-days: 7
