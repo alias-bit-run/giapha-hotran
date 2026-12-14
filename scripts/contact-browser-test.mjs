@@ -23,7 +23,9 @@ try{
  page=await ctx.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
  const publicCtx=await browser.newContext({viewport:{width:390,height:844}});publicPage=await publicCtx.newPage();publicPage.setDefaultTimeout(12000);publicPage.on('pageerror',e=>errors.push(e.message));
  stage('public contact submission');
- await publicPage.goto(origin);await publicPage.locator('.public-nav nav button').filter({hasText:/^Liên hệ$/}).click();
+ await publicPage.goto(origin);await publicPage.locator('.public-nav nav').waitFor();
+ const more=publicPage.locator('.hm-more');if(await more.isVisible())await more.click();
+ await publicPage.locator('.public-nav nav button').filter({hasText:/^Liên hệ$/}).click();
  await publicPage.getByLabel('Họ và tên *',{exact:true}).fill('CI Guest');await publicPage.getByLabel('Email *',{exact:true}).fill('ci-guest@example.org');await publicPage.getByLabel('Tiêu đề *',{exact:true}).fill('CI browser message');await publicPage.getByLabel('Lời nhắn *',{exact:true}).fill('Contact form browser integration check.');
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jhwsAAAAASUVORK5CYII=','base64');
  await publicPage.locator('input[name=files]').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:png});

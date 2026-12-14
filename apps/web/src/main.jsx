@@ -32,6 +32,8 @@ import { ContactInbox, PublicContact } from "./ContactCenter.jsx";
 import { ToolbarMailbox, ToolbarAccount } from "./ToolbarControls.jsx";
 // Safety center integration v1
 import { SafetyCenter } from "./SafetyCenter.jsx";
+// Heritage menu integration v1
+import { PublicNavigation, MemberQuickNavigation } from "./HeritageNavigation.jsx";
 
 const navigation = [
   { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
@@ -46,10 +48,10 @@ const navigation = [
   { id: "contribute", label: "Gửi câu chuyện", icon: "quill" },
   { id: "forum", label: "Trao đổi nội bộ", icon: "forum" },
   { id: "gallery", label: "Thư viện", icon: "gallery" },
-  { id: "inbox", label: "Hòm thư", icon: "mail", badge: true },
-  { id: "website", label: "Website dòng họ", icon: "palace", group: "Thiết lập & quản trị" },
-  { id: "safety", label: "An toàn dữ liệu", icon: "archive" },
-  { id: "admins", label: "Quản trị viên", icon: "stewards" },
+  { id: "inbox", label: "Hòm thư", icon: "inbox", badge: true },
+  { id: "website", label: "Website dòng họ", icon: "settings", group: "Thiết lập & quản trị" },
+  { id: "safety", label: "An toàn dữ liệu", icon: "safety" },
+  { id: "admins", label: "Quản trị viên", icon: "shield" },
   { id: "approvals", label: "Xét duyệt nội dung", icon: "seal" },
   { id: "activity", label: "Nhật ký hoạt động", icon: "activity" }
 ];
@@ -798,11 +800,12 @@ function App() {
           <div><strong>GIA PHẢ</strong><span>KHÔNG GIAN DÒNG HỌ</span></div>
         </button>
         <div className="family-switcher"><span className="family-avatar">{family.name.replace(/^Dòng họ\s+/i, "").charAt(0)}</span><span><small>ĐANG QUẢN LÝ</small><strong>{family.name}</strong></span></div>
-        <button className="mobile-menu-toggle" aria-expanded={mobileMenu} onClick={()=>setMobileMenu(v=>!v)}>☰ Menu dòng họ</button><nav className="side-nav">
+        <MemberQuickNavigation items={visibleNavigation} active={active === "personProfile" ? profileReturnPage : active} open={mobileMenu} onToggle={() => setMobileMenu(v => !v)} onClose={() => setMobileMenu(false)} onNavigate={id => { navigateToSection(id); setMobileMenu(false); }} panelId="family-navigation" />
+        <nav id="family-navigation" className="side-nav" aria-label="Tất cả menu dòng họ">
           {visibleNavigation.map((item) => (
             <React.Fragment key={item.id}>
               {item.group && <div className="nav-group">{item.group}</div>}
-              <button className={`nav-item ${active === item.id || active === "personProfile" && profileReturnPage === item.id ? "active" : ""}`} onClick={() => {navigateToSection(item.id);setMobileMenu(false);}}>
+              <button aria-current={active === item.id || active === "personProfile" && profileReturnPage === item.id ? "page" : undefined} className={`nav-item ${active === item.id || active === "personProfile" && profileReturnPage === item.id ? "active" : ""}`} onClick={() => {navigateToSection(item.id);setMobileMenu(false);}}>
                 <Icon>{item.icon}</Icon><span>{item.label}</span>{item.badge && unreadCount > 0 && <em>{unreadCount}</em>}
               </button>
             </React.Fragment>
@@ -1895,7 +1898,7 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
   return <div className="public-site">
     <header className="public-nav">
       <button className="public-brand" onClick={() => setSection("Trang chủ")}><span className="seal">GP</span><span><strong>{siteName}</strong><small>GỐC TÍCH · PHẢ HỆ · TRUYỀN THỐNG</small></span></button>
-      <nav aria-label="Điều hướng website">{sections.map((item) => <button className={section === item ? "selected" : ""} aria-current={section === item ? "page" : undefined} key={item} onClick={() => {setOpenPostId(""); setSection(item);}}><Icon className="public-menu-icon">{publicNavigationIcons[item]}</Icon><span>{item}</span></button>)}</nav>
+      <PublicNavigation sections={sections} icons={publicNavigationIcons} section={section} onSelect={item => { setOpenPostId(""); setSection(item); }} />
       <div className="public-auth-actions"><DisplaySettings />
         {!preview && <button className="public-login" onClick={openLogin}>Đăng nhập</button>}
 {!preview && bootstrapRequired === true && <button className="public-login" onClick={() => setSection("Thiết lập quản trị")}>Thiết lập quản trị</button>}

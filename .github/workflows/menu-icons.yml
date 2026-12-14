@@ -1,0 +1,68 @@
+name: Heritage menu verification
+on:
+  push:
+    branches: [main, feature/heritage-menu-icons]
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/menu-*.mjs', 'scripts/menu-ready.json', 'scripts/contact-browser-test.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/menu-icons.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: heritage-menu-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: SVG rendering and existing safety regression
+        run: |
+          set -euo pipefail
+          mkdir -p menu-artifacts
+          node --test scripts/menu-icons.test.mjs | tee menu-artifacts/icons-tests.txt
+          node --test cloudflare/safety*.test.mjs cloudflare/data-policy.test.mjs
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/contact.test.mjs
+          npm test -w apps/web
+      - name: Build application
+        run: npm run build
+      - name: Install isolated browsers
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium webkit
+      - name: Menu actions, layouts and permissions on local D1
+        run: node scripts/menu-icons-browser-test.mjs
+        timeout-minutes: 7
+      - name: Existing public, inbox, toolbar and safety regression
+        run: |
+          node scripts/public-mobile-browser-test.mjs
+          node scripts/contact-browser-test.mjs
+          node scripts/toolbar-browser-test.mjs
+          node scripts/safety-browser-runner.mjs
+          node scripts/tree-label-browser-test.mjs
+        timeout-minutes: 7
+      - name: Verify tests did not alter tracked source
+        run: |
+          git diff --check
+          git diff --exit-code
+          git rev-parse HEAD > menu-artifacts/verified-commit.txt
+      - name: Verify deployed menus with read-only public navigation
+        if: github.ref == 'refs/heads/main'
+        run: node scripts/menu-icons-production-check.mjs
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heritage-menu-evidence
+          path: menu-artifacts/
+          retention-days: 7

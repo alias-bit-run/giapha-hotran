@@ -1,0 +1,76 @@
+/* Approved Long-Phuong menu system. Scoped to navigation, not forms or data. */
+:root {--hm-gold:#f4d59b;--hm-edge:#bd9658;--hm-ink:#321711;--hm-size:48px;}
+/* Legacy phase42 fixes use !important; override only the navigation tiles. */
+:is(.public-nav,.sidebar) .heritage-symbol.heritage-tile[data-icon] {
+  display:inline-grid;place-items:center;flex:0 0 var(--hm-size);
+  width:var(--hm-size)!important;height:var(--hm-size)!important;min-width:var(--hm-size);
+  padding:0!important;box-sizing:border-box;border:1px solid var(--hm-edge)!important;border-radius:13px!important;
+  background:linear-gradient(145deg,#673729 0%,#3b1815 65%,#280e10 100%)!important;color:var(--hm-gold)!important;
+  box-shadow:inset 0 0 0 2px #f4d59b22,inset 0 2px 2px #fff0d230,0 2px 4px #16070755!important;
+  filter:none!important;transform:none!important;
+  transition:background-color 140ms ease,border-color 140ms ease,box-shadow 140ms ease;
+}
+.heritage-symbol[data-icon] svg {display:block;stroke-width:1.7!important;filter:none;overflow:visible;}
+:is(.public-nav,.sidebar) .heritage-symbol.heritage-tile[data-icon] svg {width:65%!important;height:65%!important;filter:none!important;}
+.heritage-symbol.heritage-action[data-icon] svg {width:100%;height:100%;}
+:is(.public-nav,.sidebar) :is(button.selected,.nav-item.active,.hm-contains-current) > .heritage-symbol.heritage-tile[data-icon] {
+  color:#3b1912!important;border-color:#ffe0a3!important;
+  background:linear-gradient(145deg,#ffe1a1,#e6b45e 55%,#c38a35)!important;
+  box-shadow:inset 0 0 0 2px #fff2cf99,0 0 0 1px #bd965855,0 0 12px #e5ae4838!important;
+}
+.public-site .public-nav nav.hm-public {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;min-width:0;max-width:100%;overflow:visible;}
+.hm-public > .hm-primary,.hm-public > .hm-extra {display:contents;}
+.public-site .public-nav nav.hm-public button.hm-item,
+.app-shell .sidebar .hm-member-quick button.hm-item {
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;
+  min-width:0;min-height:44px;height:auto;padding:10px 8px;margin:0;border:1px solid transparent;border-radius:12px;
+  background:transparent;color:#fff0d2;font-family:var(--app-font-family);font-size:max(14px,.85rem);line-height:1.4;
+  text-align:center;white-space:normal;cursor:pointer;box-sizing:border-box;
+}
+.hm-caption {min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.public-site .public-nav nav.hm-public button:is(.selected,.hm-contains-current),
+.app-shell .sidebar .hm-member-quick button:is(.selected,.hm-contains-current) {
+  background:#633c29!important;border-color:#c9a15c!important;box-shadow:inset 0 -3px 0 #e5b96b!important;color:#fff5de;
+}
+.public-site .public-nav nav.hm-public button.hm-more {display:none;}
+.app-shell .sidebar .hm-member-quick {display:none;}
+.app-shell .sidebar .side-nav .nav-item {gap:12px;min-height:64px;height:auto;padding:9px 12px;border-radius:12px;line-height:1.4;}
+.app-shell .sidebar .side-nav .nav-item.active {background:#633c29!important;color:#fff5de;outline:1px solid #c9a15c;outline-offset:-1px;box-shadow:inset 3px 0 0 #e5b96b!important;}
+.app-shell .sidebar .side-nav .nav-item > em {flex:none;min-width:22px;text-align:center;}
+.public-site .public-nav nav.hm-public button:focus-visible,
+.app-shell .sidebar :is(.hm-member-quick,.side-nav) button:focus-visible {outline:3px solid #ffe2a3!important;outline-offset:-3px!important;}
+@media (hover:hover) {
+  .public-site .public-nav nav.hm-public button.hm-item:hover,
+  .app-shell .sidebar :is(.side-nav,.hm-member-quick) button:hover {background-color:#633c29;}
+  :is(.public-nav,.sidebar) button:hover > .heritage-symbol.heritage-tile[data-icon] {border-color:#ffe2a3!important;}
+}
+@media screen and (min-width:801px) and (max-width:1000px) {
+  .public-site .public-nav nav.hm-public {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .public-site .public-nav nav.hm-public button.hm-item {flex-direction:row;justify-content:flex-start;text-align:left;}
+}
+@media screen and (max-width:800px) {
+  :is(.public-nav,.sidebar) .heritage-symbol.heritage-tile[data-icon] {--hm-size:44px;border-radius:11px!important;}
+  .public-site .public-nav nav.hm-public {display:block!important;width:100%;min-width:0;}
+  /* Reflow at large reading sizes instead of hiding More outside the viewport. */
+  .hm-public > .hm-primary,.app-shell .sidebar .hm-member-quick > .hm-primary {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(52px,2.8rem)),1fr));gap:4px;
+    width:100%;max-width:100%;padding:3px 0 6px;
+  }
+  .public-site .public-nav nav.hm-public button.hm-item,.app-shell .sidebar .hm-member-quick button.hm-item {display:flex!important;gap:6px;padding:8px 3px;font-size:max(14px,.78rem);}
+  .public-site .public-nav nav.hm-public > .hm-extra {display:none;}
+  .public-site .public-nav nav.hm-public.hm-expanded > .hm-extra {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;padding:12px 0 0;border-top:1px solid #bd965866;}
+  .public-site .public-nav nav.hm-public .hm-extra button.hm-item {flex-direction:row;text-align:left;align-items:center;padding:10px;}
+  .app-shell .sidebar .hm-member-quick {display:block!important;width:100%;min-width:0;margin:12px 0 4px;}
+  .app-shell .sidebar .hm-member-quick .mobile-menu-toggle {width:100%;}
+  .app-shell .sidebar.mobile-open .side-nav {border-top:1px solid #bd965866;padding-top:12px;}
+  .app-shell .sidebar .side-nav .nav-item {min-height:60px;}
+}
+/* Selection remains visible without relying on glow or colour alone. */
+html[data-contrast=true] :is(.public-nav,.sidebar) :is(button.selected,.nav-item.active,.hm-contains-current) > .heritage-symbol.heritage-tile[data-icon] {color:#24110d!important;background:#ffe1a1!important;border-color:#fff3d8!important;}
+@media (forced-colors:active) {
+  :is(.public-nav,.sidebar) .heritage-symbol.heritage-tile[data-icon] {background:Canvas!important;color:CanvasText!important;border:1px solid ButtonText!important;box-shadow:none!important;}
+  :is(.public-nav,.sidebar) :is(button.selected,.nav-item.active,.hm-contains-current) {outline:2px solid Highlight!important;outline-offset:-2px!important;}
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.public-nav,.sidebar) .heritage-symbol[data-icon] {transition:none!important;transform:none!important;}
+}
