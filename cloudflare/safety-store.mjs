@@ -9,7 +9,7 @@ export const FORMAT = 'giapha-site-v1';
 export const columns = Object.fromEntries(Object.entries({
  family_settings:'id name description site_name site_intro theme temple_address menu_items custom_domain',
  people:'seq id name gender generation relation birth death spouse_id parent_ids branch address bio photo province',
- events:'seq id title title_unused',
+ events:'seq id title date lunar location description reminder is_public repeat lunar_leap',
  posts:'seq id title category date status excerpt content cover_image updated_at',
  albums:'seq id title description count date color', album_media:'id album_id name mime size', media_payload:'id payload_hex',
  discussions:'id title body author created_at', discussion_replies:'id discussion_id author body created_at',
@@ -22,7 +22,6 @@ export const columns = Object.fromEntries(Object.entries({
  safety_person_history:'id person_id actor_id actor_name action before_json after_json created_at',
  safety_events:'id kind created_at actor_id actor_name details'
 }).map(([t,c])=>[t,c.split(' ')]));
-columns.events='seq id title date lunar location description reminder is_public repeat lunar_leap'.split(' ');
 export const CONTENT = ['family_settings','people','events','posts','albums','album_media','media_payload','discussions','discussion_replies','contributions','public_messages','contact_meta','contact_files','contact_directory','safety_trash'];
 export const PRESERVED = ['users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events'];
 const INTERNAL = new Set(['sessions','rate_limits','contact_revision','contact_restore_points','safety_control','safety_context','safety_guards','safety_person_versions','safety_restore_points','safety_restore_chunks','d1_migrations']);
