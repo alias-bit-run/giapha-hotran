@@ -1,0 +1,58 @@
+name: Contact center verification
+on:
+  push:
+    branches: [feature/contact-center-complete]
+    paths: ['scripts/contact-ready.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: contact-center-verification
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/contact-center-complete
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Integrate contact components without replacing other features
+        run: node scripts/integrate-contact-center.mjs
+      - run: npm ci
+      - name: Existing API regression tests
+        run: node cloudflare/test.mjs cloudflare/demo-d1.sql
+      - name: Contact API and recovery tests
+        run: node --test cloudflare/contact.test.mjs
+      - name: Calendar tests
+        run: npm test -w apps/web
+      - name: Frontend build
+        run: npm run build
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Actual Workers runtime and desktop/mobile browser checks
+        run: node scripts/contact-browser-test.mjs
+      - name: Commit only verified integration changes on feature branch
+        run: |
+          git diff --check
+          git add apps/web/src/main.jsx wrangler.jsonc
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Integrate tested contact center and preserve existing application'
+            git push origin HEAD:feature/contact-center-complete
+          fi
+          git rev-parse HEAD > contact-artifacts/verified-commit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contact-center-test-evidence
+          path: contact-artifacts/
+          retention-days: 7
