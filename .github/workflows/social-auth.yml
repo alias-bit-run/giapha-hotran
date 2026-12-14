@@ -4,17 +4,72 @@ on:
     branches: [feature/google-apple-membership]
     paths: ['.github/workflows/social-auth.yml', 'scripts/social-ready.json']
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: social-auth-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  source:
+  verify:
+    if: github.ref == 'refs/heads/feature/google-apple-membership'
     runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          persist-credentials: false
-      - run: git archive --format=zip HEAD -o social-source.zip
+          node-version: '24'
+          cache: npm
+      - name: Integrate opt-in registration on feature branch only
+        run: node scripts/integrate-social-auth.mjs
+      - run: npm ci
+      - name: Identity security and preservation tests
+        run: |
+          set -euo pipefail
+          mkdir -p social-artifacts
+          node --test cloudflare/social-auth.test.mjs | tee social-artifacts/unit-tests.txt
+          node --test cloudflare/safety*.test.mjs cloudflare/data-policy.test.mjs cloudflare/contact.test.mjs
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test scripts/menu-icons.test.mjs
+          npm test -w apps/web
+      - run: npm run build
+      - name: Install isolated browsers
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium webkit
+      - name: Social signup and approval on simulated providers only
+        run: node scripts/social-browser-test.mjs
+        timeout-minutes: 5
+      - name: Existing UI regression on local D1 only
+        run: |
+          node scripts/menu-icons-browser-test.mjs
+          node scripts/contact-browser-test.mjs
+          node scripts/toolbar-browser-test.mjs
+          node scripts/safety-browser-runner.mjs
+        timeout-minutes: 7
+      - name: Commit only tested integration files
+        run: |
+          git diff --check
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          const files=execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
+          const allowed=['apps/web/src/main.jsx','apps/web/src/ToolbarControls.jsx','cloudflare/safety-store.mjs','wrangler.jsonc'];
+          assert.ok(files.every(p=>allowed.includes(p)), 'Unexpected source changes');
+          JS
+          git add apps/web/src/main.jsx apps/web/src/ToolbarControls.jsx cloudflare/safety-store.mjs wrangler.jsonc
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Integrate tested opt-in social registration and preserve account recovery'
+            git push origin HEAD:feature/google-apple-membership
+          fi
+          git rev-parse HEAD > social-artifacts/verified-commit.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: social-source
-          path: social-source.zip
-          retention-days: 1
+          name: social-registration-evidence
+          path: social-artifacts/
+          retention-days: 7
