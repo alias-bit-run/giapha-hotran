@@ -16,8 +16,11 @@ async function api(path,data,cookie=''){
 async function geometry(selector){
  return page.locator(selector).evaluate(el=>{
   const visible=node=>node.getBoundingClientRect().width>0&&getComputedStyle(node).visibility!=='hidden';
-  const controls=[...el.querySelectorAll('button')].filter(visible);
-  return {root:document.documentElement.scrollWidth,width:innerWidth,buttons:controls.map(b=>{const r=b.getBoundingClientRect();return {name:b.textContent.trim(),w:r.width,h:r.height,clipped:b.scrollWidth>b.clientWidth+2};}),icons:[...el.querySelectorAll('.heritage-icon')].filter(visible).map(i=>{const s=getComputedStyle(i.querySelector('svg'));return {icon:i.dataset.icon,stroke:s.strokeWidth,width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height};})};
+  const controls=[...el.querySelectorAll('button')].filter(visible),strip=el.querySelector('.hm-primary');
+  const rect=node=>{const r=node.getBoundingClientRect();return {x:r.x,right:r.right,w:r.width,h:r.height};};
+  return {root:document.documentElement.scrollWidth,width:innerWidth,menu:rect(el),strip:strip?rect(strip):null,
+   buttons:controls.map(b=>({...rect(b),name:b.textContent.trim(),clipped:b.scrollWidth>b.clientWidth+2})),
+   icons:[...el.querySelectorAll('.heritage-icon')].filter(visible).map(i=>{const s=getComputedStyle(i.querySelector('svg')),c=getComputedStyle(i);return {icon:i.dataset.icon,stroke:s.strokeWidth,width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,color:c.color,background:c.backgroundImage,active:!!i.parentElement.matches('.selected,.active,.hm-contains-current')};})};
  });
 }
 async function open(mode,size){
@@ -50,6 +53,8 @@ try{
     const g=await geometry(sel);assert.ok(g.root<=width+1,'Page overflow '+engine+'/'+mode+'/'+width+'/'+size+' '+g.root);
     assert.ok(g.buttons.length>0);assert.ok(g.buttons.every(b=>b.w>=43.5&&b.h>=43.5&&!b.clipped),'Button geometry '+JSON.stringify(g));
     assert.ok(g.icons.every(i=>i.width>=43.5&&i.height>=43.5&&i.stroke==='1.7px'),'Icon geometry '+JSON.stringify(g));
+    if(width<=800){assert.ok(Math.abs(g.strip.w-g.menu.w)<2,'Primary strip must span the menu, not one legacy grid column');if(width>=390&&size<=22)assert.ok(g.buttons.every(b=>b.x>=g.menu.x-1&&b.right<=g.menu.right+1),'Five shortcuts must be visible at common mobile size');}
+    const selected=g.icons.find(i=>i.active),normal=g.icons.find(i=>!i.active);assert.ok(selected&&normal&&selected.background!==normal.background&&selected.color!==normal.color,'Active tile must use the gold design, not legacy brown');
     if(publicMode){assert.equal(g.buttons.length,width<=800?5:6);assert.equal(await page.locator('.hm-public [data-icon="lineage"]').count(),0);}
     if(mode==='member'){for(const name of ['Hòm thư','An toàn dữ liệu','Quản trị viên','Xét duyệt nội dung','Nhập / xuất dữ liệu'])assert.equal(await page.locator('.side-nav button').filter({hasText:name}).count(),0);}
     checks.push({engine,mode,width,size,layout:'pass',visibleButtons:g.buttons.length});
@@ -62,7 +67,7 @@ try{
     await more.tap();await page.locator('.public-brand').tap();await expect(more).toHaveAttribute('aria-expanded','false');
     await more.tap();if(engine==='chromium'&&mode==='guest')await shot('mobile-more-open','.public-nav');await page.locator('.hm-extra button').filter({hasText:'Liên hệ'}).tap();await page.locator('.public-content h1').filter({hasText:'Liên hệ'}).waitFor();await expect(more).toHaveAttribute('aria-expanded','false');await expect(more).toHaveClass(/hm-contains-current/);
     await more.tap();await page.locator('.hm-extra button').filter({hasText:'Ký ức & Phả ký'}).tap();await expect(more).toHaveAttribute('aria-expanded','false');
-    await page.locator('.public-brand').tap();await more.tap();await page.setViewportSize({width:1440,height:1000});await expect(more).not.toBeVisible();await expect(page.locator('.hm-extra button').first()).toBeVisible();await page.setViewportSize({width:390,height:900});await expect(more).toHaveAttribute('aria-expanded','false');
+    await page.locator('.public-brand').tap();await more.tap();await page.setViewportSize({width:1440,height:1000});await expect(more).not.toBeVisible();await expect(more).toHaveAttribute('aria-expanded','false');await expect(page.locator('.hm-extra button').first()).toBeVisible();await page.setViewportSize({width:390,height:900});await expect(more).toHaveAttribute('aria-expanded','false');
     await page.locator('.public-nav .display-options summary').tap();await page.getByLabel('Tương phản cao',{exact:true}).check();await page.keyboard.press('Escape');await page.locator('.public-brand').tap();
     const colors=await page.locator('.hm-item.selected .heritage-tile').evaluate(el=>({color:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor}));assert.notEqual(colors.color,colors.background);checks.push({engine,mode,actions:'More, keyboard, Escape, outside, contact/book routes, resize, contrast passed'});
    }else{
