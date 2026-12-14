@@ -2,22 +2,38 @@ name: Platform foundation verification
 on:
   push:
     branches: [feature/platform-safety-relationships]
-    paths: ['.github/workflows/platform-foundation.yml']
+    paths: ['.github/workflows/platform-foundation.yml','scripts/safety-ready.json']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: platform-foundation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  inspect:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Record exact tracked source for isolated verification
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Integrate exact safety entrypoints on feature branch
+        run: node scripts/integrate-safety.mjs
+      - name: Backend safety, encryption and recovery verification
+        run: node --test cloudflare/safety.test.mjs
+      - name: Existing API and contact regression
+        run: |
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/contact.test.mjs
+      - name: Record tracked source only for isolated diagnosis
+        if: always()
         run: |
           mkdir -p source-evidence
-          git archive HEAD | tar -x -C source-evidence
+          git ls-files -z | tar --null -T - -cf - | tar -xf - -C source-evidence
           git rev-parse HEAD > source-evidence/SOURCE-COMMIT.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: foundation-source
           path: source-evidence/
