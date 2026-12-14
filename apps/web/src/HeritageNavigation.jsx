@@ -4,14 +4,20 @@ import './heritage-menu.css';
 
 // Disclosure navigation, not an ARIA application menu: native Tab/Enter works.
 // This component never invents routes, fetches data or changes permissions.
-function useDisclosure(root, trigger, open, close, panelId) {
+function useDisclosure(root, trigger, open, close, panelId, boundarySelector = '') {
   const currentClose = useRef(close);
   currentClose.current = close;
   useEffect(() => {
-    if (!open) return;
+    const panel = panelId ? document.getElementById(panelId) : null;
+    if (!open) {
+      // A selected extra link becomes hidden on mobile. Do not leave keyboard
+      // focus in that hidden panel, or move it away from an outside target.
+      if (panel?.contains(document.activeElement) && trigger.current?.getClientRects().length && window.matchMedia('(max-width: 800px)').matches) trigger.current.focus();
+      return;
+    }
     const outside = event => {
-      const panel = panelId ? document.getElementById(panelId) : null;
-      if (!root.current?.contains(event.target) && !panel?.contains(event.target)) currentClose.current();
+      const boundary = boundarySelector ? root.current?.closest(boundarySelector) : root.current;
+      if (!boundary?.contains(event.target) && !panel?.contains(event.target)) currentClose.current();
     };
     const key = event => {
       if (event.key !== 'Escape') return;
@@ -21,15 +27,17 @@ function useDisclosure(root, trigger, open, close, panelId) {
     // Use the event's value, not a later query value, on rapid viewport changes.
     const resize = event => { if (!event.matches) currentClose.current(); };
     document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
     document.addEventListener('keydown', key);
     query.addEventListener('change', resize);
     if (!query.matches) currentClose.current();
     return () => {
       document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
       document.removeEventListener('keydown', key);
       query.removeEventListener('change', resize);
     };
-  }, [open, panelId, root, trigger]);
+  }, [open, panelId, root, trigger, boundarySelector]);
 }
 
 export function PublicNavigation({ sections, icons, section, onSelect }) {
@@ -53,7 +61,9 @@ export function PublicNavigation({ sections, icons, section, onSelect }) {
 
 export function MemberQuickNavigation({ items, active, open, onToggle, onClose, onNavigate, panelId }) {
   const root = useRef(null), trigger = useRef(null);
-  useDisclosure(root, trigger, open, onClose, panelId);
+  // Sidebar password/logout controls are inside the disclosure's boundary too.
+  // Closing on their pointerdown would hide them before their click can fire.
+  useDisclosure(root, trigger, open, onClose, panelId, '.sidebar');
   const primary = ['overview', 'tree', 'members', 'events'].map(id => items.find(item => item.id === id)).filter(Boolean);
   const extraSelected = !primary.some(item => item.id === active);
   return <nav ref={root} className="hm-member-quick" aria-label="Điều hướng nhanh dòng họ">
