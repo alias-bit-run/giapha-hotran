@@ -12,7 +12,7 @@ Triển khai từ bảng đề xuất được chủ sở hữu chấp thuận: 
 
 Trang công khai: bốn mục đầu và **Khác**; Khác mở Phả ký và Liên hệ. Khu vực thành viên: Tổng quan, Phả đồ, Thành viên, Sự kiện, Khác. Khác mở menu đầy đủ đã lọc theo quyền tài khoản.
 
-Cỡ chữ lớn hoặc màn hình rất hẹp có thể vuốt ngang riêng dải lối tắt, thay vì thu nhỏ chữ/vùng bấm hay làm tràn cả trang. Ô icon tối thiểu 44px. Nút Khác hỗ trợ Tab/Enter, Escape trả tiêu điểm về nút, đóng khi chọn mục/bấm ngoài/chuyển sang desktop. Đây là disclosure navigation, không dùng role=menu cho điều hướng trang thông thường.
+Cỡ chữ lớn hoặc màn hình rất hẹp tự xuống hàng, thay vì thu nhỏ chữ/vùng bấm hay đẩy nút Khác ra ngoài màn hình. Ô icon tối thiểu 44px. Nút Khác hỗ trợ Tab/Enter, Escape trả tiêu điểm về nút, đóng khi chọn mục/bấm ngoài/rời vùng điều hướng/chuyển sang desktop. Các thao tác đổi mật khẩu và đăng xuất trong sidebar vẫn bấm được. Đây là disclosure navigation, không dùng role=menu cho điều hướng trang thông thường.
 
 Ảnh đề xuất có mục Cây phả hệ trong ví dụ chung; bản triển khai không vì vậy mà đưa sơ đồ nội bộ ra trang khách. Phả đồ chỉ có trong khu vực được đăng nhập và cấp quyền như trước.
 
@@ -26,4 +26,4 @@ Không đổi API, cấu trúc D1, nội dung hồ sơ, tài khoản, liên kế
 
 `node --test scripts/menu-icons.test.mjs` kiểm tra toàn bộ SVG, an toàn render và phạm vi.
 `node scripts/menu-icons-browser-test.mjs` dùng Chromium/WebKit với Worker/D1 local riêng: khách, xem trước, quản trị, thành viên, 320–1440px, chữ 14/22/32px, trạng thái chọn, vùng bấm, dải menu, keyboard/touch/resize và phân quyền.
-Chạy lại các bài liên lạc, thanh công cụ, an toàn dữ liệu, mobile công khai và nhãn phả đồ. Kiểm tra deployment chỉ GET/HEAD và điều hướng công khai, chặn yêu cầu ghi. Không thử CRUD trên dữ liệu chính.
+Chạy lại các bài liên lạc, thanh công cụ, an toàn dữ liệu, mobile công khai và nhãn phả đồ. Kiểm tra deployment chỉ GET/HEAD và điều hướng công khai, chặn yêu cầu ghi. Không thử CRUD trên dữ liệu chính. WebKit mô phỏng không thay thế nghiệm thu trên iPhone vật lý hoặc trình đọc màn hình thật.
