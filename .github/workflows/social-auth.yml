@@ -1,0 +1,20 @@
+name: Social registration verification
+on:
+  push:
+    branches: [feature/google-apple-membership]
+    paths: ['.github/workflows/social-auth.yml', 'scripts/social-ready.json']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: git archive --format=zip HEAD -o social-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: social-source
+          path: social-source.zip
+          retention-days: 1
