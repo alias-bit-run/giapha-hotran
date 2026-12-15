@@ -1,16 +1,20 @@
 name: Relationship v2 admin staging verification
 on:
   push:
-    branches: [main, feature/relationship-v2-admin-workflow]
+    branches: [main, feature/relationship-v2-admin-workflow, feature/authorized-demo-relationship-v2]
     paths:
       - 'cloudflare/experimental/relationships-v2-api.mjs'
       - 'cloudflare/experimental/relationships-v2-admin.test.mjs'
+      - 'cloudflare/experimental/relationships-v2-demo.mjs'
+      - 'cloudflare/experimental/relationships-v2-demo.test.mjs'
+      - 'wrangler.jsonc'
       - 'cloudflare/safety-worker.mjs'
       - 'cloudflare/safety.test.mjs'
       - 'apps/web/src/RelationshipManager.jsx'
       - 'apps/web/src/relationship-manager.css'
       - 'apps/web/src/SafetyCenter.jsx'
       - 'docs/RELATIONSHIPS-V2-STAGING.md'
+      - 'docs/DEMO-RELATIONSHIPS-V2.md'
       - '.github/workflows/relationship-v2-admin.yml'
   pull_request:
     branches: [main]
@@ -22,6 +26,8 @@ on:
       - 'apps/web/src/relationship-manager.css'
       - 'apps/web/src/SafetyCenter.jsx'
       - 'docs/RELATIONSHIPS-V2-STAGING.md'
+      - 'docs/DEMO-RELATIONSHIPS-V2.md'
+      - 'wrangler.jsonc'
       - '.github/workflows/relationship-v2-admin.yml'
   workflow_dispatch:
 permissions:
@@ -37,17 +43,24 @@ jobs:
           node-version: '24'
           cache: npm
       - name: Validate staging-only API and source-evidence review
-        run: node --test cloudflare/experimental/relationships-v2-admin.test.mjs
+        run: |
+          node --test cloudflare/experimental/relationships-v2-admin.test.mjs
+          node --test cloudflare/experimental/relationships-v2-demo.test.mjs
       - name: Protect existing production authentication and safety
         run: |
           node --test cloudflare/safety.test.mjs
           node --test cloudflare/experimental/relationships-v2-backup.test.mjs
-      - name: Verify production Wrangler cannot enable relationship v2 accidentally
+      - name: Verify live demo opt-in cannot turn into staging or use another origin
         run: |
-          if grep -Eq 'RELATIONSHIP_V2_STAGE|RELATIONSHIP_V2_STAGING_ORIGIN|APP_ENV' wrangler.jsonc; then
-            echo "BLOCK: production Wrangler must not include staging-only feature flags"
-            exit 1
-          fi
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const config=JSON.parse(fs.readFileSync("wrangler.jsonc","utf8"));
+            const vars=config.vars||{};
+            if(vars.APP_ENV!=="demo"||vars.RELATIONSHIP_V2_DEMO_MODE!=="enabled"||
+               vars.RELATIONSHIP_V2_DEMO_ORIGIN!=="https://giapha-hotran.hotran.workers.dev"||
+               "RELATIONSHIP_V2_STAGE" in vars||"RELATIONSHIP_V2_STAGING_ORIGIN" in vars)
+               throw Error("Unexpected v2 environment activation flags");
+          '
       - run: npm ci
       - name: Build responsive website
         run: npm run build
