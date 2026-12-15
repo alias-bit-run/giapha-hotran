@@ -132,7 +132,50 @@ export async function validateArchive(backup) {
  if(data.people.some(p=>!['male','female'].includes(p.gender)||p.generation<1||p.generation>100))fail('Giới tính hoặc số đời không hợp lệ.');
  const links=[['album_media','album_id','albums'],['media_payload','id','album_media'],['discussion_replies','discussion_id','discussions'],['contact_meta','message_id','public_messages'],['contact_files','message_id','public_messages'],['safety_trash','person_id','people']];
  for(const [t,c,parent] of links)for(const r of data[t]||[])if(!ids[parent]?.has(r[c]))fail('Liên kết bị thiếu: '+t+'.'+c);
- const mediaError=mediaProblem(data);if(mediaError)fail(mediaError);
+ // V2 archives are strictly checked before any destructive restore statements.
+  const spouseKeys=new Set(),parentKeys=new Set();
+  for(const r of data.genealogy_v2_partnerships||[]){
+   if(r.kind!=='spouse'||!['proposed','confirmed','disputed'].includes(r.verification)||r.revision<1||
+      r.person_a>=r.person_b||!ids.people?.has(r.person_a)||!ids.people?.has(r.person_b))
+    fail('Quan hệ phối ngẫu v2 trong bản sao không hợp lệ.');
+   const key=JSON.stringify([r.person_a,r.person_b]);
+   if(spouseKeys.has(key))fail('Cặp phối ngẫu v2 bị trùng.');spouseKeys.add(key);
+  }
+  for(const r of data.genealogy_v2_parent_sets||[]){
+   if(!['biological','adoptive','guardian','unspecified'].includes(r.kind)||
+      !['proposed','confirmed','disputed'].includes(r.verification)||r.revision<1||
+      !ids.people?.has(r.child_id)||!ids.people?.has(r.parent_a)||
+      r.child_id===r.parent_a||(r.parent_b!==null&&(!ids.people?.has(r.parent_b)||r.parent_a>=r.parent_b||r.child_id===r.parent_b)))
+    fail('Nhóm cha mẹ v2 trong bản sao không hợp lệ.');
+   const key=JSON.stringify([r.child_id,r.parent_a,r.parent_b,r.kind]);
+   if(parentKeys.has(key))fail('Nhóm cha mẹ v2 bị trùng.');parentKeys.add(key);
+  }
+  for(const r of data.genealogy_v2_change_log||[]){
+   if(!['partnership','parent_set'].includes(r.entity_kind)||
+      !['propose','confirm','dispute','correct'].includes(r.action))
+    fail('Nhật ký quan hệ v2 trong bản sao không hợp lệ.');
+  }
+  // Graph ancestry is directional child -> known parents. Guardianship alone
+  // does not imply ancestry and is excluded from this cycle check.
+  const parentGraph=new Map();
+  for(const r of data.genealogy_v2_parent_sets||[])if(r.kind!=='guardian'){
+   if(!parentGraph.has(r.child_id))parentGraph.set(r.child_id,[]);
+   parentGraph.get(r.child_id).push(r.parent_a,...(r.parent_b?[r.parent_b]:[]));
+  }
+  const done=new Set(),active=new Set();
+  for(const root of parentGraph.keys()){
+   if(done.has(root))continue;
+   active.add(root);
+   const stack=[{id:root,index:0}];
+   while(stack.length){
+    const frame=stack[stack.length-1],parents=parentGraph.get(frame.id)||[];
+    if(frame.index>=parents.length){done.add(frame.id);active.delete(frame.id);stack.pop();continue;}
+    const next=parents[frame.index++];
+    if(active.has(next))fail('Bản sao v2 có vòng lặp cha mẹ.');
+    if(!done.has(next)){active.add(next);stack.push({id:next,index:0});}
+   }
+  }
+  const mediaError=mediaProblem(data);if(mediaError)fail(mediaError);
  for(const r of data.contact_files||[]){
   if(/[\\/\r\n]/.test(r.name)||!validBase64(r.data,250000))fail('Tên hoặc dữ liệu tệp đính kèm không hợp lệ.');
   const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));
