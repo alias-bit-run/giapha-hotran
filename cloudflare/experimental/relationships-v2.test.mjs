@@ -11,6 +11,8 @@ function fixture(demo=false){
  const sqlite=new DatabaseSync(':memory:');
  if(demo)sqlite.exec(readFileSync(new URL('../demo-d1.sql',import.meta.url),'utf8'));
  else sqlite.exec("CREATE TABLE people(id TEXT PRIMARY KEY,name TEXT NOT NULL,spouse_id TEXT NOT NULL DEFAULT '',parent_ids TEXT NOT NULL DEFAULT '[]'); CREATE TABLE safety_trash(person_id TEXT PRIMARY KEY)");
+ // The real v2 schema runs only after Safety Center initialization.
+ sqlite.exec("CREATE TABLE IF NOT EXISTS safety_context(id INTEGER PRIMARY KEY CHECK(id=1),actor_id TEXT NOT NULL DEFAULT '',actor_name TEXT NOT NULL DEFAULT '',mode TEXT NOT NULL DEFAULT 'edit')");
  sqlite.exec('PRAGMA foreign_keys=ON');
  sqlite.exec(schema);
  function prepared(sql,vals=[]){
