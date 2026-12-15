@@ -1,0 +1,57 @@
+name: Relationship v2 admin staging verification
+on:
+  push:
+    branches: [main, feature/relationship-v2-admin-workflow]
+    paths:
+      - 'cloudflare/experimental/relationships-v2-api.mjs'
+      - 'cloudflare/experimental/relationships-v2-admin.test.mjs'
+      - 'cloudflare/safety-worker.mjs'
+      - 'cloudflare/safety.test.mjs'
+      - 'apps/web/src/RelationshipManager.jsx'
+      - 'apps/web/src/relationship-manager.css'
+      - 'apps/web/src/SafetyCenter.jsx'
+      - 'docs/RELATIONSHIPS-V2-STAGING.md'
+      - '.github/workflows/relationship-v2-admin.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cloudflare/experimental/**'
+      - 'cloudflare/safety-worker.mjs'
+      - 'cloudflare/safety.test.mjs'
+      - 'apps/web/src/RelationshipManager.jsx'
+      - 'apps/web/src/relationship-manager.css'
+      - 'apps/web/src/SafetyCenter.jsx'
+      - 'docs/RELATIONSHIPS-V2-STAGING.md'
+      - '.github/workflows/relationship-v2-admin.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Validate staging-only API and source-evidence review
+        run: node --test cloudflare/experimental/relationships-v2-admin.test.mjs
+      - name: Protect existing production authentication and safety
+        run: |
+          node --test cloudflare/safety.test.mjs
+          node --test cloudflare/experimental/relationships-v2-backup.test.mjs
+      - name: Verify production Wrangler cannot enable relationship v2 accidentally
+        run: |
+          if grep -Eq 'RELATIONSHIP_V2_STAGE|RELATIONSHIP_V2_STAGING_ORIGIN|APP_ENV' wrangler.jsonc; then
+            echo "BLOCK: production Wrangler must not include staging-only feature flags"
+            exit 1
+          fi
+      - run: npm ci
+      - name: Build responsive website
+        run: npm run build
+      - name: Check changes and absence of fixture modifications
+        run: |
+          git diff --check
+          git diff --exit-code -- cloudflare/demo-d1.sql package-lock.json wrangler.jsonc
