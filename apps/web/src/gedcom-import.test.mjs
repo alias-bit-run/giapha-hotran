@@ -107,3 +107,12 @@ test('recognizes unsupported historical DATE without losing the person',()=>{
  assert.equal(result.people[0].birth,'');
  assert.ok(result.warnings.length>0);
 });
+
+test('impossible calendar dates are warned about instead of stored',()=>{
+ for(const date of ['31 APR 1940','29 FEB 1900','30 FEB 2000','0000']){
+  const parsed=inspectGedcom(source.replace('2 MAY 1940',date));
+  assert.equal(parsed.people[0].birth,'');
+  assert.ok(parsed.warnings.length);
+ }
+ assert.equal(inspectGedcom(source.replace('2 MAY 1940','29 FEB 2000')).people[0].birth,'2000-02-29');
+});

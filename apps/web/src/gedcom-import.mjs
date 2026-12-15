@@ -5,12 +5,15 @@
 const MAX_BYTES=1024*1024;
 const knownDate=raw=>{
  const value=String(raw||'').trim().toUpperCase();
- if(/^\d{3,4}$/.test(value))return value;
+ if(/^\d{3,4}$/.test(value))return Number(value)>0?value:'';
  const m=/^(\d{1,2}) (JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) (\d{4})$/.exec(value);
  if(!m)return '';
  const months=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
  const d=Number(m[1]),month=months.indexOf(m[2])+1;
- if(d<1||d>31)return '';
+ const year=Number(m[3]);
+ const leap=year%4===0&&(year%100!==0||year%400===0);
+ const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+ if(year<1||d<1||d>days[month-1])return '';
  return m[3]+'-'+String(month).padStart(2,'0')+'-'+String(d).padStart(2,'0');
 };
 const id=ref=>/^@[A-Za-z0-9_-]{1,64}@$/.test(ref);
