@@ -16,9 +16,10 @@ export function validateBranchEditPayload(value){
 }
 export async function ensureBranchTable(db){
  await db.prepare('CREATE TABLE IF NOT EXISTS safety_branch_editors ('+
+  'id TEXT PRIMARY KEY,'+
   'user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,'+
   'branch TEXT NOT NULL CHECK(length(branch)>0 AND length(branch)<=160),'+
-  "granted_by TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(user_id,branch))").run();
+  "granted_by TEXT NOT NULL,created_at TEXT NOT NULL,UNIQUE(user_id,branch))").run();
 }
 export async function branchAccess(db,user){
  await ensureBranchTable(db);
@@ -52,8 +53,8 @@ export async function updateBranchGrant(db,user,body){
  if(!existingBranch)fail('Chi họ chưa có trong dữ liệu. Cần tạo chi bằng tài khoản quản trị trước.',400);
  const now=new Date().toISOString(),key=crypto.randomUUID();
  const ops=[enabled?
-  db.prepare('INSERT OR IGNORE INTO safety_branch_editors(user_id,branch,granted_by,created_at) VALUES(?,?,?,?)')
-   .bind(userId,branch,user.id,now):
+  db.prepare('INSERT OR IGNORE INTO safety_branch_editors(id,user_id,branch,granted_by,created_at) VALUES(?,?,?,?,?)')
+   .bind(crypto.randomUUID(),userId,branch,user.id,now):
   db.prepare('DELETE FROM safety_branch_editors WHERE user_id=? AND branch=?').bind(userId,branch),
   db.prepare('INSERT INTO activity_logs(id,actor,action,created_at) VALUES(?,?,?,?)').bind(
    key,user.name,enabled?'Cấp quyền cập nhật hồ sơ chi họ':'Thu hồi quyền cập nhật hồ sơ chi họ',now)];
