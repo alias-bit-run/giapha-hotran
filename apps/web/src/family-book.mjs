@@ -14,7 +14,8 @@ const deceased=p=>{
  if(/^(?:\d{3,4}|\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})$/.test(death))return true;
  return ['da mat','da khuat','qua doi','mat'].includes(fold(death));
 };
-const gen=p=>{const n=Number(p.generation);return Number.isInteger(n)&&n>0&&n<=100?n:100;};
+const gen=p=>{const n=Number(p.generation);return Number.isInteger(n)&&n>0&&n<100?n:100;};
+const genText=n=>n===100?'Chưa xác định đời':'Đời thứ '+n;
 const one=value=>safe(String(value||'').replace(/\s+/g,' ').trim(),500);
 const permitted=status=>status==='confirmed'||status==='legacy';
 const suffix=status=>status==='legacy'?' (dữ liệu cũ, chưa xác minh)':' (đã xác minh)';
@@ -105,7 +106,7 @@ export function buildFamilyBook(people,snapshot={},options={}){
        (group.otherId?'cùng '+link(group.otherId):'cha/mẹ còn lại chưa rõ trong bản in')+
        safe(suffix(group.status))+': '+[...group.children].map(link).join(', ');
     });
-    const metadata=['Đời '+g];
+    const metadata=[genText(g)];
     if(p.branch)metadata.push('Chi: '+one(p.branch));
     metadata.push(p.gender==='male'?'Nam':p.gender==='female'?'Nữ':'Giới tính chưa rõ');
     if(p.birth)metadata.push('Sinh: '+one(p.birth));
