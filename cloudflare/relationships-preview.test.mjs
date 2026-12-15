@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {previewLegacyRelationships,validateProposedRelationships,RELATIONSHIP_KINDS} from './relationships-preview.mjs';
+import {previewLegacyRelationships,validateProposedRelationships,RELATIONSHIP_KINDS} from '../apps/web/src/relationships-preview.mjs';
 
 const person=(id,spouseId='',parentIds=[])=>({id,name:id,spouse_id:spouseId,parent_ids:JSON.stringify(parentIds),relation:''});
 const link=(kind,personId,relatedPersonId,extra={})=>({kind,personId,relatedPersonId,...extra});
