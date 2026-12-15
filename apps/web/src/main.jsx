@@ -36,6 +36,8 @@ import { SafetyCenter } from "./SafetyCenter.jsx";
 import { PublicNavigation, MemberQuickNavigation } from "./HeritageNavigation.jsx";
 // Social membership integration v1
 import { SocialRegistration, SocialAuthButtons, SocialReturnNotice, socialInitialSection } from "./SocialRegistration.jsx";
+// Design direction A: Di san Viet. Last import intentionally wins over legacy public/profile styles.
+import "./di-san-viet.css";
 
 const navigation = [
   { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
@@ -1760,9 +1762,14 @@ function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEd
           </div>
         </div>
       </header>
+      <nav className="person-profile-jump" aria-label="Chuyển đến phần hồ sơ">
+        <a href="#profile-details">Thông tin</a>
+        <a href="#profile-biography">Tiểu sử</a>
+        <a href="#profile-family">Gia đình</a>
+      </nav>
       <div className="person-profile-grid">
         <div className="person-profile-main">
-          <section className="card person-profile-section">
+          <section id="profile-details" className="card person-profile-section">
             <div className="person-profile-section-heading"><div><span className="eyebrow">THÔNG TIN CÁ NHÂN</span><h2>Thông tin cơ bản</h2></div>{canManage && <button className="text-button" onClick={onEdit}>Chỉnh sửa</button>}</div>
             <dl className="person-info-grid">
               <div><dt>Giới tính</dt><dd>{person.gender === "female" ? "Nữ" : "Nam"}</dd></div>
@@ -1780,13 +1787,13 @@ function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEd
               </dd></div>
             </dl>
           </section>
-          <section className="card person-profile-section">
+          <section id="profile-biography" className="card person-profile-section">
             <div className="person-profile-section-heading"><div><span className="eyebrow">TIỂU SỬ</span><h2>Cuộc đời và dấu ấn</h2></div>{person.bio && canManage && <button className="text-button" onClick={onEdit}>Chỉnh sửa</button>}</div>
             {person.bio ? <p className="person-biography">{person.bio}</p> : <div className="person-bio-empty"><p>Chưa có thông tin tiểu sử cho hồ sơ này.</p>{canManage && <button className="button subtle" onClick={onEdit}>＋ Thêm tiểu sử</button>}</div>}
           </section>
         </div>
         <aside className="person-profile-side">
-          <section className="card person-profile-section">
+          <section id="profile-family" className="card person-profile-section">
             <div className="person-profile-section-heading"><div><span className="eyebrow">PHẢ HỆ</span><h2>Các mối quan hệ</h2></div></div>
             <div className="person-relations-grid">
               <PersonRelationCard label="Vợ / chồng" person={spouse} onSelect={onSelect} />
@@ -1901,7 +1908,7 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
 
   return <div className="public-site">
     <header className="public-nav">
-      <button className="public-brand" onClick={() => setSection("Trang chủ")}><span className="seal">GP</span><span><strong>{siteName}</strong><small>GỐC TÍCH · PHẢ HỆ · TRUYỀN THỐNG</small></span></button>
+      <button className="public-brand" onClick={() => setSection("Trang chủ")}><span className="seal public-brand-mark"><img src="/icons/family-app-icon.svg" alt="" /></span><span><strong>{siteName}</strong><small>GỐC TÍCH · PHẢ HỆ · TRUYỀN THỐNG</small></span></button>
       <PublicNavigation sections={sections} icons={publicNavigationIcons} section={section} onSelect={item => { setOpenPostId(""); setSection(item); }} />
       <div className="public-auth-actions"><DisplaySettings compactOnMobile />
         <div className="public-account-actions">
@@ -1919,12 +1926,38 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
       {notice && <div className="public-form-message success" role="status">{notice}</div>}
       {section === "Trang chủ" && <>
         <section className="public-hero public-hero-home" style={{ "--public-theme": themeColor }}>
-          <span>UỐNG NƯỚC NHỚ NGUỒN</span>
-          <h1>{siteName}</h1>
-          <p>{siteIntro}</p>
-          <div className="public-hero-actions"><button className="button light" onClick={openJoin}>Yêu cầu gia nhập <b>→</b></button><button className="button public-outline" onClick={() => setSection("Về dòng họ")}>Tìm hiểu dòng họ</button></div>
+          <div className="public-hero-copy">
+            <span className="eyebrow">UỐNG NƯỚC NHỚ NGUỒN</span>
+            <h1>Một cội nguồn,<br />muôn thế hệ</h1>
+            <p className="public-hero-family">{siteName}</p>
+            <p className="public-hero-description">{siteIntro}</p>
+            <div className="public-hero-actions">
+              <button className="button public-hero-primary" onClick={openJoin}>Gửi yêu cầu gia nhập <b aria-hidden="true">→</b></button>
+              <button className="button public-outline" onClick={() => setSection("Về dòng họ")}>Tìm hiểu dòng họ</button>
+            </div>
+            <p className="public-hero-note">Hồ sơ cá nhân và phả đồ nội bộ chỉ dành cho thành viên đã được xét duyệt.</p>
+          </div>
+          <div className="public-hero-emblem" aria-hidden="true"><img src="/icons/family-app-icon.svg" alt="" /></div>
         </section>
-        <section className="public-intro"><span className="eyebrow">VỀ DÒNG HỌ</span><h2>Gìn giữ gốc tích, tiếp nối nếp nhà</h2><p>{siteIntro}</p></section>
+        <section className="public-intro"><span className="eyebrow">VỀ DÒNG HỌ</span><h2>Gìn giữ gốc tích, tiếp nối nếp nhà</h2><p>Tìm hiểu lịch sử chung, sự kiện và các tư liệu được lưu giữ. Mỗi thế hệ cùng góp phần gìn giữ truyền thống dòng họ.</p></section>
+        <section className="public-explore" aria-labelledby="public-explore-heading">
+          <div className="public-explore-heading"><span className="eyebrow">KHÁM PHÁ DÒNG HỌ</span><h2 id="public-explore-heading">Từ cội nguồn đến hôm nay</h2></div>
+          <div className="public-explore-grid">
+            {[
+              { section: "Về dòng họ", title: "Cội nguồn", text: "Lịch sử và truyền thống", icon: "roots" },
+              { section: "Sự kiện", title: "Sự kiện", text: "Ngày giỗ và gặp mặt", icon: "calendar" },
+              { section: "Tin tức", title: "Tin tức", text: "Hoạt động mới của dòng họ", icon: "scroll" },
+              { section: "Ký ức & Phả ký", title: "Ký ức", text: "Câu chuyện và tư liệu", icon: "book" },
+              { section: "Liên hệ", title: "Liên hệ", text: "Kết nối Ban liên lạc", icon: "mail" },
+              { section: "Yêu cầu gia nhập", title: "Gia nhập", text: "Gửi yêu cầu xét duyệt", icon: "members" }
+            ].map(item => <button type="button" key={item.section} className="public-explore-card" onClick={() => { setOpenPostId(""); setSection(item.section); }}>
+              <Icon small>{item.icon}</Icon>
+              <strong>{item.title}</strong>
+              <span>{item.text}</span>
+              <span className="public-explore-arrow" aria-hidden="true">→</span>
+            </button>)}
+          </div>
+        </section>
         <section className="public-home-columns">
           <article className="card public-feature-card"><span className="eyebrow">LỊCH DÒNG HỌ</span><h2>Sự kiện sắp tới</h2><UpcomingEventsList events={events} limit={2} variant="public" emptyText="Thông tin sự kiện sẽ được cập nhật tại đây." /><button className="text-button" onClick={() => setSection("Sự kiện")}>Xem lịch sự kiện →</button></article>
           <article className="card public-feature-card"><span className="eyebrow">CHUYỆN DÒNG HỌ</span><h2>Tin tức & phả ký</h2>{posts.slice(0, 2).map((post) => <div className="public-list-row" key={post.id}><strong><button type="button" className="post-title-link" onClick={() => { setOpenPostId(post.id); setSection(post.category === "Phả ký" ? "Ký ức & Phả ký" : "Tin tức"); }}>{post.title}</button></strong><span>{post.category} · {post.date}</span></div>)}{!posts.length && <p>Bài viết mới sẽ được Ban liên lạc cập nhật.</p>}<button className="text-button" onClick={() => setSection("Tin tức")}>Đọc bài viết →</button></article>
