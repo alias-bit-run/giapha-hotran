@@ -1,0 +1,531 @@
+/* Di san Viet — direction A. Free, responsive CSS using existing local SVG artwork.
+   Only public presentation and authenticated profile pages are restyled.
+   D1, auth and existing display preferences remain unchanged. */
+:root {
+  --ds-paper: #faf6ee;
+  --ds-ivory: #f0e4d0;
+  --ds-surface: #ffffff;
+  --ds-ink: #36231d;
+  --ds-muted: #6b5545;
+  --ds-wine: #7c2d28;
+  --ds-night: #301519;
+  --ds-gold: #c8a75e;
+  --ds-line: #d9c6a7;
+  --ds-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+  --ds-radius: 12px;
+}
+.public-site {
+  color: var(--ds-ink);
+  background: var(--ds-paper);
+}
+.public-site .public-nav {
+  background: var(--ds-night);
+  border-bottom: 1px solid #a9874d;
+}
+.public-site .public-brand {
+  color: #f8e8c5;
+}
+.public-site .public-brand strong {
+  color: #f8e8c5;
+  letter-spacing: .015em;
+  line-height: 1.35;
+}
+.public-site .public-brand small {
+  color: #e1c893;
+  letter-spacing: .09em;
+}
+.public-site .public-brand-mark {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #c8a75e;
+  background: #301519;
+  padding: 2px;
+  overflow: hidden;
+}
+.public-site .public-brand-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
+}
+.public-site .public-content {
+  width: min(1180px,100%);
+  max-width: 1180px;
+  padding: 32px 24px 60px;
+}
+.public-site .public-hero-home {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0,1.35fr) minmax(260px,.65fr);
+  align-items: center;
+  gap: clamp(16px,3vw,48px);
+  min-height: 420px;
+  padding: clamp(32px,5vw,64px);
+  color: var(--ds-ink);
+  background: radial-gradient(circle at 88% 18%, #fffaf0 0, transparent 39%),
+              linear-gradient(128deg, #efe0c5, #faf6ee 72%);
+  border: 1px solid #d7be91;
+  border-top: 4px solid var(--public-theme, #301519);
+  border-radius: 18px;
+  box-shadow: 0 16px 38px #36231d12;
+}
+.public-site .public-hero-home::after { content: none; }
+.public-site .public-hero-home::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(55%, 520px);
+  opacity: .13;
+  background: url("./assets/long-phung-relief.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+.public-site .public-hero-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.public-site .public-hero-home .public-hero-copy > .eyebrow {
+  color: var(--ds-wine);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+.public-site .public-hero-home h1 {
+  color: var(--ds-ink);
+  font: 700 clamp(34px,4.5vw,58px)/1.16 var(--ds-serif);
+  letter-spacing: -.025em;
+  margin: 16px 0 12px;
+  text-wrap: balance;
+}
+.public-site .public-hero-home .public-hero-family {
+  color: var(--ds-wine);
+  font-size: clamp(16px,1.5vw,21px);
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+.public-site .public-hero-home .public-hero-description {
+  max-width: 600px;
+  color: #59483b;
+  font-size: clamp(16px, .95rem, 30px);
+  line-height: 1.65;
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.public-site .public-hero-home .public-hero-note {
+  color: var(--ds-muted);
+  font-size: max(13px, .75rem);
+  line-height: 1.6;
+  margin: 14px 0 0;
+  max-width: 58ch;
+}
+.public-site .public-hero-home .public-hero-actions {
+  margin-top: 24px;
+  gap: 10px;
+}
+.public-site .public-hero-home .public-hero-actions > .button {
+  min-height: 48px;
+  padding: 12px 18px;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 700;
+  border-radius: 9px;
+  white-space: normal;
+  text-align: center;
+}
+.public-site .public-hero-home .public-hero-primary {
+  color: #fff;
+  border: 1px solid var(--ds-wine);
+  background: var(--ds-wine);
+}
+.public-site .public-hero-home .public-hero-primary:hover {
+  background: #5d211e;
+}
+.public-site .public-hero-home .public-outline {
+  color: var(--ds-wine);
+  background: #fff9ed;
+  border: 1px solid var(--ds-wine);
+}
+.public-site .public-hero-home .public-outline:hover {
+  background: #f5e8d5;
+}
+.public-site .public-hero-emblem {
+  position: relative;
+  width: min(100%,300px);
+  aspect-ratio: 1;
+  margin: auto;
+  border: 1px solid #bd975e;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f4e4c7 0%, #f4e4c7 66%, #fff7e6 66%, #fff7e6 68%, #e0c69c 69%, #e0c69c 70%, transparent 70%);
+  box-shadow: 0 0 0 12px #c8a75e18, 0 12px 28px #361c1a12;
+  display: grid;
+  place-items: center;
+}
+.public-site .public-hero-emblem > img {
+  display: block;
+  width: 65%;
+  height: 65%;
+  border-radius: 26px;
+  object-fit: contain;
+}
+.public-site .public-intro {
+  margin: 52px auto 42px;
+  max-width: 760px;
+  padding: 0 16px;
+  text-align: center;
+}
+.public-site .public-intro .eyebrow,
+.public-site .public-explore-heading .eyebrow,
+.public-site .public-join-banner .eyebrow { color: var(--ds-wine); }
+.public-site .public-intro h2,
+.public-site .public-explore h2,
+.public-site .public-join-banner h2 {
+  color: var(--ds-ink);
+  font-family: var(--ds-serif);
+  font-weight: 700;
+  line-height: 1.26;
+}
+.public-site .public-intro h2 { font-size: clamp(25px,3vw,37px); }
+.public-site .public-intro p {
+  max-width: 63ch;
+  margin: 0 auto;
+  color: var(--ds-muted);
+  font-size: clamp(16px, .95rem, 30px);
+  line-height: 1.7;
+}
+.public-site .public-explore {
+  margin: 16px 0 40px;
+}
+.public-site .public-explore-heading {
+  margin-bottom: 20px;
+}
+.public-site .public-explore h2 {
+  font-size: clamp(24px,2.8vw,34px);
+  margin: 8px 0 0;
+}
+.public-site .public-explore-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 14px;
+}
+.public-site .public-explore-card {
+  min-width: 0;
+  min-height: 160px;
+  position: relative;
+  padding: 22px;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  box-shadow: 0 5px 18px #36231d0c;
+  color: var(--ds-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 7px;
+  cursor: pointer;
+  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.public-site .public-explore-card > .heritage-icon.heritage-action {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 5px;
+  border-radius: 9px;
+  background: #f3e7d3;
+  color: var(--ds-wine);
+}
+.public-site .public-explore-card strong {
+  color: var(--ds-ink);
+  font-size: clamp(17px, 1rem, 32px);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.public-site .public-explore-card > span:not(.heritage-icon):not(.public-explore-arrow) {
+  color: var(--ds-muted);
+  font-size: max(14px, .8rem);
+  line-height: 1.5;
+}
+.public-site .public-explore-card .public-explore-arrow {
+  position: absolute;
+  top: 22px;
+  right: 20px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ds-wine);
+}
+@media (hover:hover) {
+  .public-site .public-explore-card:hover {
+    border-color: #a87952;
+    box-shadow: 0 9px 22px #36231d1b;
+    transform: translateY(-2px);
+  }
+}
+.public-site .public-home-columns { gap: 18px; }
+.public-site .public-feature-card {
+  background: #fff;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius);
+  padding: 26px;
+  box-shadow: 0 6px 20px #36231d0a;
+}
+.public-site .public-feature-card h2 {
+  color: var(--ds-ink);
+  font: 700 clamp(22px,2.1vw,28px)/1.3 var(--ds-serif);
+}
+.public-site .public-feature-card .text-button,
+.public-site .public-feature-card .post-title-link {
+  color: var(--ds-wine);
+}
+.public-site .public-join-banner {
+  margin-top: 24px;
+  padding: clamp(20px,3vw,32px);
+  background: linear-gradient(120deg,#ecdbbc,#fffaf1);
+  border: 1px solid #c9a972;
+  border-radius: var(--ds-radius);
+  gap: 22px;
+}
+.public-site .public-join-banner h2 {
+  font-size: clamp(23px,2.5vw,31px);
+}
+.public-site .public-join-banner p {
+  color: #59483b;
+  font-size: max(16px, .9rem);
+}
+.public-site .public-join-banner > .button.primary {
+  min-height: 48px;
+  border-radius: 9px;
+  padding: 12px 20px;
+  background: var(--ds-wine) !important;
+  border: 1px solid var(--ds-wine) !important;
+  color: #fff !important;
+  font-size: 16px;
+  white-space: normal;
+}
+.public-site .public-section {
+  background: #fff;
+  border-color: var(--ds-line);
+  border-radius: var(--ds-radius);
+}
+.public-site .public-section h1 {
+  color: var(--ds-ink);
+  font-family: var(--ds-serif);
+}
+.public-site .public-footer {
+  color: var(--ds-muted);
+  border-top: 1px solid var(--ds-line);
+  margin-top: 36px;
+  padding-top: 24px;
+}
+
+/* Authenticated member profile stays private and uses the same visual language. */
+.app-shell .person-profile-page {
+  --ds-profile-border: #deccb2;
+  color: var(--ds-ink);
+  gap: 18px;
+}
+.app-shell .person-profile-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px,3vw,34px);
+  border: 1px solid #c6ac7d;
+  border-top: 5px solid var(--ds-wine);
+  border-radius: var(--ds-radius);
+  background: linear-gradient(115deg,#fffaf1,#f2e4cb);
+  box-shadow: 0 8px 24px #36231d0c;
+}
+.app-shell .person-profile-avatar {
+  border-radius: 50%;
+  border: 4px solid #fff;
+  box-shadow: 0 0 0 2px #bf9a60,0 5px 16px #36231d22;
+}
+.app-shell .person-profile-intro .eyebrow { color: var(--ds-wine); }
+.app-shell .person-profile-intro h1 {
+  color: var(--ds-ink);
+  font: 700 clamp(23px,3vw,36px)/1.25 var(--ds-serif);
+  overflow-wrap: anywhere;
+}
+.app-shell .person-profile-intro p {
+  color: #5d4c3e;
+  font-size: max(16px, .9rem);
+  line-height: 1.6;
+}
+.app-shell .person-profile-badges span {
+  background: #fff;
+  color: #5d3328;
+  border: 1px solid #c4a87b;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.app-shell .person-profile-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app-shell .person-profile-jump a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid #bca17b;
+  border-radius: 8px;
+  color: var(--ds-wine);
+  background: #fffaf1;
+  font-size: 15px;
+  font-weight: 700;
+}
+.app-shell .person-profile-jump a:hover,
+.app-shell .person-profile-jump a:focus-visible {
+  background: #ead9ba;
+}
+.app-shell .person-profile-section {
+  border: 1px solid var(--ds-profile-border);
+  border-radius: var(--ds-radius);
+  padding: clamp(18px,2vw,28px);
+  background: #fff;
+  box-shadow: 0 6px 22px #36231d0b;
+  scroll-margin-top: 110px;
+}
+.app-shell .person-profile-section-heading h2 {
+  font: 700 clamp(21px,2vw,27px)/1.25 var(--ds-serif);
+  color: var(--ds-ink);
+}
+.app-shell .person-profile-section-heading .eyebrow { color: var(--ds-wine); }
+.app-shell .person-info-grid dt {
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+.app-shell .person-info-grid dd {
+  color: var(--ds-ink);
+  font-size: max(16px, .9rem);
+  line-height: 1.6;
+}
+.app-shell .person-biography {
+  color: #4f4034;
+  font-size: max(16px, .9rem);
+  line-height: 1.75;
+}
+.app-shell .person-relation-card {
+  background: #fffaf3;
+  border: 1px solid #e0cfb5;
+  border-radius: 10px;
+}
+.app-shell .person-relation-label { color: #785337; }
+.app-shell .person-relation-link,
+.app-shell .person-relation-link strong { color: var(--ds-ink); }
+.app-shell .person-children-heading h3 {
+  color: var(--ds-ink);
+  font-size: 16px;
+}
+:where(.public-site,.person-profile-page) :is(button,a,input,textarea,select):focus-visible {
+  outline: 3px solid #a35c34;
+  outline-offset: 3px;
+}
+@media (max-width:900px) {
+  .public-site .public-hero-home {
+    grid-template-columns: minmax(0,1fr);
+    min-height: 0;
+  }
+  .public-site .public-hero-emblem { display: none; }
+  .public-site .public-explore-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@media (max-width:800px) {
+  .public-site .public-content {
+    width: 100%;
+    padding: 16px 12px 48px !important;
+  }
+  .public-site .public-hero-home {
+    padding: 26px 22px;
+    border-radius: 13px;
+    gap: 0;
+    background: linear-gradient(132deg,#ecdbc0,#fff8eb);
+  }
+  .public-site .public-hero-home h1 {
+    font-size: clamp(31px,8vw,43px);
+    line-height: 1.18;
+    margin-top: 10px;
+  }
+  .public-site .public-hero-home .public-hero-description {
+    font-size: clamp(16px, .95rem, 30px);
+    line-height: 1.6;
+  }
+  .public-site .public-hero-home .public-hero-family {
+    font-size: 16px;
+  }
+  .public-site .public-hero-home .public-hero-actions {
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .public-site .public-hero-home .public-hero-actions > .button {
+    padding: 11px 13px;
+    font-size: 15px;
+  }
+  .public-site .public-intro { margin: 38px auto 30px; }
+  .public-site .public-explore { margin: 0 0 30px; }
+  .public-site .public-explore-grid { gap: 10px; }
+  .public-site .public-explore-card {
+    min-height: 142px;
+    padding: 16px 13px;
+    gap: 5px;
+  }
+  .public-site .public-explore-card strong { font-size: clamp(17px, 1rem, 32px); }
+  .public-site .public-explore-card .public-explore-arrow { top: 12px; right: 12px; }
+  .public-site .public-feature-card { padding: 20px; }
+  .public-site .public-join-banner { gap: 14px; }
+  .app-shell .person-profile-hero { padding: 18px; }
+  .app-shell .person-profile-avatar { border-radius: 50%; }
+}
+@media (max-width:520px) {
+  .public-site .public-hero-home h1 { font-size: clamp(30px,8.6vw,37px); }
+  .public-site .public-hero-home .public-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .public-site .public-hero-home .public-hero-actions > .button {
+    width: 100%;
+  }
+  .public-site .public-explore-card > span:not(.heritage-icon):not(.public-explore-arrow) {
+    font-size: max(13px, .8rem);
+  }
+  .public-site .public-join-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .public-site .public-join-banner > .button.primary { width: 100%; }
+  .app-shell .person-profile-jump {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+  .app-shell .person-profile-jump a {
+    min-width: 0;
+    padding: 9px 4px;
+    font-size: 14px;
+  }
+}
+/* Restore readable foreground when the existing high-contrast mode
+   replaces the hero's cream background with a solid dark one. */
+html[data-contrast=true] .public-site .public-hero-home :is(h1,p,.eyebrow) {
+  color: #fff !important;
+}
+html[data-contrast=true] .public-site .public-hero-home .public-outline {
+  color: #271411 !important;
+  background: #fff !important;
+}
+html[data-contrast=true] .public-site .public-hero-home .public-hero-primary {
+  color: #fff !important;
+  background: #70251d !important;
+  border-color: #fff !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .public-site .public-explore-card { transition: none; }
+}
+@media print {
+  .public-site .public-hero-emblem { display:none; }
+  .app-shell .person-profile-jump { display:none; }
+}

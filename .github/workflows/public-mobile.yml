@@ -1,7 +1,7 @@
 name: Public mobile verification
 on:
   push:
-    branches: [main, fix/public-mobile-header-contrast]
+    branches: [main, fix/public-mobile-header-contrast, feature/di-san-viet-a]
     paths: ['apps/web/**', 'cloudflare/**', 'scripts/public-mobile-*.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/public-mobile.yml']
   workflow_dispatch:
 permissions:
@@ -69,7 +69,7 @@ jobs:
                 const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
                 await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
                 await page.goto(origin);await page.locator('.public-join-banner').waitFor();await page.evaluate(()=>document.fonts.ready);
-                const measure=await page.evaluate(()=>{const t=document.querySelector('.public-nav summary').getBoundingClientRect(),a=document.querySelector('.public-auth-actions>.public-login').getBoundingClientRect(),j=document.querySelector('.public-auth-actions>.button.primary').getBoundingClientRect(),b=getComputedStyle(document.querySelector('.public-join-banner>.button'));return {settingsWidth:t.width,settingsHeight:t.height,settingsRight:t.right,loginTop:a.top,joinTop:j.top,pageWidth:document.documentElement.scrollWidth,color:b.color,background:b.backgroundColor};});
+                const measure=await page.evaluate(()=>{const t=document.querySelector('.public-nav summary').getBoundingClientRect(),a=document.querySelector('.public-account-actions>.public-login').getBoundingClientRect(),j=document.querySelector('.public-account-actions>.button.primary').getBoundingClientRect(),b=getComputedStyle(document.querySelector('.public-join-banner>.button'));return {settingsWidth:t.width,settingsHeight:t.height,settingsRight:t.right,loginTop:a.top,joinTop:j.top,pageWidth:document.documentElement.scrollWidth,color:b.color,background:b.backgroundColor};});
                 assert.ok(measure.settingsWidth>=43.5&&measure.settingsHeight>=43.5&&measure.settingsRight<=390);
                 assert.ok(Math.abs(measure.loginTop-measure.joinTop)<3,'Login and join must occupy one row');
                 assert.ok(measure.pageWidth<=391);assert.equal(measure.color,'rgb(255, 255, 255)');assert.equal(measure.background,'rgb(124, 45, 40)');
