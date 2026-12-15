@@ -7,6 +7,7 @@ import { familyRelationsV2 } from './experimental/relationships-v2-view.mjs';
 // Bulk safety integration v1
 import { bulkPeople } from './safety-bulk.mjs';
 import { gedcomOperation } from './gedcom-import.mjs';
+import { listDuplicateReviews, reviewDuplicatePair } from './duplicates-review.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
 import { reviewGenealogy, parentIdsOf } from '../apps/web/src/data-quality.mjs';
 import { SafetyError, fail, sha256, ensureSafetyBase, initializeSafety, monitoringReady, siteSnapshot, validateArchive, restoreStatements, checkpointStatements, contextOps, endContext, audit, revisionGuard, personGuard, CONTENT, PRESERVED, MAX_ARCHIVE, columns, assertV2RestoreCompatibility } from './safety-store.mjs';
@@ -108,6 +109,14 @@ export default {async fetch(req,env,ctx){
     return json(await gedcomOperation(db,user,await body(req,500000),{
       preview:p.endsWith('/preview'),allowV2:v2Allowed
     }),p.endsWith('/preview')?200:201);
+  }
+  if(p==='/api/admin/safety/duplicates/reviews'){
+    if(m!=='GET')fail('Chỉ hỗ trợ GET.',405);
+    return json(await listDuplicateReviews(db));
+  }
+  if(p==='/api/admin/safety/duplicates/review'){
+    if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);
+    return json(await reviewDuplicatePair(db,user,await body(req,2400)));
   }
   if(familyLinks)return json(await familyRelationsV2(db,{isAdmin:user.role==='admin'}));
   if(family){const original=await previous.fetch(req,env,ctx);if(!original.ok)return original;const data=await original.json(),rows=await rowsOf(db),meta=new Map(rows.map(r=>[r.id,r]));return json({...data,people:data.people.filter(p=>!meta.get(p.id)?.is_trashed).map(p=>({...p,recordVersion:meta.get(p.id)?.record_version||0})),archivedCount:rows.filter(r=>r.is_trashed).length});}

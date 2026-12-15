@@ -1,0 +1,23 @@
+# Rà soát hồ sơ nghi trùng – không tự gộp
+
+Đăng nhập tài khoản quản trị, mở **An toàn dữ liệu → Hồ sơ nghi trùng**.
+
+## Chức năng
+
+- Quét các hồ sơ hoạt động mà tài khoản quản trị được phép xem; chuẩn hóa dấu tiếng Việt, họ tên và năm sinh để tạo **danh sách nghi trùng cần kiểm chứng**.
+- Ưu tiên cao khi trùng họ tên + năm sinh; khi thiếu năm sinh hoặc có chung cha/mẹ, đưa vào danh sách xem xét với lý do rõ ràng. Người cùng tên nhưng khác năm sinh và không có liên kết cha/mẹ được giữ riêng để tránh nhập nhằng nhiều đời.
+- Mỗi cặp có nút **Mở hồ sơ** ở từng người, lịch sử kết luận, ô ghi chứng cứ và các quyết định: *Cần chứng cứ*, *Xác nhận không trùng*, *Mở rà soát lại*. Có bộ lọc và tải CSV để đối chiếu nội bộ.
+- Các quyết định được lưu vào nhật ký an toàn hiện có, có người thực hiện, thời gian, ghi chú và phiên bản của cả hai hồ sơ. Dữ liệu thay đổi trong lúc xem xét sẽ bị máy chủ từ chối; lần rà soát cũ hiển thị cảnh báo nếu một hồ sơ đã đổi.
+- **Không tự sửa, xóa, gộp hồ sơ, chuyển quan hệ, đổi mã người, thay người dùng hoặc cập nhật ảnh.** Không có hành động gộp thiếu bản sao và kế hoạch hoàn tác.
+- Chỉ quản trị viên đã đăng nhập được xem/ghi các quyết định. API: GET /api/admin/safety/duplicates/reviews và POST /api/admin/safety/duplicates/review. Có kiểm tra Origin, quyền, phiên bản và audit.
+- Để giữ ứng dụng phản hồi nhanh, tối đa 500 cặp được đề xuất mỗi lần. Nếu vượt, giao diện báo giới hạn thay vì coi như đã quét đủ. Danh sách hồ sơ trong thùng rác không nằm trong bản quét giao diện.
+
+## Nghiệm thu
+
+- node --test apps/web/src/duplicates.test.mjs: độ ưu tiên, phân biệt hai người khác đời, dấu tiếng Việt, giới hạn 500, không chỉnh sửa hồ sơ.
+- node --test cloudflare/safety.test.mjs: guest/member bị chặn, CSRF, lưu ghi chú theo phiên bản, không sửa nội dung/tài khoản, từ chối bản xem trước lỗi thời và lưu nhật ký.
+- node scripts/focused-tree-browser-test.mjs: giao diện Chromium/WebKit, phản hồi desktop/mobile, tab An toàn dữ liệu và danh sách nghi trùng.
+
+## Công việc còn mở
+
+Đợt này đã hoàn thành **phát hiện và đối chiếu nghi trùng có nhật ký**, **chưa có chức năng gộp hồ sơ thật**. Một hồ sơ có thể xuất hiện ở nhiều nhóm cha mẹ/phối ngẫu v2, ảnh, bài viết, sự kiện hoặc dữ liệu ghi chú, vì vậy gộp tự động có thể làm mất tài liệu nguồn. Trước khi cung cấp hành động gộp phải có xem trước tất cả tham chiếu, ảnh hưởng quyền riêng tư, phiên bản dữ liệu, checkpoint độc lập và đường hoàn tác đã kiểm thử. Không xem các gợi ý dựa trên tên/năm sinh là bằng chứng cùng danh tính.

@@ -193,6 +193,43 @@ test('safety platform integration',async t=>{
   assert.equal((await okay(await request(target,'POST',{plan}))).canImport,false,'no blind retry');
   assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
  });
+ await t.test('duplicate review uses admin-only audited decisions without ever merging identities',async()=>{
+  const a='/api/admin/safety/duplicates/reviews',b='/api/admin/safety/duplicates/review';
+  const member=await syntheticCookie('duplicate-review-member','member');
+  assert.equal((await request(a,'GET',undefined,{cookie:''})).status,401);
+  assert.equal((await request(a,'GET',undefined,{cookie:member})).status,403);
+  const records=sqlite.prepare("SELECT p.id,v.version FROM people p JOIN safety_person_versions v ON v.person_id=p.id LEFT JOIN safety_trash t ON t.person_id=p.id WHERE t.person_id IS NULL ORDER BY p.id LIMIT 2").all();
+  assert.equal(records.length,2);
+  const [first,second]=records;
+  const body={firstId:first.id,secondId:second.id,recordVersions:{
+   [first.id]:first.version,[second.id]:second.version
+  },decision:'needs_evidence',note:'Need to compare verified ancestor sources'};
+  assert.equal((await request(b,'POST',body,{cookie:''})).status,401);
+  assert.equal((await request(b,'POST',body,{cookie:member})).status,403);
+  assert.equal((await request(b,'POST',body,{origin:'https://foreign.test'})).status,403);
+  assert.equal((await request(b,'POST',{...body,note:'bad'})).status,400);
+  const users=rows('users'),people=rows('people'),sessions=rows('sessions');
+  const result=await okay(await request(b,'POST',body));
+  assert.equal(result.recorded,true);assert.equal(result.recordsUnchanged,true);
+  assert.deepEqual(rows('people'),people);assert.deepEqual(rows('users'),users);
+  assert.deepEqual(rows('sessions'),sessions);
+  const list=await okay(await request(a));
+  assert.equal(list.items.find(x=>x.id===result.id).decision,'needs_evidence');
+  assert.equal((await request(b,'POST',{...body,recordVersions:{[first.id]:-1,
+    [second.id]:second.version}})).status,409);
+  const changed=await person(first.id);
+  await okay(await request('/api/people/'+first.id,'PATCH',{
+   bio:'Checked during duplicate review',recordVersion:changed.recordVersion}));
+  assert.equal((await request(b,'POST',body)).status,409,'stale decision rejected');
+  const updated=await person(first.id),current={...body,
+   recordVersions:{[first.id]:updated.recordVersion,[second.id]:second.version},
+   decision:'not_duplicate',note:'Different family archive citations and birth records'};
+  await okay(await request(b,'POST',current));
+  assert.equal((await okay(await request(a))).items.find(x=>x.id===result.id).decision,
+   'not_duplicate');
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM safety_events WHERE kind='duplicate-review'").get().n,2);
+  assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
+ });
  await t.test('staging v2 routes keep admin, origin, audit and real records safe',async()=>{
   const original=rows('people'),stageOrigin='https://giapha-hotran-staging.example.test';
   const stageEnv={...env,APP_ENV:'staging',RELATIONSHIP_V2_STAGE:'enabled',RELATIONSHIP_V2_STAGING_ORIGIN:stageOrigin};

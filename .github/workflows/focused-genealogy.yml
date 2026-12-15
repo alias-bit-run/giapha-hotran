@@ -7,6 +7,10 @@ on:
       - 'apps/web/src/family-network*'
       - 'apps/web/src/family-book*'
       - 'apps/web/src/gedcom-import*'
+      - 'apps/web/src/duplicates*'
+      - 'apps/web/src/DuplicateReviewPanel.jsx'
+      - 'apps/web/src/SafetyCenter.jsx'
+      - 'cloudflare/duplicates-review.mjs'
       - 'apps/web/src/GedcomImportPanel.jsx'
       - 'cloudflare/gedcom-import.mjs'
       - 'apps/web/src/WholeFamilyNetwork.jsx'
@@ -27,6 +31,10 @@ on:
       - 'apps/web/src/family-network*'
       - 'apps/web/src/family-book*'
       - 'apps/web/src/gedcom-import*'
+      - 'apps/web/src/duplicates*'
+      - 'apps/web/src/DuplicateReviewPanel.jsx'
+      - 'apps/web/src/SafetyCenter.jsx'
+      - 'cloudflare/duplicates-review.mjs'
       - 'apps/web/src/GedcomImportPanel.jsx'
       - 'cloudflare/gedcom-import.mjs'
       - 'apps/web/src/WholeFamilyNetwork.jsx'
@@ -62,6 +70,7 @@ jobs:
           node --test apps/web/src/family-network.test.mjs
           node --test apps/web/src/family-book.test.mjs
           node --test apps/web/src/gedcom-import.test.mjs
+          node --test apps/web/src/duplicates.test.mjs
           node --test cloudflare/experimental/relationships-v2-view.test.mjs
       - name: Test member permissions, archived people and regression
         run: |
