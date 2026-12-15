@@ -36,7 +36,7 @@ export function findDuplicateProfiles(people=[],{limit=500}={}){
  const result=[];
  let truncated=false;
  const cap=Math.min(2000,Math.max(10,Number.isInteger(limit)?limit:500));
- for(const group of byName.values()){
+ scan: for(const group of byName.values()){
   if(group.length<2)continue;
   for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++){
    const a=group[i],b=group[j],ya=year(a.birth),yb=year(b.birth);
@@ -54,7 +54,7 @@ export function findDuplicateProfiles(people=[],{limit=500}={}){
    if(ya&&yb&&ya!==yb&&shared.length)reasons.push('Năm sinh khác nhau; phải kiểm tra nguồn');
    const grade=knownSame?'high':shared.length?'medium':'low';
    result.push({id:duplicatePairId(a.id,b.id),first:a,second:b,grade,reasons});
-   if(result.length>=cap){truncated=true;break;}
+   if(result.length>=cap){truncated=true;break scan;}
   }
   if(truncated)break;
  }
