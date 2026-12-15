@@ -106,7 +106,7 @@ test('free-text is escaped against GEDCOM line and pointer injection',()=>{
  assert.ok(text.includes('@@X@@'));
  assert.ok(text.includes('@@I77@@'));
  assert.ok(!text.includes('\n0 @X@ FAM'));
- assert.ok(text.split('\r\n').every(line=>line.trim().length>0));
+ assert.ok(text.slice(0,-2).split('\r\n').every(line=>line.trim().length>0));
 });
 test('canonical IDs and stable order produce deterministic UTF-8 export for same input',()=>{
  const a=buildGedcom(people,v2,{includeLiving:true});
