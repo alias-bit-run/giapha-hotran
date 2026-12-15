@@ -114,7 +114,7 @@ export async function reviewRelationshipV2(db,actor,body){
  return {saved:true,type:body.type,id,verification:state,revision:version+1};
 }
 
-export async function proposeStagingRelationshipV2(db,actor,body) {
+export async function proposeStagingRelationshipV2(db,actor,body,{authorizedDemo=false}={}) {
  const type=body?.type;
  if(!['partnership','parent_set'].includes(type))throw Error('INVALID_PROPOSAL');
  // Limit user-supplied fields; never accept source IDs, verification or actor.
@@ -123,7 +123,7 @@ export async function proposeStagingRelationshipV2(db,actor,body) {
   ?{...common,personA:body?.personA,personB:body?.personB}
   :{...common,childId:body?.childId,parentA:body?.parentA,parentB:body?.parentB||null,kind:body?.kind};
  try {
-  return await proposeV2(db,proposal,{environment:'isolated-staging',actorId:actor.id});
+  return await proposeV2(db,proposal,{environment:authorizedDemo?'authorized-demo':'isolated-staging',approvedTestData:authorizedDemo,actorId:actor.id});
  } catch(e) {
   if(String(e).includes('UNIQUE constraint'))throw Error('DUPLICATE_RELATIONSHIP');
   if(String(e).startsWith('Error: BLOCK:'))throw Error('INVALID_PROPOSAL');
