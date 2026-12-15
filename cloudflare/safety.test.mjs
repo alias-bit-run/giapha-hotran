@@ -142,6 +142,57 @@ test('safety platform integration',async t=>{
  await t.test('snapshot chunks preserve emoji and multibyte text',async()=>{
   queryCount=0;const sample={format:'test',sha256:'test',data:{text:'đ🌳'.repeat(450000)}};const id='unicode-checkpoint';await DB.batch(checkpointStatements(DB,sample,{name:'Test'},id));const joined=sqlite.prepare('SELECT payload FROM safety_restore_chunks WHERE point_id=? ORDER BY part').all(id).map(r=>r.payload).join('');assert.deepEqual(JSON.parse(joined),sample);
  });
+ await t.test('GEDCOM privacy, duplicate blocks and atomic simple-family import',async()=>{
+  const plan={people:[
+   {ref:'@G1@',name:'GEDCOM Unique Father Test',gender:'male',birth:'1890',death:'1960',generation:1},
+   {ref:'@G2@',name:'GEDCOM Unique Mother Test',gender:'female',birth:'1892',death:'1970',generation:1},
+   {ref:'@G3@',name:'GEDCOM Unique Child Test',gender:'male',birth:'1920',death:'1990',generation:2}
+  ],relationships:[
+   {type:'partnership',personA:'@G1@',personB:'@G2@'},
+   {type:'parent_set',childId:'@G3@',parentA:'@G1@',parentB:'@G2@',kind:'biological'}
+  ]};
+  const target='/api/admin/safety/gedcom/preview',submit='/api/admin/safety/gedcom/import';
+  const member=await syntheticCookie('gedcom-member','member'),forced=await syntheticCookie('gedcom-forced','admin',true);
+  for(const path of [target,submit]){
+   assert.equal((await request(path,'POST',{plan},{cookie:''})).status,401);
+   assert.equal((await request(path,'POST',{plan},{cookie:member})).status,403);
+   assert.equal((await request(path,'POST',{plan},{cookie:forced})).status,403);
+   assert.equal((await request(path,'POST',{plan},{origin:'https://wrong.test'})).status,403);
+  }
+  assert.equal((await request(target,'GET')).status,405);
+  const initial=rows('people'),users=rows('users'),sessions=rows('sessions');
+  const p=await okay(await request(target,'POST',{plan}));
+  assert.equal(p.canImport,true);assert.equal(p.v2Ready,false);
+  assert.deepEqual(rows('people'),initial,'preview must not write');
+  const duplicateRow=sqlite.prepare('SELECT id,name,birth FROM people LIMIT 1').get();
+  const dupe={people:[{...plan.people[0],name:duplicateRow.name,birth:duplicateRow.birth}],relationships:[]};
+  const d=await okay(await request(target,'POST',{plan:dupe}));
+  assert.equal(d.canImport,false);
+  assert.ok(d.duplicates.length);
+  assert.equal((await request(submit,'POST',{plan:dupe,revision:d.revision,
+   fingerprint:d.fingerprint,confirm:'IMPORT GEDCOM'})).status,409);
+  assert.equal((await request(submit,'POST',{plan,revision:p.revision,
+   fingerprint:p.fingerprint,confirm:'WRONG'})).status,409);
+  const external=await okay(await request('/api/people','POST',
+   {name:'Intervening GEDCOM Revision',gender:'male',generation:1,spouseId:'',parentIds:[]}),201);
+  assert.equal((await request(submit,'POST',{plan,revision:p.revision,
+   fingerprint:p.fingerprint,confirm:'IMPORT GEDCOM'})).status,409,'stale preview blocked');
+  const fresh=await okay(await request(target,'POST',{plan}));
+  const imported=await okay(await request(submit,'POST',{plan,revision:fresh.revision,
+   fingerprint:fresh.fingerprint,confirm:'IMPORT GEDCOM'}),201);
+  assert.equal(imported.imported,3);assert.equal(imported.relationships,2);
+  assert.equal(imported.accountsPreserved,true);
+  const family=sqlite.prepare("SELECT * FROM people WHERE name LIKE 'GEDCOM Unique % Test'").all();
+  assert.equal(family.length,3);
+  const get=name=>family.find(p=>p.name===name);
+  const dad=get(plan.people[0].name),mom=get(plan.people[1].name),child=get(plan.people[2].name);
+  assert.equal(dad.spouse_id,mom.id);assert.equal(mom.spouse_id,dad.id);
+  assert.deepEqual(new Set(JSON.parse(child.parent_ids)),new Set([dad.id,mom.id]));
+  assert.deepEqual(rows('people').filter(p=>initial.some(x=>x.id===p.id)),initial);
+  assert.deepEqual(rows('users'),users);assert.deepEqual(rows('sessions'),sessions);
+  assert.equal((await okay(await request(target,'POST',{plan}))).canImport,false,'no blind retry');
+  assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
+ });
  await t.test('staging v2 routes keep admin, origin, audit and real records safe',async()=>{
   const original=rows('people'),stageOrigin='https://giapha-hotran-staging.example.test';
   const stageEnv={...env,APP_ENV:'staging',RELATIONSHIP_V2_STAGE:'enabled',RELATIONSHIP_V2_STAGING_ORIGIN:stageOrigin};

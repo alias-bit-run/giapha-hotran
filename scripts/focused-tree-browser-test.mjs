@@ -26,6 +26,17 @@ try{
  assert.equal(bootstrapResponse.status,200,await bootstrapResponse.clone().text());
  const session=/family_session=([^;]+)/.exec(bootstrapResponse.headers.get('set-cookie'))?.[1];
  assert.ok(session,'session cookie missing');
+ // GEDCOM import uses the existing safety revision guard; initialize its
+ // additive triggers before browser tests, never mutate production D1.
+ let safetyReady=false;
+ for(let i=0;i<18;i++){
+  const r=await fetch(origin+'/api/admin/safety/init',{method:'POST',headers:{
+   Origin:origin,'Content-Type':'application/json',Cookie:'family_session='+session},body:'{}'});
+  assert.equal(r.status,200,await r.clone().text());
+  if((await r.json()).ready){safetyReady=true;break;}
+ }
+ assert.ok(safetyReady,'safety revision triggers not initialized');
+
  for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const browser=await engine.launch();
   try{
@@ -111,6 +122,34 @@ try{
     const overflow=await page.locator('.fft-panel').evaluate(el=>({scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}));
     assert.ok(overflow.scrollWidth<=overflow.clientWidth+3,'focused graph overflow '+width+': '+JSON.stringify(overflow));
     report.push({browser:name,width,focusRestored:true,overflow});
+    if(width===1440){
+      const adminMenu=page.locator('#family-navigation');
+      await adminMenu.getByRole('button',{name:/Nhập \/ xuất dữ liệu/}).click();
+      await page.getByRole('heading',{name:'GEDCOM – xem trước, đối chiếu và xác nhận'}).waitFor();
+      const uniqueName='CI GEDCOM Browser '+name+' '+width;
+      const upload=['0 HEAD','1 SOUR TEST','1 CHAR UTF-8','0 @I1@ INDI',
+       '1 NAME '+uniqueName,'1 SEX M','1 BIRT','2 DATE 1980','0 TRLR'].join('\r\n')+'\r\n';
+      await page.locator('.gedimport input[type=file]').setInputFiles({
+       name:'ci-import.ged',mimeType:'text/plain',buffer:Buffer.from(upload,'utf8')
+      });
+      await page.locator('.gedimport-preview').waitFor();
+      assert.ok((await page.locator('.gedimport-preview').innerText()).includes(uniqueName));
+      assert.ok(await page.getByRole('button',{name:/Xác nhận nhập 1 hồ sơ/}).isDisabled());
+      await page.locator('.gedimport-confirm input[type=checkbox]').check();
+      page.once('dialog',dialog=>dialog.accept());
+      await page.getByRole('button',{name:/Xác nhận nhập 1 hồ sơ/}).click();
+      await page.locator('.gedimport-success').waitFor();
+      const updated=await page.evaluate(()=>fetch('/api/family').then(r=>r.json()));
+      assert.equal(updated.people.filter(p=>p.name===uniqueName).length,1,'browser GEDCOM import must be atomic');
+      await page.locator('.gedimport input[type=file]').setInputFiles({
+       name:'ci-import.ged',mimeType:'text/plain',buffer:Buffer.from(upload,'utf8')
+      });
+      await page.locator('.gedimport-preview').waitFor();
+      assert.ok(await page.getByRole('button',{name:/Xác nhận nhập 1 hồ sơ/}).isDisabled(),
+       'duplicate must not be importable');
+      await page.screenshot({path:evidence+'/gedcom-'+name+'-'+width+'.png',fullPage:true,animations:'disabled'});
+      report.push({browser:name,width,gedcomImport:true,duplicateBlocked:true});
+    }
     await context.close();
    }
   }finally{await browser.close();}
