@@ -1,6 +1,7 @@
 /* Safety overlay: existing authentication, contact, posts and event routes remain intact. */
 import previous from './contact-worker.mjs';
 import { mapPerson } from './maps.mjs';
+import { stagingV2Enabled, relationshipSchemaReady, listRelationshipV2, planStagingImport, proposeStagingRelationshipV2, reviewRelationshipV2, personRelationshipsV2 } from './experimental/relationships-v2-api.mjs';
 // Bulk safety integration v1
 import { bulkPeople } from './safety-bulk.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
@@ -114,7 +115,37 @@ export default {async fetch(req,env,ctx){
   if(p==='/api/admin/safety/init'&&m==='POST')return json(await initializeSafety(db));
   if(p==='/api/admin/safety/status'&&m==='GET'){
    const rows=await rowsOf(db),events=(await db.prepare('SELECT id,kind,created_at,actor_name,details FROM safety_events ORDER BY created_at DESC,id DESC LIMIT 20').all()).results,points=(await db.prepare('SELECT * FROM safety_restore_points ORDER BY created_at DESC,id DESC LIMIT 3').all()).results;
-   return json({ready:await monitoringReady(db),edition:'safety-v1',activePeople:rows.filter(r=>!r.is_trashed).length,archivedPeople:rows.filter(r=>r.is_trashed).length,events,restorePoints:points,automaticOffsiteBackup:false,externalStaging:false,twoFactorEnabled:false,archiveLimit:MAX_ARCHIVE,restorePreserves:PRESERVED});
+   return json({ready:await monitoringReady(db),edition:'safety-v1',activePeople:rows.filter(r=>!r.is_trashed).length,archivedPeople:rows.filter(r=>r.is_trashed).length,events,restorePoints:points,automaticOffsiteBackup:false,externalStaging:false,twoFactorEnabled:false,relationshipV2Stage:stagingV2Enabled(env,url.origin),relationshipV2Ready:stagingV2Enabled(env,url.origin)&&await relationshipSchemaReady(db)&&await monitoringReady(db),archiveLimit:MAX_ARCHIVE,restorePreserves:PRESERVED});
+  }
+  const v2Person=p.match(/^\/api\/admin\/safety\/relationships\/person\/([^/]+)$/);
+  if(p==='/api/admin/safety/relationships'||p==='/api/admin/safety/relationships/preview'||p==='/api/admin/safety/relationships/review'||v2Person){
+   // This endpoint must never accept production traffic, even if an attacker
+   // guesses the path or experimental D1 tables were accidentally created.
+   if(!stagingV2Enabled(env,url.origin))fail('Chức năng quan hệ v2 chỉ mở trên staging độc lập.',404);
+   if(!await relationshipSchemaReady(db)||!await monitoringReady(db))
+    fail('Staging chưa hoàn tất cấu trúc quan hệ và kiểm tra sao lưu.',503);
+   if(v2Person&&m==='GET'){
+    try{return json(await personRelationshipsV2(db,idOf(decodeURIComponent(v2Person[1]))));}
+    catch(e){if(e.message==='NOT_FOUND')fail('Không tìm thấy thành viên.',404);if(e.message==='INVALID_PERSON')fail('Mã thành viên không hợp lệ.',400);throw e;}
+   }
+   if(p==='/api/admin/safety/relationships'&&m==='GET')
+    return json(await listRelationshipV2(db,{page:url.searchParams.get('page')}));
+   if(p==='/api/admin/safety/relationships/preview'&&m==='GET')
+    return json(await planStagingImport(db));
+   if(p==='/api/admin/safety/relationships'&&m==='POST'){
+    try{return json(await proposeStagingRelationshipV2(db,user,await body(req,5000)),201);}
+    catch(e){if(e.message==='DUPLICATE_RELATIONSHIP')fail('Quan hệ này đã có trong dữ liệu.',409);
+     if(e.message==='INVALID_PROPOSAL')fail('Đề xuất quan hệ chưa hợp lệ; cần kiểm tra hồ sơ, nguồn xác minh và liên kết.',400);
+     throw e;}
+   }
+   if(p==='/api/admin/safety/relationships/review'&&m==='POST'){
+    try{return json(await reviewRelationshipV2(db,user,await body(req,5000)));}
+    catch(e){if(e.message==='INVALID_REVIEW')fail('Thông tin xét duyệt hoặc nguồn xác minh không hợp lệ.',400);
+     if(e.message==='NOT_FOUND')fail('Không tìm thấy quan hệ.',404);
+     if(e.message==='STALE_REVIEW')fail('Quan hệ đã thay đổi. Hãy tải lại và xét duyệt từ phiên bản mới.',409);
+     throw e;}
+   }
+   fail('Phương thức quan hệ không được hỗ trợ.',405);
   }
   if(p==='/api/admin/safety/quality'&&m==='GET'){const rows=await rowsOf(db);return json(reviewGenealogy(rows,{deletedIds:rows.filter(r=>r.is_trashed).map(r=>r.id)}));}
   if(p==='/api/admin/safety/export'&&m==='POST'){
