@@ -92,7 +92,9 @@ export const revisionGuard=(db,revision,id)=>db.prepare('INSERT INTO safety_guar
 export const personGuard=(db,id,version,key)=>db.prepare('INSERT INTO safety_guards(id,ok) SELECT ?,CASE WHEN COALESCE((SELECT version FROM safety_person_versions WHERE person_id=?),0)=? THEN 1 ELSE 0 END').bind(key,id,version);
 export async function siteSnapshot(db,{origin='',contentOnly=false}={}) {
  const existing=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND substr(name,1,7)<>'sqlite_' AND substr(name,1,4)<>'_cf_'").all()).results.map(r=>r.name);
- const unknown=existing.filter(t=>!Object.hasOwn(columns,t)&&!INTERNAL.has(t));
+ const presentV2=V2_TABLES.filter(t=>existing.includes(t));
+  if(presentV2.length&&presentV2.length!==V2_TABLES.length)fail('Thiếu bảng quan hệ v2 trong cơ sở dữ liệu. Không xuất bản sao thiếu dữ liệu.',409);
+  const unknown=existing.filter(t=>!Object.hasOwn(columns,t)&&!INTERNAL.has(t));
  if(unknown.length)fail('Có bảng dữ liệu chưa được hỗ trợ trong bản sao an toàn: '+unknown.join(', ')+'. Không xuất bản sao thiếu dữ liệu.',409);
  const names=Object.keys(columns).filter(t=>existing.includes(t)&&(!contentOnly||CONTENT.includes(t)));
  const schema=(await db.prepare("SELECT m.name t,p.name c FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type='table'").all()).results;
@@ -113,6 +115,7 @@ export async function validateArchive(backup) {
  if(!legacy&&backup?.format!==FORMAT)fail('Không nhận dạng được bản sao gia phả.');
  const data=backup?.data;if(!data||Array.isArray(data)||typeof data!=='object')fail('Thiếu dữ liệu sao lưu.');
  const keys=Object.keys(data);if(keys.some(t=>!Object.hasOwn(columns,t)))fail('Bản sao có bảng dữ liệu không được phép.');
+  if(V2_CONTENT.some(t=>keys.includes(t))&&!V2_CONTENT.every(t=>keys.includes(t)))fail('Bản sao thiếu một phần quan hệ gia phả v2.');
  const required=['family_settings','people','events','posts','albums','album_media','media_payload'];
  if(required.some(t=>!Array.isArray(data[t]))||data.family_settings.length!==1)fail('Bản sao thiếu phần dữ liệu bắt buộc.');
  if(!legacy&&(!Array.isArray(data.safety_trash)||backup.sha256!==await sha256(JSON.stringify(data))))fail('Mã kiểm tra toàn vẹn không khớp hoặc thiếu thùng rác.');
@@ -120,7 +123,7 @@ export async function validateArchive(backup) {
  for(const t of keys){const rows=data[t],cols=columns[t];if(!Array.isArray(rows)||(total+=rows.length)>50000)fail('Quá nhiều dòng trong bản sao.');ids[t]=new Set();const seq=new Set();
   for(const r of rows){if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).sort().join('|')!==cols.slice().sort().join('|'))fail('Cấu trúc bảng không hợp lệ: '+t);
    const key=r[cols[0]==='seq'?'id':cols[0]];if(typeof key!=='string'||!key||key.length>200||ids[t].has(key))fail('Khóa dữ liệu trùng hoặc không hợp lệ: '+t);ids[t].add(key);
-   for(const c of cols){const v=r[c];if(v===null&&t==='users'&&c==='last_login_at')continue;if(numeric.has(c)){if(!Number.isSafeInteger(v)||v<0)fail('Giá trị số không hợp lệ: '+t+'.'+c);}else if(typeof v!=='string'||v.includes('\u0000')||new TextEncoder().encode(v).length>1500000)fail('Giá trị không hợp lệ: '+t+'.'+c);}
+   for(const c of cols){const v=r[c];if(v===null&&((t==='users'&&c==='last_login_at')||(t==='genealogy_v2_parent_sets'&&c==='parent_b')))continue;if(numeric.has(c)){if(!Number.isSafeInteger(v)||v<0)fail('Giá trị số không hợp lệ: '+t+'.'+c);}else if(typeof v!=='string'||v.includes('\u0000')||new TextEncoder().encode(v).length>1500000)fail('Giá trị không hợp lệ: '+t+'.'+c);}
    if('seq' in r){if(r.seq<1||seq.has(r.seq))fail('Số thứ tự bị trùng.');seq.add(r.seq);}
   }
  }
