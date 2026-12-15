@@ -1,5 +1,5 @@
 /* Unified heritage tokens and component overrides. */
-:root{--app-font-family:"Segoe UI",Arial,sans-serif;--ink:#30251e;--gold:#a67c43;--wood:#321713;--muted:#756456;--line:#ded0bc;--paper:#f8f4eb}
+:root{--ink:#30251e;--gold:#a67c43;--wood:#321713;--muted:#756456;--line:#ded0bc;--paper:#f8f4eb}
 body,button,input,select,textarea{font-family:var(--app-font-family)}
 :where(.app-shell,.public-site) :is(h1,h2,h3,strong,small,button,label){font-family:var(--app-font-family)}
 .app-shell .page-heading h1,.public-site h1{font-size:1.67rem}.app-shell .card h2,.public-site h2{font-size:1.33rem}.card h3,.public-site h3{font-size:1.11rem}.public-list-row strong{font:600 1rem/1.4 var(--app-font-family)}
