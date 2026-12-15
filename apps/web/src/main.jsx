@@ -1869,7 +1869,7 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
   const preview = Boolean(onBack);
   const configuredSiteName = siteNameOverride || publicData?.siteName || publicData?.name || "Gia phả dòng họ";
   // The existing D1 records remain authoritative; remove only the legacy demo suffix from the public title.
-  const siteName = configuredSiteName.replace(/\\s*[-–—]\\s*Demo\\s*$/i, "").trim() || configuredSiteName;
+  const siteName = configuredSiteName.replace(/\s*[-–—]\s*Demo\s*$/i, "").trim() || configuredSiteName;
   const siteIntro = siteIntroOverride || publicData?.siteIntro || publicData?.description || "Gìn giữ cội nguồn, kết nối con cháu và tiếp nối những giá trị tốt đẹp qua nhiều thế hệ.";
   const activeTheme = theme || publicData?.theme;
   const themeColor = themes.find((item) => item.id === activeTheme)?.color || "#2b1114";
