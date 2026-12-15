@@ -61,3 +61,26 @@ CREATE TABLE IF NOT EXISTS genealogy_v2_change_log (
 );
 CREATE INDEX IF NOT EXISTS genealogy_v2_changes_entity
   ON genealogy_v2_change_log(entity_kind,entity_id,created_at);
+
+-- The audit log is created by triggers so INSERT OR IGNORE retries cannot
+-- create false "created" events for rows already present.
+CREATE TRIGGER IF NOT EXISTS genealogy_v2_audit_partnership_insert
+AFTER INSERT ON genealogy_v2_partnerships
+BEGIN
+  INSERT INTO genealogy_v2_change_log(id,entity_kind,entity_id,action,actor_id,created_at,before_json,after_json)
+  VALUES(lower(hex(randomblob(16))),'partnership',NEW.id,'propose',NEW.created_by,
+         strftime('%Y-%m-%dT%H:%M:%fZ','now'),'',
+         json_object('person_a',NEW.person_a,'person_b',NEW.person_b,
+                     'verification',NEW.verification,'source',NEW.source,
+                     'legacy_reference',NEW.legacy_reference));
+END;
+CREATE TRIGGER IF NOT EXISTS genealogy_v2_audit_parent_set_insert
+AFTER INSERT ON genealogy_v2_parent_sets
+BEGIN
+  INSERT INTO genealogy_v2_change_log(id,entity_kind,entity_id,action,actor_id,created_at,before_json,after_json)
+  VALUES(lower(hex(randomblob(16))),'parent_set',NEW.id,'propose',NEW.created_by,
+         strftime('%Y-%m-%dT%H:%M:%fZ','now'),'',
+         json_object('child_id',NEW.child_id,'parent_a',NEW.parent_a,'parent_b',NEW.parent_b,
+                     'kind',NEW.kind,'verification',NEW.verification,
+                     'source',NEW.source,'legacy_reference',NEW.legacy_reference));
+END;
