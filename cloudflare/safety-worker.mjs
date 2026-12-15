@@ -71,7 +71,7 @@ async function writePerson(db,user,id,b,creating=false,branchScope=null){
  if(creating)ops.push(db.prepare('INSERT INTO people(id,'+keys.join(',')+') VALUES(?,'+keys.map(()=>'?').join(',')+')').bind(id,...Object.values(f)));
  else ops.push(db.prepare('UPDATE people SET '+keys.map(k=>k+'=?').join(',')+' WHERE id=?').bind(...Object.values(f),id));
  if(old?.spouse_id&&old.spouse_id!==spouse)ops.push(db.prepare("UPDATE people SET spouse_id='' WHERE id=? AND spouse_id=?").bind(old.spouse_id,id));
- if(spouse&&byId.get(spouse).spouse_id!==id)ops.push(db.prepare('UPDATE people SET spouse_id=? WHERE id=?').bind(id,spouse));
+ if(!branchScope&&spouse&&byId.get(spouse).spouse_id!==id)ops.push(db.prepare('UPDATE people SET spouse_id=? WHERE id=?').bind(id,spouse));
  ops.push(db.prepare('INSERT INTO activity_logs(id,actor,action,created_at) VALUES(?,?,?,?)').bind(crypto.randomUUID(),user.name,(creating?'Thêm hồ sơ ':'Cập nhật hồ sơ ')+id,new Date().toISOString()),db.prepare('DELETE FROM safety_guards WHERE id=?').bind(guardId),...(permissionGuardId?[db.prepare('DELETE FROM safety_guards WHERE id=?').bind(permissionGuardId)]:[]),endContext(db));
  try{await db.batch(ops);}catch(e){if(String(e.message).includes('safety_guards')||String(e.message).includes('CHECK'))fail('Dữ liệu đã thay đổi đồng thời. Chưa ghi đè; hãy tải lại hồ sơ.',409);throw e;}
  return mapped(await db.prepare('SELECT p.*,v.version record_version FROM people p JOIN safety_person_versions v ON v.person_id=p.id WHERE p.id=?').bind(id).first());
