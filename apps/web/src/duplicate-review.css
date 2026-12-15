@@ -1,0 +1,37 @@
+.dupes-panel{min-width:0}
+.dupes-panel *{box-sizing:border-box}
+.dupes-header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between}
+.dupes-header h3{margin:0 0 6px;font-size:1.04rem}
+.dupes-header p,.dupes-footnote{font-size:.85rem;line-height:1.65;max-width:80ch;color:#695646}
+.dupes-summary{border:1px solid #d9c4a5;background:#fcf5eb;padding:10px 12px;border-radius:8px;font-size:.87rem}
+.dupes-toolbar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:16px 0}
+.dupes-toolbar label{display:grid;gap:6px;flex:1 1 160px;min-width:0;font-size:.83rem;font-weight:650}
+.dupes-toolbar input,.dupes-toolbar select,.dupes-actions textarea{display:block;max-width:100%;width:100%;min-height:42px;padding:9px 11px;border:1px solid #bda787;border-radius:8px;background:#fff;color:#392d21;font:inherit;font-size:.89rem}
+.dupes-list{display:grid;gap:12px}
+.dupes-pair{border:1px solid #dbc8ad;border-radius:10px;background:#fffefa;padding:13px;min-width:0}
+.dupes-pair-heading{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.83rem;margin-bottom:10px}
+.dupes-pair-heading small{font-size:.78rem}
+.dupes-grade{display:inline-flex;font-size:.74rem;font-weight:800;border-radius:50px;padding:4px 10px;white-space:nowrap}
+.dupes-high{color:#843c27;background:#fff0e5;border:1px solid #cf9b80}
+.dupes-medium{color:#775418;background:#fff7df;border:1px solid #d8bf75}
+.dupes-low{color:#495a65;background:#eff5f7;border:1px solid #a2b8c1}
+.dupes-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-bottom:12px}
+.dupes-person{border:1px solid #e3d9c7;padding:11px;border-radius:8px;min-width:0;display:grid;gap:5px}
+.dupes-person strong{overflow-wrap:anywhere;font-size:.9rem}
+.dupes-person small{font-size:.77rem;color:#79634e;line-height:1.5}
+.dupes-person .button{min-height:40px;justify-self:start}
+.dupes-pair>.button{min-height:42px}
+.dupes-actions{background:#faf5ee;padding:12px;border-radius:8px;margin-top:12px}
+.dupes-actions label{display:grid;gap:7px;font-size:.83rem;font-weight:650}
+.dupes-actions textarea{resize:vertical;min-height:70px}
+.dupes-action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dupes-action-row button{min-height:44px;white-space:normal}
+.dupes-reviewed,.dupes-stale{padding:10px;border-radius:7px;font-size:.82rem;line-height:1.55}
+.dupes-reviewed{background:#eaf5ea;border:1px solid #97b59c;color:#285d3d}
+.dupes-stale{background:#fff0de;border:1px solid #d7b181;color:#774c25}
+.dupes-error,.dupes-warning{padding:11px;font-size:.84rem;line-height:1.55;border-radius:8px;background:#fff1e9;border:1px solid #d6a48a;color:#7f402d}
+.dupes-empty{font-size:.86rem;color:#70604d}
+.dupes-pager{display:flex;gap:12px;align-items:center;justify-content:center;padding:15px 0;flex-wrap:wrap}
+.dupes-pager span{font-size:.83rem}
+.dupes-panel input:focus-visible,.dupes-panel select:focus-visible,.dupes-panel textarea:focus-visible,.dupes-panel button:focus-visible{outline:3px solid #996e3d;outline-offset:2px}
+@media(max-width:620px){.dupes-people{grid-template-columns:1fr}.dupes-panel .button{white-space:normal}.dupes-toolbar label{flex-basis:100%}}
