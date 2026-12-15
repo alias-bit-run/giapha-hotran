@@ -41,3 +41,11 @@ Sau khi kiểm tra máy chủ, quản trị viên có thể chuẩn bị bản s
 Bản xem trước đếm thành viên đang hoạt động được giao sửa theo chi ở cả hai hồ sơ hoặc chỉ một bên. Đổi hồ sơ giữ lại sẽ đảo hai nhóm riêng. Nếu thiếu bảng phân quyền, kết quả là chưa kiểm tra được. Phiên bản nội dung không bảo đảm quyền sửa còn nguyên, cần kiểm tra lại sau khi thay đổi phân quyền. Không suy ra chủ tài khoản từ họ tên.
 
 Máy chủ so sánh giá trị ảnh đã lưu khi cả hai bên có ảnh. Hai giá trị khác nhau có thể là hai bản mã hóa của cùng một ảnh. API chỉ trả cờ so sánh và số lượng theo nhóm, không trả dữ liệu ảnh hay mã tài khoản. Chưa rà soát liên kết trong nội dung tự do, tài liệu hay album. Không cấp quyền, chuyển ảnh hoặc hợp nhất hồ sơ.
+
+### Kiểm tra tệp đã lưu và diễn tập hoàn tác liên kết
+
+Trong cùng lần xem trước, sau khi tải tệp, chọn lại tệp và nhập mật khẩu mã hóa. Trình duyệt so sánh SHA-256 của toàn tệp với bản vừa tạo, giải mã và kiểm tra lại SHA-256 phần dữ liệu với biên nhận. Không gửi tệp hoặc mật khẩu giải mã lên máy chủ. Sau khi tải lại trang cần chuẩn bị bản mới cho quy trình này. Việc chọn lại tệp chưa chứng minh đã lưu ở nơi độc lập.
+
+Không có khóa người trực tiếp trong bài viết, album hay tệp liên hệ. Mỗi bên được đếm riêng theo tên hoặc mã trong tiêu đề, trích đoạn, nội dung bài, bài đóng góp, mô tả album và tên tệp. Các số này có thể trùng giữa hai người, không cộng để tính số tài liệu duy nhất. Không đọc văn bản trong PDF, không dò biệt danh hay nhận diện khuôn mặt. So sánh riêng từng byte ảnh đại diện với ảnh album, ảnh bìa và ảnh liên hệ. Kết quả chỉ gồm số lượng.
+
+Nếu kiểm tra đồ thị đạt và không có cảnh báo, trình duyệt tạo bản sao các trường quan hệ, thử thay mã nguồn trong liên kết đến hồ sơ và quan hệ v2, từ chối trùng khóa hoặc tự liên kết. Trước khi đảo thay đổi, kiểm tra mọi dòng đã sửa với trạng thái dự kiến rồi so sánh toàn bộ tập liên kết sau hoàn tác. Không có dòng thay đổi được báo riêng. Không diễn tập chọn trường tiểu sử, chuyển quan hệ đi từ hồ sơ nguồn kiểu cũ, lưu trữ hồ sơ, sửa tài liệu hay ghi vào D1. Vẫn cần giao dịch gộp và nhật ký hoàn tác bền vững trước khi cho phép gộp thật.

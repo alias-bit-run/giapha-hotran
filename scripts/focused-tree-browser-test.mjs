@@ -13,6 +13,10 @@ const timeout=setTimeout(()=>{cleanup();process.exit(1);},240000);
 try{
  writeFileSync('.dev.vars','ADMIN_BOOTSTRAP_TOKEN='+bootstrap+'\n');
  execFileSync('npx',['--yes','wrangler@4','d1','execute','giapha-hotran-db','--local','--file=cloudflare/demo-d1.sql'],{stdio:'pipe',timeout:90000,maxBuffer:10000000,env:{...process.env,CI:'true'}});
+ const duplicateFixture=`INSERT INTO people(id,name,generation,parent_ids) VALUES
+  ('ci-keep','Trần CI Recovery',1,'[]'),('ci-source','Trần CI Recovery',1,'[]'),
+  ('ci-child','Trần CI Child',2,'["ci-source"]')`;
+ execFileSync('npx',['--yes','wrangler@4','d1','execute','giapha-hotran-db','--local','--command',duplicateFixture],{stdio:'pipe',timeout:30000,env:{...process.env,CI:'true'}});
  server=spawn('npx',['--yes','wrangler@4','dev','--local','--ip','127.0.0.1','--port','8808'],{detached:true,env:{...process.env,CI:'true'},stdio:['ignore','pipe','pipe']});
  log=createWriteStream(evidence+'/worker.log');server.stdout.pipe(log);server.stderr.pipe(log);
  let ready=false;
@@ -161,6 +165,32 @@ try{
       await page.screenshot({path:evidence+'/duplicate-review-'+name+'.png',
        fullPage:true,animations:'disabled'});
       report.push({browser:name,duplicateReview:true,duplicateOverflow});
+      const pair=page.locator('.dupes-pair').filter({hasText:'Trần CI Recovery'}).first();
+      await pair.getByRole('button',{name:'Rà soát cặp hồ sơ'}).click();
+      await pair.locator('summary').filter({hasText:'Xem trước ảnh hưởng'}).click();
+      await pair.getByLabel('Hồ sơ dự kiến giữ lại').selectOption('ci-keep');
+      await pair.getByRole('button',{name:'Kiểm tra tham chiếu trên máy chủ'}).click();
+      const panel=pair.locator('section[aria-label="Bản dự phòng trước hợp nhất"]');
+      const key='ci-local-recovery-test-only';
+      await panel.getByLabel('Mật khẩu quản trị').fill(password);
+      await panel.getByLabel('Mật khẩu mã hóa bản sao').fill(key);
+      await panel.getByLabel('Nhập lại mật khẩu mã hóa').fill(key);
+      const incomingBackup=page.waitForEvent('download');
+      await panel.getByRole('button',{name:'Tải bản dự phòng mã hóa'}).click();
+      const downloadedBackup=await incomingBackup;
+      assert.match(downloadedBackup.suggestedFilename(),/\.gpbackup$/);
+      const verify=panel.locator('section[aria-label="Kiểm tra bản sao đã lưu"]');
+      await verify.locator('input[type=file]').setInputFiles({
+       name:downloadedBackup.suggestedFilename(),mimeType:'application/octet-stream',
+       buffer:readFileSync(await downloadedBackup.path())
+      });
+      await verify.locator('input[type=password]').fill(key);
+      await verify.getByRole('button').click();
+      await verify.getByText(/Tệp khớp với bản đã tải/).waitFor();
+      await verify.getByText(/Đã thử chuyển và hoàn tác 1 dòng/).waitFor();
+      assert.deepEqual((await page.evaluate(()=>fetch('/api/family').then(r=>r.json()))).people,updated.people);
+      report.push({browser:name,encryptedBackupReadback:true,referenceUndo:true});
+
       await page.getByRole('button',{name:'Phân quyền chi họ'}).click();
       await page.getByRole('heading',{name:'Ủy quyền cập nhật theo chi họ'}).waitFor();
       await page.getByText(/chưa phải phân quyền bảo mật xem dữ liệu/).waitFor();

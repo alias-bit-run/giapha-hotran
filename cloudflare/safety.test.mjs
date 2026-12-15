@@ -116,6 +116,12 @@ test('safety platform integration',async t=>{
   const before=rows('people'),users=rows('users'),media=rows('album_media'),points=count('safety_restore_points');
   const result=await okay(await request(route,'POST',payload));
   assert.equal(result.receipt.revision,impact.revision);assert.equal(result.receipt.canMerge,false);
+  const {checkSavedBackup,fileDigest}=await import('../apps/web/src/duplicate-impact-recovery.mjs');
+  const file=new Blob([JSON.stringify(await encryptArchive(result.backup,archivePassword))]);
+  const digest=await fileDigest(await file.arrayBuffer());
+  const checked=await checkSavedBackup(file,archivePassword,{...result.receipt,digest},impact.graph);
+  assert.equal(checked.records.length,2);
+  assert.equal(checked.canMerge,false);
   assert.equal(result.receipt.downloadVerified,false);assert.equal(result.receipt.restorePreviewValidated,true);
   assert.equal(result.receipt.sha256,result.backup.sha256);
   assert.deepEqual(result.receipt.ids,[ids.keepId,ids.otherId]);
