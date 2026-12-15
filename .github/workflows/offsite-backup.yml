@@ -1,0 +1,67 @@
+name: Encrypted independent D1 offsite backup
+on:
+  schedule:
+    - cron: '17 20 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/offsite-backup.mjs'
+      - 'scripts/offsite-backup.test.mjs'
+      - 'scripts/run-offsite-backup.sh'
+      - '.github/workflows/offsite-backup.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/offsite-backup.mjs'
+      - 'scripts/offsite-backup.test.mjs'
+      - 'scripts/run-offsite-backup.sh'
+      - '.github/workflows/offsite-backup.yml'
+permissions:
+  contents: read
+concurrency:
+  group: offsite-d1-${ github.ref }
+  cancel-in-progress: false
+jobs:
+  crypto-unit-tests:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node --test scripts/offsite-backup.test.mjs
+          bash -n scripts/run-offsite-backup.sh
+          git diff --check
+  encrypted-offsite-export:
+    # Default safe/off. Enable this repository variable only after secrets,
+    # external bucket versioning, lifecycle, and an isolated restore drill.
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.OFFSITE_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    environment: offsite-backups
+    env:
+      CI: 'true'
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      OFFSITE_BACKUP_PASSPHRASE: ${{ secrets.OFFSITE_BACKUP_PASSPHRASE }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.OFFSITE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.OFFSITE_SECRET_ACCESS_KEY }}
+      OFFSITE_S3_ENDPOINT: ${{ vars.OFFSITE_S3_ENDPOINT }}
+      OFFSITE_S3_BUCKET: ${{ vars.OFFSITE_S3_BUCKET }}
+      OFFSITE_S3_REGION: ${{ vars.OFFSITE_S3_REGION }}
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Ensure encryption implementation passes regression checks
+        run: node --test scripts/offsite-backup.test.mjs
+      - name: Export D1, encrypt, store outside D1 and verify remote copy
+        run: bash scripts/run-offsite-backup.sh
