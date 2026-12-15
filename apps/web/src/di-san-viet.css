@@ -65,10 +65,20 @@
   background: radial-gradient(circle at 88% 18%, #fffaf0 0, transparent 39%),
               linear-gradient(128deg, #efe0c5, #faf6ee 72%);
   border: 1px solid #d7be91;
+  border-top: 4px solid var(--public-theme, #301519);
   border-radius: 18px;
   box-shadow: 0 16px 38px #36231d12;
 }
 .public-site .public-hero-home::after { content: none; }
+.public-site .public-hero-home::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(55%, 520px);
+  opacity: .13;
+  background: url("./assets/long-phung-relief.svg") center / contain no-repeat;
+  pointer-events: none;
+}
 .public-site .public-hero-copy {
   position: relative;
   z-index: 1;
@@ -497,6 +507,20 @@
     padding: 9px 4px;
     font-size: 14px;
   }
+}
+/* Restore readable foreground when the existing high-contrast mode
+   replaces the hero's cream background with a solid dark one. */
+html[data-contrast=true] .public-site .public-hero-home :is(h1,p,.eyebrow) {
+  color: #fff !important;
+}
+html[data-contrast=true] .public-site .public-hero-home .public-outline {
+  color: #271411 !important;
+  background: #fff !important;
+}
+html[data-contrast=true] .public-site .public-hero-home .public-hero-primary {
+  color: #fff !important;
+  background: #70251d !important;
+  border-color: #fff !important;
 }
 @media (prefers-reduced-motion:reduce) {
   .public-site .public-explore-card { transition: none; }
