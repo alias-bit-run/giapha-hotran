@@ -103,5 +103,5 @@ export async function checkSavedBackup(file,password,receipt,graph){
   throw Error('Cặp hồ sơ không hợp lệ.');
  const records=people.map(person=>inventory(data,person));
  const rollback=graph?.checked&&graph.issues?.length===0?rehearse(data,...receipt.ids):null;
- return {records,rollback,canMerge:false};
+ return {records,rollback,proof:archive.mergeProof,canMerge:false};
 }

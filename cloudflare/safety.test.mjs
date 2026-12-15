@@ -328,6 +328,54 @@ test('safety platform integration',async t=>{
   assert.deepEqual(rows('users'),snapshot,'branch grants never change global account roles');
   assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
  });
+ await t.test('merge and targeted undo bind admin, backup, direction, versions and atomic graph changes',async()=>{
+  sqlite.exec(`DELETE FROM rate_limits WHERE bucket='safety-reauth';
+   INSERT INTO people(id,name,generation,parent_ids) VALUES
+   ('test-target','Trần A',1,'[]'),('test-source','Trần A',1,'[]'),
+   ('test-kid','Trần B',2,'[ "test-source" ]');`);
+  const prefix='/api/admin/safety/duplicates/',keepId='test-target',otherId='test-source';
+  const member=await syntheticCookie('merge-member','member');
+  const prepare=async()=>{
+   const recordVersions=Object.fromEntries(sqlite.prepare('SELECT person_id,version FROM safety_person_versions WHERE person_id IN (?,?)').all(keepId,otherId).map(r=>[r.person_id,r.version]));
+   const ids={keepId,otherId,recordVersions};
+   const impact=await okay(await request(prefix+'impact','POST',ids));
+   const result=await okay(await request(prefix+'backup','POST',{...ids,revision:impact.revision,password,confirm:'PREPARE DUPLICATE BACKUP'}));
+   return {keepId,otherId,password,confirm:'MERGE test-source INTO test-target',independentCopy:true,receiptId:result.receipt.id,proof:result.backup.mergeProof};
+  };
+  const merge=(body,options)=>request(prefix+'merge','POST',body,options);
+  const b=await prepare();
+  assert.equal((await merge(b,{cookie:member})).status,403);
+  assert.equal((await merge(b,{origin:'https://foreign.test'})).status,403);
+  assert.equal((await merge({...b,proof:'wrong'})).status,409);
+  assert.equal((await merge({...b,independentCopy:false})).status,400);
+  assert.equal((await merge({...b,password:'wrong'})).status,401);
+  const before=rows('people'),users=rows('users');
+  sqlite.exec("CREATE TRIGGER fail_merge BEFORE INSERT ON safety_events WHEN NEW.kind='duplicate-merged' BEGIN SELECT RAISE(ABORT,'test'); END");
+  assert.equal((await merge(b)).status,409);
+  sqlite.exec('DROP TRIGGER fail_merge');
+  assert.deepEqual(rows('people'),before);
+  assert.equal(count('safety_guards'),0);
+  const result=await okay(await merge(b));
+  assert.equal(result.updated,1);
+  assert.equal((await person('test-kid')).parentIds[0],keepId);
+  assert.equal(await person(otherId),undefined);
+  assert.equal((await merge(b)).status,409);
+  const trash=(await okay(await request('/api/admin/safety/trash'))).find(t=>t.person_id===otherId);
+  assert.equal((await request('/api/admin/safety/trash/'+otherId+'/restore','POST',{recordVersion:trash.recordVersion})).status,409);
+  const undo=()=>request(prefix+'unmerge','POST',{password,mergeId:result.id,confirm:'UNDO '+result.id});
+  assert.equal((await okay(await undo())).undone,true);
+  assert.deepEqual(rows('people'),before);
+  assert.deepEqual(rows('users'),users);
+  assert.equal((await undo()).status,409);
+  const again=await prepare();
+  sqlite.exec("UPDATE people SET bio='new' WHERE id='test-kid'");
+  assert.equal((await merge(again)).status,409);
+  const next=await okay(await merge(await prepare()));
+  sqlite.exec("UPDATE people SET bio='edited' WHERE id='test-kid'");
+  assert.equal((await request(prefix+'unmerge','POST',{password,mergeId:next.id,confirm:'UNDO '+next.id})).status,409);
+  assert.equal((await person('test-kid')).bio,'edited');
+  sqlite.exec("DELETE FROM rate_limits WHERE bucket='safety-reauth'");
+ });
  await t.test('staging v2 routes keep admin, origin, audit and real records safe',async()=>{
   const original=rows('people'),stageOrigin='https://giapha-hotran-staging.example.test';
   const stageEnv={...env,APP_ENV:'staging',RELATIONSHIP_V2_STAGE:'enabled',RELATIONSHIP_V2_STAGING_ORIGIN:stageOrigin};
@@ -424,8 +472,9 @@ test('duplicate preview compares scoped editors and photos without returning per
  const local=new DatabaseSync(':memory:');
  try{
   local.exec(`
-   CREATE TABLE people(id,branch,photo,parent_ids,spouse_id);
-   INSERT INTO people VALUES ('a','A','private-one','[]',''),('b','B','private-two','[]','');
+   CREATE TABLE people(id,branch,photo,parent_ids,spouse_id,name,gender,generation,relation,birth,death);
+   INSERT INTO people(id,branch,photo,parent_ids,spouse_id) VALUES ('a','A','private-one','[]',''),('b','B','private-two','[]','');
+   UPDATE people SET name='Trần A';
    CREATE TABLE safety_person_versions(person_id,version);
    INSERT INTO safety_person_versions VALUES ('a',1),('b',1);
    CREATE TABLE safety_person_history(person_id);

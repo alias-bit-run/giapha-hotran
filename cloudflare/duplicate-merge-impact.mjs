@@ -1,4 +1,5 @@
-import {fail,monitoringReady} from './safety-store.mjs';
+import {planMerge} from './duplicate-merge.mjs';
+import {SafetyError,fail,monitoringReady} from './safety-store.mjs';
 import {inspectMergeGraph,MAX_GRAPH_PEOPLE,MAX_GRAPH_RELATIONS} from './duplicate-merge-graph.mjs';
 
 // Read-only inventory of known relationship and history references. Counts are
@@ -44,7 +45,7 @@ export async function duplicateMergeImpact(db,input){
    WHERE p.id IN (?,?) AND u.status='active' AND u.role='member'
    GROUP BY g.user_id)`).bind(...ids,...ids));
  const graphOffset=stmt.length;
- stmt.push(db.prepare("SELECT id,parent_ids,spouse_id FROM people ORDER BY id LIMIT "+(MAX_GRAPH_PEOPLE+1)));
+ stmt.push(db.prepare("SELECT p.id,p.name,p.gender,p.generation,p.branch,p.relation,p.birth,p.death,p.parent_ids,p.spouse_id,(t.person_id IS NOT NULL) archived FROM people p LEFT JOIN safety_trash t ON p.id=t.person_id ORDER BY p.id LIMIT "+(MAX_GRAPH_PEOPLE+1)));
  if(hasPartners)stmt.push(db.prepare("SELECT person_a,person_b FROM genealogy_v2_partnerships ORDER BY id LIMIT "+(MAX_GRAPH_RELATIONS+1)));
  if(hasParents)stmt.push(db.prepare("SELECT child_id,parent_a,parent_b FROM genealogy_v2_parent_sets ORDER BY id LIMIT "+(MAX_GRAPH_RELATIONS+1)));
  const result=await db.batch(stmt),rows=result[0].results;
@@ -54,14 +55,18 @@ export async function duplicateMergeImpact(db,input){
  const partners=hasPartners?new Map(result[offset++].results.map(p=>[p.id,p.n])):null;
  const parents=hasParents?new Map(result[offset++].results.map(p=>[p.id,p.n])):null;
  let graphIndex=graphOffset;
- const graph=inspectMergeGraph(result[graphIndex++].results,
-  hasPartners?result[graphIndex++].results:[],
-  hasParents?result[graphIndex++].results:[],...ids);
+ const roster=result[graphIndex++].results;
+ const partnerships=hasPartners?result[graphIndex++].results:[];
+ const groups=hasParents?result[graphIndex++].results:[];
+ const graph=inspectMergeGraph(roster,partnerships,groups,...ids);
+ let mergeBlock=null;
+ try{planMerge(roster,partnerships,groups,...ids);}
+ catch(e){if(!(e instanceof SafetyError))throw e;mergeBlock=e.message;}
  const differentBranch=rows[0].branch!==rows[1].branch;
  const conflict=result[photoIndex].results[0].conflict;
  const photoConflict=conflict===null?null:conflict===1;
  const branchEditors=hasGrants?result[photoIndex+1].results[0]:null;
- return {graph,differentBranch,photoConflict,branchEditors,records:ids.map(id=>{
+ return {mergeBlock,graph,differentBranch,photoConflict,branchEditors,records:ids.map(id=>{
   const row=rows.find(p=>p.id===id);
   return {id,version:row.version,spouseReferences:row.spouseReferences,parentReferences:row.parentReferences,
    historyEntries:row.historyEntries,hasPhoto:row.hasPhoto===1,v2Partnerships:partners?.get(id)??null,v2ParentSets:parents?.get(id)??null};

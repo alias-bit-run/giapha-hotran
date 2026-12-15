@@ -18,9 +18,13 @@
 - node --test cloudflare/safety.test.mjs: guest/member bị chặn, CSRF, lưu ghi chú theo phiên bản, không sửa nội dung/tài khoản, từ chối bản xem trước lỗi thời và lưu nhật ký.
 - node scripts/focused-tree-browser-test.mjs: giao diện Chromium/WebKit, phản hồi desktop/mobile, tab An toàn dữ liệu và danh sách nghi trùng.
 
-## Công việc còn mở
+## Hợp nhất có xác nhận
 
-Đợt này đã hoàn thành **phát hiện và đối chiếu nghi trùng có nhật ký**, **chưa có chức năng gộp hồ sơ thật**. Một hồ sơ có thể xuất hiện ở nhiều nhóm cha mẹ/phối ngẫu v2, ảnh, bài viết, sự kiện hoặc dữ liệu ghi chú, vì vậy gộp tự động có thể làm mất tài liệu nguồn. Trước khi cung cấp hành động gộp phải có xem trước tất cả tham chiếu, ảnh hưởng quyền riêng tư, phiên bản dữ liệu, checkpoint độc lập và đường hoàn tác đã kiểm thử. Không xem các gợi ý dựa trên tên/năm sinh là bằng chứng cùng danh tính.
+1. Chọn hồ sơ giữ lại và kiểm tra tham chiếu. Nếu đã đánh dấu cần chứng cứ hoặc khác người, chỉ mở rà soát lại sau khi xác minh.
+2. Tải bản sao mã hóa, cất riêng ở nơi độc lập, chọn lại tệp và kiểm tra kết quả. Đối chiếu cả tài liệu ngoài hệ thống. Việc lưu độc lập do quản trị viên xác nhận.
+3. Trong 30 phút, xác nhận cùng người, nhập lại mật khẩu quản trị và kiểm tra chiều gộp trong hộp thoại. Chỉ cho phép cùng họ tên, chi, giới tính, đời, vai trò và không mâu thuẫn ngày tháng. Chặn các cặp có quan hệ v2, xung đột hoặc liên kết không thể chuyển an toàn. Giới hạn 100 dòng thay đổi và nhật ký liên kết 60.000 ký tự.
+4. Hệ thống giữ các trường của hồ sơ đích, chuyển tham chiếu tương thích, đưa nguồn vào Thùng rác và giữ nguyên bản ghi nguồn. Không tự chuyển ảnh, tiểu sử hay sửa nội dung bài viết. Nhật ký lưu hai chiều liên kết. Cập nhật và ghi nhật ký cùng một giao dịch D1, không đổi cấu trúc bảng.
+5. Muốn đảo lại, vào **Thùng rác → Hoàn tác hợp nhất** và xác nhận mật khẩu. Thao tác dừng nếu phả đồ hoặc phiên bản các hồ sơ liên quan đã đổi. Không dùng khôi phục toàn bộ để ghi đè những sửa đổi sau đó.
 
 ## Xem trước ảnh hưởng sơ bộ
 
@@ -48,4 +52,4 @@ Trong cùng lần xem trước, sau khi tải tệp, chọn lại tệp và nh�
 
 Không có khóa người trực tiếp trong bài viết, album hay tệp liên hệ. Mỗi bên được đếm riêng theo tên hoặc mã trong tiêu đề, trích đoạn, nội dung bài, bài đóng góp, mô tả album và tên tệp. Các số này có thể trùng giữa hai người, không cộng để tính số tài liệu duy nhất. Không đọc văn bản trong PDF, không dò biệt danh hay nhận diện khuôn mặt. So sánh riêng từng byte ảnh đại diện với ảnh album, ảnh bìa và ảnh liên hệ. Kết quả chỉ gồm số lượng.
 
-Nếu kiểm tra đồ thị đạt và không có cảnh báo, trình duyệt tạo bản sao các trường quan hệ, thử thay mã nguồn trong liên kết đến hồ sơ và quan hệ v2, từ chối trùng khóa hoặc tự liên kết. Trước khi đảo thay đổi, kiểm tra mọi dòng đã sửa với trạng thái dự kiến rồi so sánh toàn bộ tập liên kết sau hoàn tác. Không có dòng thay đổi được báo riêng. Không diễn tập chọn trường tiểu sử, chuyển quan hệ đi từ hồ sơ nguồn kiểu cũ, lưu trữ hồ sơ, sửa tài liệu hay ghi vào D1. Vẫn cần giao dịch gộp và nhật ký hoàn tác bền vững trước khi cho phép gộp thật.
+Nếu kiểm tra đồ thị đạt và không có cảnh báo, trình duyệt tạo bản sao các trường quan hệ, thử thay mã nguồn trong liên kết đến hồ sơ và quan hệ v2, từ chối trùng khóa hoặc tự liên kết. Trước khi đảo thay đổi, kiểm tra mọi dòng đã sửa với trạng thái dự kiến rồi so sánh toàn bộ tập liên kết sau hoàn tác. Không có dòng thay đổi được báo riêng. Không diễn tập chọn trường tiểu sử, chuyển quan hệ đi từ hồ sơ nguồn kiểu cũ, lưu trữ hồ sơ, sửa tài liệu hay ghi vào D1. Giao dịch ghi chỉ chạy sau bước xác nhận riêng.

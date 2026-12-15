@@ -2,7 +2,7 @@ import {fileDigest,checkSavedBackup} from './duplicate-impact-recovery.mjs';
 import React,{useState} from 'react';
 import {encryptArchive,decryptArchive} from './backup-crypto.mjs';
 
-export function DuplicateBackupPanel({inventory,recordVersions}){
+export function DuplicateBackupPanel({inventory,recordVersions,onChanged}){
  const [password,setPassword]=useState(''),[key,setKey]=useState(''),[repeat,setRepeat]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null);
  async function prepare(e){
@@ -45,12 +45,12 @@ export function DuplicateBackupPanel({inventory,recordVersions}){
    </fieldset>
   </form>
   {error&&<p className="dupes-error" role="alert">{error}</p>}
-  {receipt&&<p role="status">Đã chuẩn bị bản sao tại phiên bản {receipt.revision}, mã {receipt.id}. Kiểm tra tệp tải về và cất riêng mật khẩu; chưa xác nhận lưu ngoài thiết bị hoặc khôi phục thử. Chưa được phép hợp nhất.</p>}
-  {receipt&&<VerifyBackup receipt={receipt} graph={inventory.graph}/>}
+  {receipt&&<p role="status">Đã chuẩn bị bản sao tại phiên bản {receipt.revision}, mã {receipt.id}. Kiểm tra tệp tải về và cất riêng mật khẩu; chưa xác nhận lưu ngoài thiết bị hoặc khôi phục thử. Chọn lại tệp để tiếp tục.</p>}
+  {receipt&&<VerifyBackup onChanged={onChanged} eligible={inventory.mergeBlock===null} receipt={receipt} graph={inventory.graph}/>}
  </section>;
 }
 
-function VerifyBackup({receipt,graph}){
+function VerifyBackup({receipt,graph,onChanged,eligible}){
  const [busy,setBusy]=useState(false),[report,setReport]=useState(null),[error,setError]=useState('');
  async function verify(e){
   e.preventDefault();
@@ -84,5 +84,41 @@ function VerifyBackup({receipt,graph}){
     'Đã thử chuyển và hoàn tác '+report.rollback.changed+' dòng liên kết trong bộ nhớ. Kết quả khớp dữ liệu ban đầu.':'Không có liên kết cần chuyển để thử hoàn tác.'}</p>
    <p>Chưa gộp hồ sơ hoặc khôi phục cơ sở dữ liệu. Hãy lưu một bản sao ở nơi độc lập.</p>
   </div>}
+  {eligible&&report?.rollback?.verified&&report.proof&&<MergeAction receipt={receipt} proof={report.proof} onChanged={onChanged}/>}
  </section>;
+}
+
+function MergeAction({receipt,proof,onChanged}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState(false);
+ const [keepId,otherId]=receipt.ids;
+ async function merge(e){
+  e.preventDefault();
+  const form=e.currentTarget;
+  if(busy||done||!window.confirm('Gộp hồ sơ '+otherId+' vào '+keepId+' và chuyển các liên kết đã đối chiếu?'))return;
+  setBusy(true);setError('');
+  try{
+   const response=await fetch('/api/admin/safety/duplicates/merge',{
+    method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({keepId,otherId,receiptId:receipt.id,proof,password:form.elements.admin.value,
+     independentCopy:form.elements.saved.checked,confirm:'MERGE '+otherId+' INTO '+keepId})
+   });
+   const result=await response.json();
+   if(!response.ok)throw Error(result.error||'Chưa xác nhận gộp thành công.');
+   setDone(true);
+   window.alert('Đã hợp nhất. Đã chuyển '+result.updated+' dòng liên kết. Có thể hoàn tác trong Thùng rác trước khi phả đồ hoặc hồ sơ liên quan thay đổi.');
+   await onChanged();
+  }catch(err){setError(err.message+' Hãy làm mới dữ liệu nếu trạng thái chưa rõ.');}
+  finally{form.reset();setBusy(false);}
+ }
+ return <form onSubmit={merge}>
+  <fieldset disabled={busy||done}>
+   <legend>Hợp nhất hồ sơ</legend>
+   <p style={{overflowWrap:'anywhere'}}>Giữ nguyên thông tin và ảnh của <b>{keepId}</b>. Chuyển liên kết đến hồ sơ này và lưu <b>{otherId}</b> trong Thùng rác. Không tự chép tiểu sử, ảnh hay sửa tài liệu.</p>
+   <p>Chỉ hoàn tác được khi phả đồ và các hồ sơ liên quan chưa thay đổi. Bản sao có hiệu lực xác nhận trong 30 phút.</p>
+   <label><input type="checkbox" name="saved" required/> Tôi đã lưu bản sao ở nơi độc lập, đối chiếu tài liệu và xác nhận hai hồ sơ là cùng một người.</label>
+   <label>Nhập lại mật khẩu quản trị để gộp<input type="password" name="admin" required maxLength={200} autoComplete="current-password"/></label>
+   <button className="button" type="submit">{busy?'Đang hợp nhất…':'Hợp nhất hai hồ sơ'}</button>
+  </fieldset>
+  {error&&<p role="alert" className="dupes-error">{error}</p>}
+ </form>;
 }

@@ -1,4 +1,4 @@
-import {fail,monitoringReady,siteSnapshot,validateArchive,audit,revisionGuard,personGuard} from './safety-store.mjs';
+import {sha256,fail,monitoringReady,siteSnapshot,validateArchive,audit,revisionGuard,personGuard} from './safety-store.mjs';
 
 // A portable full backup for the selected pair, at the exact preview revision.
 // No merge, archive, or restore operation is performed here.
@@ -21,12 +21,15 @@ export async function prepareDuplicateBackup(db,user,input,origin){
  // The existing restore validator must accept the same snapshot. This does
  // not guarantee an actual restore, or that the browser will save the file.
  const validation=await validateArchive(backup);
+ const proof=crypto.randomUUID();
+ backup.mergeProof=proof;
+ const proofHash=await sha256(proof);
  const id=crypto.randomUUID(),a=id+'-a',b=id+'-b';
  try{
   await db.batch([
    revisionGuard(db,revision,id),personGuard(db,ids[0],versions[ids[0]],a),
    personGuard(db,ids[1],versions[ids[1]],b),
-   audit(db,user,'duplicate-backup-prepared',{id,ids,revision,versions:Object.fromEntries(ids.map(x=>[x,versions[x]])),
+   audit(db,user,'duplicate-backup-prepared',{id,ids,proofHash,revision,versions:Object.fromEntries(ids.map(x=>[x,versions[x]])),
     sha256:backup.sha256,restorePreviewValidated:true,downloadVerified:false}),
    db.prepare('DELETE FROM safety_guards WHERE id IN (?,?,?)').bind(id,a,b)
   ]);

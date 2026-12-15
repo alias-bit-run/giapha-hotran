@@ -190,6 +190,33 @@ try{
       await verify.getByText(/Đã thử chuyển và hoàn tác 1 dòng/).waitFor();
       assert.deepEqual((await page.evaluate(()=>fetch('/api/family').then(r=>r.json()))).people,updated.people);
       report.push({browser:name,encryptedBackupReadback:true,referenceUndo:true});
+      const submit=panel.getByRole('button',{name:'Hợp nhất hai hồ sơ'});
+      await panel.getByRole('checkbox').check();
+      await panel.getByLabel('Nhập lại mật khẩu quản trị để gộp').fill(password);
+      const dialogs=dialog=>dialog.accept();
+      page.on('dialog',dialogs);
+      const mergeResponse=page.waitForResponse(r=>r.url().endsWith('/duplicates/merge'));
+      await submit.click();
+      const merged=await mergeResponse;
+      assert.equal(merged.status(),200,await merged.text());
+      const afterMerge=await page.evaluate(()=>fetch('/api/family').then(r=>r.json()));
+      assert.ok(!afterMerge.people.some(p=>p.id==='ci-source'));
+      assert.deepEqual(afterMerge.people.find(p=>p.id==='ci-child').parentIds,['ci-keep']);
+      await page.getByRole('button',{name:'Thùng rác',exact:true}).click();
+      const undo=page.locator('details').filter({hasText:'Hoàn tác hợp nhất'}).first();
+      await undo.locator('summary').click();
+      await undo.getByLabel('Mật khẩu quản trị').fill(password);
+      const undoResponse=page.waitForResponse(r=>r.url().endsWith('/duplicates/unmerge'));
+      await undo.getByRole('button',{name:'Khôi phục hồ sơ và liên kết'}).click();
+      const undone=await undoResponse;
+      assert.equal(undone.status(),200,await undone.text());
+      await page.getByText('Đã hoàn tác hợp nhất và khôi phục liên kết.').waitFor();
+      page.off('dialog',dialogs);
+      const restored=await page.evaluate(()=>fetch('/api/family').then(r=>r.json()));
+      const facts=people=>people.map(({recordVersion,...rest})=>rest);
+      assert.deepEqual(facts(restored.people),facts(updated.people));
+      report.push({browser:name,localMergeAndUndo:true});
+
 
       await page.getByRole('button',{name:'Phân quyền chi họ'}).click();
       await page.getByRole('heading',{name:'Ủy quyền cập nhật theo chi họ'}).waitFor();

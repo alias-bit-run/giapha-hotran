@@ -23,7 +23,7 @@ const safeCsv=v=>{
  const protectedValue=/^[\s]*[=+\-@]/.test(s)?"'"+s:s;
  return '"'+protectedValue.replace(/"/g,'""')+'"';
 };
-function DuplicateActions({pair,review,onSaved,people}){
+function DuplicateActions({pair,review,onSaved,people,onChanged}){
  const [keepId,setKeepId]=useState(pair.first.id);
  const [inventory,setInventory]=useState(null),[checking,setChecking]=useState(false),[inventoryError,setInventoryError]=useState('');
  async function checkInventory(){
@@ -67,7 +67,7 @@ function DuplicateActions({pair,review,onSaved,people}){
    <b>{statusNames[review.decision]}</b> · {review.actor} · {new Date(review.at).toLocaleDateString('vi-VN')}
    {review.note?' · '+review.note:''}{stale&&' · Hồ sơ đã thay đổi sau lần rà soát, cần kiểm tra lại.'}
   </p>}
-  <details><summary>Xem trước ảnh hưởng nếu hợp nhất (chỉ đọc)</summary>
+  <details><summary>Xem trước ảnh hưởng nếu hợp nhất</summary>
    <label>Hồ sơ dự kiến giữ lại<select value={keepId} disabled={checking} onChange={e=>{setKeepId(e.target.value);setInventory(null);setInventoryError('');}}>
     {[pair.first,pair.second].map(p=><option key={p.id} value={p.id}>{p.name} · {p.id}</option>)}
    </select></label>
@@ -107,10 +107,11 @@ function DuplicateActions({pair,review,onSaved,people}){
     {currentInventory.invalidParentRecords>0&&<p role="alert">Có {currentInventory.invalidParentRecords} hồ sơ có dữ liệu cha mẹ lỗi.</p>}
     <small>Ảnh chụp kiểm tra tại phiên bản dữ liệu {currentInventory.revision??'chưa rõ'}; hãy kiểm tra lại nếu dữ liệu thay đổi.</small>
    </div>}
-   {currentInventory&&Number.isSafeInteger(currentInventory.revision)&&<DuplicateBackupPanel
+   {currentInventory?.mergeBlock&&<p className="dupes-warning">Chưa thể gộp. {currentInventory.mergeBlock}</p>}
+   {currentInventory&&Number.isSafeInteger(currentInventory.revision)&&<DuplicateBackupPanel onChanged={onChanged}
     key={currentInventory.records.map(p=>p.id+':'+p.version).join('|')+':'+currentInventory.revision}
     inventory={currentInventory} recordVersions={{[pair.first.id]:pair.first.recordVersion,[pair.second.id]:pair.second.recordVersion}}/>}
-   <p className="dupes-warning">Bản xem trước chỉ hỗ trợ đối chiếu. Chưa kiểm tra đầy đủ tài khoản, ảnh, tài liệu, quyền riêng tư và sao lưu. Không thể hợp nhất từ bản xem trước này.</p>
+   <p className="dupes-warning">Bản xem trước chỉ hỗ trợ đối chiếu. Chưa kiểm tra đầy đủ tài khoản, ảnh, tài liệu, quyền riêng tư và sao lưu. Chỉ gộp sau khi kiểm tra bản sao và xác nhận cùng một người.</p>
   </details>
   <label>Ghi chú căn cứ đối chiếu
    <textarea rows={2} maxLength={800} value={note}
@@ -129,7 +130,7 @@ function DuplicateActions({pair,review,onSaved,people}){
   </div>
  </div>;
 }
-export function DuplicateReviewPanel({people=[],onOpen}){
+export function DuplicateReviewPanel({people=[],onOpen,onChanged}){
  const [reviews,setReviews]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [refresh,setRefresh]=useState(0),[filter,setFilter]=useState('unresolved'),[term,setTerm]=useState('');
  const [expanded,setExpanded]=useState(''),[page,setPage]=useState(1);
@@ -208,7 +209,7 @@ export function DuplicateReviewPanel({people=[],onOpen}){
      onClick={()=>setExpanded(current=>current===pair.id?'':pair.id)}>
       {expanded===pair.id?'Thu gọn phần đối chiếu':'Rà soát cặp hồ sơ'}
     </button>
-    {expanded===pair.id&&<DuplicateActions key={pair.id+String(review?.at||'')} pair={pair}
+    {expanded===pair.id&&<DuplicateActions onChanged={onChanged} key={pair.id+String(review?.at||'')} pair={pair}
      people={people} review={review} onSaved={async()=>setRefresh(n=>n+1)}/>}
    </article>;
   })}</div>
@@ -218,6 +219,6 @@ export function DuplicateReviewPanel({people=[],onOpen}){
    <button className="button subtle" disabled={page*30>=pairs.length}
     onClick={()=>setPage(p=>p+1)}>Sau</button>
   </div>}
-  <p className="dupes-footnote">Xử lý gộp thực sự cần sao lưu, so sánh tất cả cha mẹ/phối ngẫu, lịch sử và kế hoạch hoàn tác. Công cụ này chỉ hỗ trợ phát hiện và ghi quyết định; không tự thay mã người hoặc tài liệu.</p>
+  <p className="dupes-footnote">Để gộp, mở rà soát cặp hồ sơ, chọn hồ sơ giữ lại và kiểm tra tham chiếu. Nếu đã ghi quyết định, cần mở rà soát lại trước khi gộp.</p>
  </section>;
 }
