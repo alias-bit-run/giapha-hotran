@@ -1,18 +1,51 @@
-/* Scoped provider controls; keep the Long-Phuong layout and existing email form. */
+/* Compact Google / Apple buttons matching the approved white reference design.
+   OAuth availability and approval rules remain controlled by the backend. */
 .public-site .social-auth,.public-site .social-enrollment {width:100%;min-width:0;margin:1rem 0;}
-.public-site .social-providers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-.public-site .social-provider {min-width:0;}
-.public-site .social-provider > small {display:block;margin-top:6px;line-height:1.5;overflow-wrap:anywhere;}
-.public-site .social-provider button.social-button {
- display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;height:auto;width:100%;max-width:100%;min-width:0;
- padding:12px 16px;border:1px solid #747775;border-radius:8px;background:#fff;color:#1f1f1f;
- font-family:var(--app-font-family),sans-serif;font-size:1rem;line-height:1.4;white-space:normal;text-align:center;box-sizing:border-box;cursor:pointer;
+.public-site .social-providers {
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  width:100%;max-width:100%;margin:0 auto;
 }
-.public-site .social-provider button.social-apple {background:#000;color:#fff;border-color:#000;}
-.public-site .social-button > svg {width:24px;height:24px;flex:0 0 24px;}
-.public-site .social-button > span {min-width:0;overflow-wrap:anywhere;}
-.public-site .social-provider button.social-button:disabled {opacity:.55;cursor:not-allowed;transform:none;}
-.public-site .social-provider button.social-button:focus-visible {outline:3px solid #95651b;outline-offset:3px;}
+.public-site .social-provider {width:min(100%,320px);min-width:0;}
+.public-site .social-provider > small {
+  display:block;min-height:0;text-align:center;margin:4px auto 0;
+  color:#694f3d;font-size:max(12px,.75rem);line-height:1.35;overflow-wrap:anywhere;
+}
+.public-site .social-provider > small:empty {display:none;}
+.public-site .social-provider button.social-button {
+  display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;
+  gap:12px;min-height:50px;height:auto;width:100%;min-width:0;
+  padding:10px 16px;border:1px solid #e6e1d9;border-radius:8px;
+  background:#fff!important;color:#292929!important;
+  font-family:var(--app-font-family),sans-serif;font-size:max(14px,.9rem);
+  font-weight:500;line-height:1.35;text-align:left;white-space:normal;box-sizing:border-box;
+  box-shadow:0 2px 7px rgba(26,15,9,.12);cursor:pointer;
+  transition:background-color 160ms ease,box-shadow 160ms ease,border-color 160ms ease;
+}
+.public-site .social-provider button.social-apple {
+  background:#fff!important;color:#222!important;border-color:#e6e1d9;
+}
+.public-site .social-button > svg {
+  display:block;width:22px;height:22px;min-width:22px;flex:none;
+}
+.public-site .social-button > span {
+  display:block;min-width:0;overflow-wrap:anywhere;
+}
+.public-site .social-provider button.social-button:not(:disabled):hover {
+  background:#fffaf1!important;border-color:#c8a66e;
+  box-shadow:0 3px 11px rgba(26,15,9,.16);
+}
+.public-site .social-provider button.social-button:disabled {
+  opacity:1;cursor:not-allowed;transform:none;
+  background:#f7f6f4!important;color:#716e69!important;
+  box-shadow:0 1px 4px rgba(26,15,9,.07);
+}
+.public-site .social-provider button.social-button:disabled svg {opacity:.75;}
+.public-site .social-provider button.social-button:focus-visible {
+  outline:3px solid #95651b;outline-offset:3px;
+}
+@media (prefers-reduced-motion:reduce) {
+  .public-site .social-provider button.social-button {transition:none;}
+}
 .public-site .social-help {font-size:.85rem;line-height:1.6;overflow-wrap:anywhere;margin:.8em 0;}
 .public-site .social-divider {display:flex;align-items:center;gap:12px;margin:1rem 0;font-size:.9rem;line-height:1.5;text-align:center;}
 .public-site .social-divider::before,.public-site .social-divider::after {content:'';height:1px;background:currentColor;opacity:.25;flex:1;}
@@ -24,5 +57,5 @@
 .public-site .social-verified {font-weight:600;border-left:3px solid #94703d;padding-left:12px;}
 .public-site .social-enrollment input[readonly] {opacity:1;background:#f7f1e7;color:#493525;}
 .public-site .social-enrollment form > .text-button {display:block;margin-top:12px;}
-@media(max-width:600px) {.public-site .social-providers {grid-template-columns:minmax(0,1fr);}}
+@media(max-width:600px) {.public-site .social-provider {width:min(100%,300px);}}
 @media(forced-colors:active) {.public-site .social-provider button.social-button {background:ButtonFace;color:ButtonText;border-color:ButtonText;}.public-site .social-provider button.social-button:disabled {color:GrayText;opacity:1;}}
