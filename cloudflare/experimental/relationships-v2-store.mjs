@@ -10,8 +10,8 @@ const canonical=(a,b)=>a<b?[a,b]:[b,a];
 const nonblank=(value,max=200)=>typeof value==='string'&&value.length>0&&value.length<=max&&value.trim()===value&&!value.includes('\0');
 const text=(value,max=200)=>typeof value==='string'&&value.length<=max&&!value.includes('\0')?value:'';
 const guarded=options=>{
- if(options?.environment!=='isolated-staging'||!nonblank(options?.actorId,128))
-  throw Error('BLOCK: only a verified isolated staging environment with an accountable actor may write v2 relationships.');
+ if(!(options?.environment==='isolated-staging'||(options?.environment==='authorized-demo'&&options?.approvedTestData===true))||!nonblank(options?.actorId,128))
+  throw Error('BLOCK: only isolated staging or explicitly authorized demo data with an accountable actor may write v2 relationships.');
 };
 const requireSafetyContext=async db=>{
  const present=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='safety_context'").first();
@@ -69,25 +69,39 @@ export async function stageLegacyV2(db,people,options){
  const actual=(await db.prepare('SELECT id FROM people ORDER BY id').all()).results.map(r=>r.id).sort();
  if(provided.length!==people.length||JSON.stringify(provided)!==JSON.stringify(actual))
   throw Error('BLOCK: staged people IDs differ from the source snapshot; do not import stale or incomplete data.');
- const now=timestamps(),actor=options.actorId,insertions=[];
+ const now=timestamps(),actor=options.actorId,partnerships=[],parentSets=[];
  for(const r of plan.partnerships){
   const id=await legacyId('spouse',[r.personA,r.personB]);
-  insertions.push(db.prepare(
-   'INSERT OR IGNORE INTO genealogy_v2_partnerships(id,person_a,person_b,verification,source,legacy_reference,created_at,created_by) VALUES(?,?,?,?,?,?,?,?)'
-  ).bind(id,r.personA,r.personB,'proposed',r.source,r.legacyReference,now,actor));
+  partnerships.push({id,personA:r.personA,personB:r.personB});
  }
  for(const r of plan.parentSets){
   const id=await legacyId('parents',[r.childId,r.parentA,r.parentB]);
-  insertions.push(db.prepare(
-   'INSERT OR IGNORE INTO genealogy_v2_parent_sets(id,child_id,parent_a,parent_b,kind,verification,source,legacy_reference,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)'
-  ).bind(id,r.childId,r.parentA,r.parentB,'unspecified','proposed',r.source,r.legacyReference,now,actor));
+  parentSets.push({id,childId:r.childId,parentA:r.parentA,parentB:r.parentB,kind:'unspecified'});
  }
- let inserted=0;const limit=20;
- for(let i=0;i<insertions.length;i+=limit){
-  const result=await db.batch(insertions.slice(i,i+limit));
-  inserted+=result.reduce((n,r)=>n+Number(r.meta?.changes||0),0);
+ // One JSON INSERT per 30 links, rather than one SQL statement per person.
+ // This preserves the D1 per-request query limit on large demo genealogies.
+ const operations=[];
+ for(let i=0;i<partnerships.length;i+=30){
+  operations.push(db.prepare(
+   "INSERT OR IGNORE INTO genealogy_v2_partnerships(id,person_a,person_b,verification,source,legacy_reference,created_at,created_by) "+
+   "SELECT json_extract(value,'$.id'),json_extract(value,'$.personA'),json_extract(value,'$.personB'),"+
+   "'proposed','people.spouse_id','people.spouse_id',?,? FROM json_each(?)"
+  ).bind(now,actor,JSON.stringify(partnerships.slice(i,i+30))));
  }
- return {readOnly:false,changesToPeople:0,stagedRows:inserted,alreadyPresent:insertions.length-inserted,
+ for(let i=0;i<parentSets.length;i+=30){
+  operations.push(db.prepare(
+   "INSERT OR IGNORE INTO genealogy_v2_parent_sets(id,child_id,parent_a,parent_b,kind,verification,source,legacy_reference,created_at,created_by) "+
+   "SELECT json_extract(value,'$.id'),json_extract(value,'$.childId'),json_extract(value,'$.parentA'),"+
+   "json_extract(value,'$.parentB'),'unspecified','proposed','people.parent_ids','people.parent_ids',?,? FROM json_each(?)"
+  ).bind(now,actor,JSON.stringify(parentSets.slice(i,i+30))));
+ }
+ let inserted=0;
+ for(let i=0;i<operations.length;i+=20){
+  const results=await db.batch(operations.slice(i,i+20));
+  inserted+=results.reduce((n,r)=>n+Number(r.meta?.changes||0),0);
+ }
+ const total=partnerships.length+parentSets.length;
+ return {readOnly:false,changesToPeople:0,stagedRows:inserted,alreadyPresent:total-inserted,
   summary:plan.summary,warnings:plan.warnings};
 }
 

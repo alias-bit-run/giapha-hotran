@@ -22,12 +22,12 @@ export function SafetyCenter({onFamilyChanged,onOpenPerson,people=[]}){
   <header className="sc-heading"><div><span className="eyebrow">GÌN GIỮ TƯ LIỆU</span><h2>An toàn dữ liệu</h2><p>Sao lưu, khôi phục có kiểm soát và rà soát hồ sơ. Không tự sửa dữ liệu lịch sử.</p></div><button className="button subtle" onClick={refresh} disabled={loading}>Làm mới</button></header>
   <Notices error={error}/>{loading&&<p role="status">Đang kiểm tra cấu trúc và lớp bảo vệ dữ liệu…</p>}
   {status&&<><div className="sc-summary"><div><strong>{status.activePeople}</strong><span>Hồ sơ hoạt động</span></div><div><strong>{status.archivedPeople}</strong><span>Trong thùng rác</span></div><div><strong>{status.restorePoints.length}</strong><span>Bản dự phòng nội bộ</span></div></div>
-   <nav className="sc-tabs" aria-label="Các công cụ an toàn">{[...([['backup','Sao lưu & phục hồi'],['quality','Cần rà soát'],['trash','Thùng rác'],['history','Lịch sử hồ sơ']]),...(status.relationshipV2Stage?[['relationships','Quan hệ v2 (staging)']]:[])].map(([key,label])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+   <nav className="sc-tabs" aria-label="Các công cụ an toàn">{[...([['backup','Sao lưu & phục hồi'],['quality','Cần rà soát'],['trash','Thùng rác'],['history','Lịch sử hồ sơ']]),...(status.relationshipV2Stage?[['relationships',status.relationshipV2Mode==='demo'?'Quan hệ v2 (dữ liệu thử)':'Quan hệ v2 (staging)']]:[])].map(([key,label])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
    {tab==='backup'&&<ArchivePanel status={status} onChanged={changed}/>}
    {tab==='quality'&&<QualityPanel people={people} onOpen={open}/>}
    {tab==='trash'&&<TrashPanel onChanged={changed}/>}
    {tab==='history'&&<HistoryPanel people={people} onChanged={changed} onOpen={open}/>}
-   {tab==='relationships'&&status.relationshipV2Stage&&<RelationshipManager ready={status.relationshipV2Ready} people={people} onOpenPerson={open}/>}
+   {tab==='relationships'&&status.relationshipV2Stage&&<RelationshipManager ready={status.relationshipV2Ready} demoMode={status.relationshipV2Mode==='demo'} onUpgraded={changed} people={people} onOpenPerson={open}/>}
   </>}
  </section>;
 }

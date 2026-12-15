@@ -2,6 +2,7 @@
 import previous from './contact-worker.mjs';
 import { mapPerson } from './maps.mjs';
 import { stagingV2Enabled, relationshipSchemaReady, listRelationshipV2, planStagingImport, proposeStagingRelationshipV2, reviewRelationshipV2, personRelationshipsV2 } from './experimental/relationships-v2-api.mjs';
+import { demoV2Enabled, demoV2Preview, upgradeDemoV2 } from './experimental/relationships-v2-demo.mjs';
 // Bulk safety integration v1
 import { bulkPeople } from './safety-bulk.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
@@ -99,6 +100,7 @@ export default {async fetch(req,env,ctx){
   const user=(await status.json()).user;if(!user)fail('Vui lòng đăng nhập.',401);if(user.mustChangePassword)fail('Cần đổi mật khẩu trước khi tiếp tục.',403);
   if((admin||personWrite||bulk)&&user.role!=='admin')fail('Chỉ quản trị viên được thực hiện thao tác này.',403);
   const db=env.DB;await ensureSafetyBase(db);
+  const v2Demo=demoV2Enabled(env,url.origin),v2Stage=stagingV2Enabled(env,url.origin),v2Allowed=v2Demo||v2Stage;
   if(family){const original=await previous.fetch(req,env,ctx);if(!original.ok)return original;const data=await original.json(),rows=await rowsOf(db),meta=new Map(rows.map(r=>[r.id,r]));return json({...data,people:data.people.filter(p=>!meta.get(p.id)?.is_trashed).map(p=>({...p,recordVersion:meta.get(p.id)?.record_version||0})),archivedCount:rows.filter(r=>r.is_trashed).length});}
   if(province)return json((await db.prepare("SELECT address AS province,COUNT(*) memberCount FROM people p WHERE address<>'' AND NOT EXISTS(SELECT 1 FROM safety_trash t WHERE t.person_id=p.id) GROUP BY address ORDER BY memberCount DESC").all()).results);
   if(bulk)return json(await bulkPeople(db,user,p,await body(req,500000)),p.endsWith("/import")?201:200);
@@ -115,13 +117,33 @@ export default {async fetch(req,env,ctx){
   if(p==='/api/admin/safety/init'&&m==='POST')return json(await initializeSafety(db));
   if(p==='/api/admin/safety/status'&&m==='GET'){
    const rows=await rowsOf(db),events=(await db.prepare('SELECT id,kind,created_at,actor_name,details FROM safety_events ORDER BY created_at DESC,id DESC LIMIT 20').all()).results,points=(await db.prepare('SELECT * FROM safety_restore_points ORDER BY created_at DESC,id DESC LIMIT 3').all()).results;
-   return json({ready:await monitoringReady(db),edition:'safety-v1',activePeople:rows.filter(r=>!r.is_trashed).length,archivedPeople:rows.filter(r=>r.is_trashed).length,events,restorePoints:points,automaticOffsiteBackup:false,externalStaging:false,twoFactorEnabled:false,relationshipV2Stage:stagingV2Enabled(env,url.origin),relationshipV2Ready:stagingV2Enabled(env,url.origin)&&await relationshipSchemaReady(db)&&await monitoringReady(db),archiveLimit:MAX_ARCHIVE,restorePreserves:PRESERVED});
+   return json({ready:await monitoringReady(db),edition:'safety-v1',activePeople:rows.filter(r=>!r.is_trashed).length,archivedPeople:rows.filter(r=>r.is_trashed).length,events,restorePoints:points,automaticOffsiteBackup:false,externalStaging:false,twoFactorEnabled:false,relationshipV2Stage:v2Allowed,relationshipV2Mode:v2Demo?'demo':v2Stage?'staging':'disabled',relationshipV2Ready:v2Allowed&&await relationshipSchemaReady(db)&&await monitoringReady(db),archiveLimit:MAX_ARCHIVE,restorePreserves:PRESERVED});
+  }
+  if(p==='/api/admin/safety/relationships/demo-setup'){
+   if(!v2Demo)fail('Chỉ có thể nâng cấp dữ liệu trên website chạy thử đã được cho phép.',404);
+   if(m==='GET'){
+    try{return json(await demoV2Preview(db,url.origin));}
+    catch(e){if(e.message==='SAFETY_NOT_READY')fail('Chưa khởi tạo An toàn dữ liệu.',503);throw e;}
+   }
+   if(m==='POST'){
+    const b=await body(req,6000);
+    await reauthenticate(db,user,b.password);
+    try{return json(await upgradeDemoV2(db,user,b,url.origin));}
+    catch(e){
+     if(e.message==='CONFIRMATION_REQUIRED')fail('Cần nhập đúng câu xác nhận và kiểm tra bản xem trước.',400);
+     if(e.message==='SNAPSHOT_CHANGED')fail('Dữ liệu thử đã thay đổi. Hãy xem trước lại trước khi nâng cấp.',409);
+     if(e.message==='SAFETY_NOT_READY')fail('Chưa hoàn tất cấu trúc và sao lưu an toàn.',503);
+     if(e.message==='BACKFILL_INCOMPLETE')fail('Nâng cấp chưa đồng bộ đủ liên kết; hãy chạy đối chiếu lại.',409);
+     throw e;
+    }
+   }
+   fail('Phương thức nâng cấp không được hỗ trợ.',405);
   }
   const v2Person=p.match(/^\/api\/admin\/safety\/relationships\/person\/([^/]+)$/);
   if(p==='/api/admin/safety/relationships'||p==='/api/admin/safety/relationships/preview'||p==='/api/admin/safety/relationships/review'||v2Person){
    // This endpoint must never accept production traffic, even if an attacker
    // guesses the path or experimental D1 tables were accidentally created.
-   if(!stagingV2Enabled(env,url.origin))fail('Chức năng quan hệ v2 chỉ mở trên staging độc lập.',404);
+   if(!v2Allowed)fail('Chức năng quan hệ v2 chỉ mở trên staging hoặc dữ liệu chạy thử được cho phép.',404);
    if(!await relationshipSchemaReady(db)||!await monitoringReady(db))
     fail('Staging chưa hoàn tất cấu trúc quan hệ và kiểm tra sao lưu.',503);
    if(v2Person&&m==='GET'){
@@ -133,7 +155,7 @@ export default {async fetch(req,env,ctx){
    if(p==='/api/admin/safety/relationships/preview'&&m==='GET')
     return json(await planStagingImport(db));
    if(p==='/api/admin/safety/relationships'&&m==='POST'){
-    try{return json(await proposeStagingRelationshipV2(db,user,await body(req,5000)),201);}
+    try{return json(await proposeStagingRelationshipV2(db,user,await body(req,5000),{authorizedDemo:v2Demo}),201);}
     catch(e){if(e.message==='DUPLICATE_RELATIONSHIP')fail('Quan hệ này đã có trong dữ liệu.',409);
      if(e.message==='INVALID_PROPOSAL')fail('Đề xuất quan hệ chưa hợp lệ; cần kiểm tra hồ sơ, nguồn xác minh và liên kết.',400);
      throw e;}

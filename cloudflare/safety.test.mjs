@@ -176,5 +176,40 @@ test('safety platform integration',async t=>{
    {...stageEnv,APP_ENV:'production'});
   assert.equal(disabled.status,404);
  });
+ await t.test('explicit demo mode upgrades legacy test links after password and snapshot confirmation',async()=>{
+  const demoOrigin='https://giapha-hotran.hotran.workers.dev';
+  const demoEnv={...env,APP_ENV:'demo',RELATIONSHIP_V2_DEMO_MODE:'enabled',RELATIONSHIP_V2_DEMO_ORIGIN:demoOrigin};
+  const demoRequest=async(path,method='GET',data,options={})=>{
+   queryCount=0;queries.length=0;
+   return worker.fetch(new Request(demoOrigin+path,{method,
+    headers:{Origin:options.origin??demoOrigin,'Content-Type':'application/json',Cookie:options.cookie??cookie},
+    ...(data===undefined?{}:{body:JSON.stringify(data)})}),demoEnv);
+  };
+  const beforePeople=rows('people'),beforeUsers=rows('users'),beforeSessions=rows('sessions');
+  const snapshot=await okay(await demoRequest('/api/admin/safety/relationships/demo-setup'));
+  assert.equal(snapshot.demo,true);
+  const payload={confirm:'NANG CAP DU LIEU THU',revision:snapshot.revision,fingerprint:snapshot.fingerprint,password};
+  assert.equal((await demoRequest('/api/admin/safety/relationships/demo-setup','POST',{...payload,password:'incorrect'})).status,401);
+  assert.equal((await demoRequest('/api/admin/safety/relationships/demo-setup','POST',{...payload,confirm:'WRONG'})).status,400);
+  assert.equal((await demoRequest('/api/admin/safety/relationships/demo-setup','POST',payload,{origin:'https://attacker.test'})).status,403);
+  const member=await syntheticCookie('demo-mode-member','member');
+  assert.equal((await demoRequest('/api/admin/safety/relationships/demo-setup','POST',payload,{cookie:member})).status,403);
+  // Calling a fresh preview avoids stale revision after failed password rate tracking.
+  const fresh=await okay(await demoRequest('/api/admin/safety/relationships/demo-setup'));
+  const result=await okay(await demoRequest('/api/admin/safety/relationships/demo-setup','POST',{
+   ...payload,revision:fresh.revision,fingerprint:fresh.fingerprint}));
+  assert.equal(result.upgraded,true);
+  assert.equal(result.legacyPeopleChanged,0);
+  assert.deepEqual(rows('people'),beforePeople);
+  // One extra synthetic account was intentionally inserted by syntheticCookie.
+  assert.deepEqual(rows('users').filter(x=>x.id!=='demo-mode-member'),beforeUsers);
+  assert.deepEqual(rows('sessions').filter(x=>x.user_id!=='demo-mode-member'),beforeSessions);
+  const status=await okay(await demoRequest('/api/admin/safety/status'));
+  assert.equal(status.relationshipV2Mode,'demo');
+  assert.equal(status.relationshipV2Ready,true);
+  const forbidden=await worker.fetch(new Request(demoOrigin+'/api/admin/safety/relationships',{headers:{Cookie:cookie}}),
+   {...demoEnv,APP_ENV:'production'});
+  assert.equal(forbidden.status,404);
+ });
  console.log('Largest observed D1 request:',maxQueries,'queries; production writes: none');sqlite.close();
 });
