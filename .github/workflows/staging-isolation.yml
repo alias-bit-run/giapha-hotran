@@ -1,9 +1,11 @@
 name: Staging isolation preflight
 on:
   push:
-    branches: [main, chore/staging-isolation-preflight]
+    branches: [main, chore/staging-isolation-preflight, chore/staging-manual-release-guard]
     paths:
       - 'scripts/staging-preflight*.mjs'
+      - 'scripts/prepare-staging-config*.mjs'
+      - '.github/workflows/staging-manual-deploy.yml'
       - 'wrangler.staging.example.jsonc'
       - 'docs/STAGING-SAFETY.md'
       - '.github/workflows/staging-isolation.yml'
@@ -11,6 +13,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/staging-preflight*.mjs'
+      - 'scripts/prepare-staging-config*.mjs'
+      - '.github/workflows/staging-manual-deploy.yml'
       - 'wrangler.staging.example.jsonc'
       - 'docs/STAGING-SAFETY.md'
       - '.github/workflows/staging-isolation.yml'
@@ -27,7 +31,7 @@ jobs:
         with:
           node-version: '24'
       - name: Validate staging separation and fail-closed rules with synthetic configs
-        run: node --test scripts/staging-preflight.test.mjs
+        run: node --test scripts/staging-preflight.test.mjs scripts/prepare-staging-config.test.mjs
       - name: Confirm the example cannot be deployed as configured
         run: |
           if node scripts/staging-preflight.mjs wrangler.jsonc wrangler.staging.example.jsonc; then

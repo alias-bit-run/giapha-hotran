@@ -36,3 +36,6 @@ backups/
 *.zip
 *.rar
 *.7z
+
+# Generated staging-only deploy config; never commit environment values.
+wrangler.staging.generated.jsonc
