@@ -5,7 +5,7 @@
  *
  * Enabled accounts fail closed if MFA_ENCRYPTION_KEY is missing or corrupt.
  */
-import previous from './social-worker.mjs';
+import socialWorker from './social-worker.mjs';
 import {newTotpSecret,verifyTotp,digest,sealSecret,openSecret,recoveryCodes,
  recoveryHash,totpURI,checkEncryptionKey} from './twofactor-core.mjs';
 
@@ -122,7 +122,7 @@ const exempt=p=>p==='/api/health'||p==='/api/auth/status'||
  /^\/api\/auth\/social\/(google|apple)\/(start|callback)$/.test(p)||
  p==='/api/auth/membership-requests'||p==='/api/public/contact'||
  p==='/api/public'||p.startsWith('/api/public/');
-export default {async fetch(req,env,ctx){
+export function createTwoFactorWorker(previous=socialWorker){return {async fetch(req,env,ctx){
  const url=new URL(req.url),p=url.pathname,m=req.method;
  if(!p.startsWith('/api/'))return previous.fetch(req,env,ctx);
  try{
@@ -249,4 +249,5 @@ export default {async fetch(req,env,ctx){
   console.error('2FA request failed',e.name);
   return error('Không thực hiện được yêu cầu xác thực hai bước.',500);
  }
-}};
+}};}
+export default createTwoFactorWorker();
