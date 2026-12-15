@@ -2,7 +2,7 @@
  * Branch edit delegation. Grants only scoped edits to existing profile fields.
  * Never changes a user's global role, branch, genealogy links or archives.
  */
-import {fail} from './safety-store.mjs';
+import {fail,audit} from './safety-store.mjs';
 const branchName=value=>typeof value==='string'&&value.trim().length>0&&
  value.trim().length<=160&&!/[\u0000-\u001f]/.test(value)?value.trim():null;
 export const BRANCH_EDIT_FIELDS=new Set(['recordVersion','name','relation','birth','death','address','province','bio','photo']);
@@ -56,6 +56,7 @@ export async function updateBranchGrant(db,user,body){
   db.prepare('INSERT OR IGNORE INTO safety_branch_editors(id,user_id,branch,granted_by,created_at) VALUES(?,?,?,?,?)')
    .bind(crypto.randomUUID(),userId,branch,user.id,now):
   db.prepare('DELETE FROM safety_branch_editors WHERE user_id=? AND branch=?').bind(userId,branch),
+  audit(db,user,'branch-grant-changed',{memberId:userId,branch,enabled}),
   db.prepare('INSERT INTO activity_logs(id,actor,action,created_at) VALUES(?,?,?,?)').bind(
    key,user.name,enabled?'Cấp quyền cập nhật hồ sơ chi họ':'Thu hồi quyền cập nhật hồ sơ chi họ',now)];
  await db.batch(ops);
