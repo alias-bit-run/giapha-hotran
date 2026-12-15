@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from './safety-worker.mjs';
-import {sha256,validateArchive,checkpointStatements} from './safety-store.mjs';
+import {sha256,validateArchive,checkpointStatements,initializeSafety} from './safety-store.mjs';
 import {encryptArchive,decryptArchive} from '../apps/web/src/backup-crypto.mjs';
 import {reviewGenealogy} from '../apps/web/src/data-quality.mjs';
 const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('./demo-d1.sql',import.meta.url),'utf8'));sqlite.exec('PRAGMA foreign_keys=ON');
@@ -141,6 +141,40 @@ test('safety platform integration',async t=>{
  });
  await t.test('snapshot chunks preserve emoji and multibyte text',async()=>{
   queryCount=0;const sample={format:'test',sha256:'test',data:{text:'đ🌳'.repeat(450000)}};const id='unicode-checkpoint';await DB.batch(checkpointStatements(DB,sample,{name:'Test'},id));const joined=sqlite.prepare('SELECT payload FROM safety_restore_chunks WHERE point_id=? ORDER BY part').all(id).map(r=>r.payload).join('');assert.deepEqual(JSON.parse(joined),sample);
+ });
+ await t.test('staging v2 routes keep admin, origin, audit and real records safe',async()=>{
+  const original=rows('people'),stageOrigin='https://giapha-hotran-staging.example.test';
+  const stageEnv={...env,APP_ENV:'staging',RELATIONSHIP_V2_STAGE:'enabled',RELATIONSHIP_V2_STAGING_ORIGIN:stageOrigin};
+  const stage=async(path,method='GET',data,options={})=>{
+   queryCount=0;queries.length=0;
+   return worker.fetch(new Request(stageOrigin+path,{method,headers:{Origin:options.origin??stageOrigin,
+    'Content-Type':'application/json',Cookie:options.cookie??cookie},...(data===undefined?{}:{body:JSON.stringify(data)})}),stageEnv);
+  };
+  assert.equal((await stage('/api/admin/safety/relationships')).status,503);
+  sqlite.exec(readFileSync(new URL('./experimental/genealogy-v2-schema.sql',import.meta.url),'utf8'));
+  for(let i=0;i<10;i++){if((await initializeSafety(DB)).ready)break;if(i===9)assert.fail('v2 revision triggers not ready');}
+  assert.equal((await okay(await stage('/api/admin/safety/status'))).relationshipV2Ready,true);
+  const member=await syntheticCookie('v2-stage-member','member');
+  assert.equal((await stage('/api/admin/safety/relationships','GET',undefined,{cookie:''})).status,401);
+  assert.equal((await stage('/api/admin/safety/relationships','GET',undefined,{cookie:member})).status,403);
+  assert.equal((await stage('/api/admin/safety/relationships','POST',{}, {origin:'https://foreign.example.test'})).status,403);
+  const ids=sqlite.prepare('SELECT id FROM people p WHERE NOT EXISTS (SELECT 1 FROM safety_trash t WHERE t.person_id=p.id) ORDER BY id LIMIT 2').all().map(r=>r.id);
+  assert.equal(ids.length,2);
+  const created=await okay(await stage('/api/admin/safety/relationships','POST',{type:'partnership',
+   personA:ids[0],personB:ids[1],source:'Synthetic document'}),201);
+  assert.equal(created.verification,'proposed');
+  assert.ok((await okay(await stage('/api/admin/safety/relationships'))).partnerships.some(x=>x.id===created.id));
+  assert.ok((await okay(await stage('/api/admin/safety/relationships/person/'+ids[0]))).partnerships.some(x=>x.id===created.id));
+  const reviewed=await okay(await stage('/api/admin/safety/relationships/review','POST',
+   {type:'partnership',id:created.id,revision:1,verification:'confirmed',reviewSource:'Reviewed synthetic source'}));
+  assert.equal(reviewed.verification,'confirmed');
+  assert.equal((await stage('/api/admin/safety/relationships/review','POST',
+   {type:'partnership',id:created.id,revision:1,verification:'disputed',reviewSource:'Stale'})).status,409);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM genealogy_v2_change_log WHERE entity_id=?').get(created.id).n,2);
+  assert.deepEqual(rows('people'),original);
+  const disabled=await worker.fetch(new Request(stageOrigin+'/api/admin/safety/relationships',{headers:{Cookie:cookie}}),
+   {...stageEnv,APP_ENV:'production'});
+  assert.equal(disabled.status,404);
  });
  console.log('Largest observed D1 request:',maxQueries,'queries; production writes: none');sqlite.close();
 });
