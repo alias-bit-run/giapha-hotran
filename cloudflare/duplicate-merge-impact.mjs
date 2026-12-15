@@ -1,4 +1,5 @@
 import {fail,monitoringReady} from './safety-store.mjs';
+import {inspectMergeGraph,MAX_GRAPH_PEOPLE,MAX_GRAPH_RELATIONS} from './duplicate-merge-graph.mjs';
 
 // Read-only inventory of known relationship and history references. Counts are
 // informational, not permission to merge. Never changes identities or records.
@@ -15,7 +16,8 @@ export async function duplicateMergeImpact(db,input){
   db.prepare("SELECT p.id,v.version,(t.person_id IS NOT NULL) archived,"+
    "(SELECT COUNT(*) FROM people q WHERE q.spouse_id=p.id) spouseReferences,"+
    "(SELECT COUNT(*) FROM people q WHERE EXISTS(SELECT 1 FROM json_each("+safeParents+") j WHERE j.value=p.id)) parentReferences,"+
-   "(SELECT COUNT(*) FROM safety_person_history h WHERE h.person_id=p.id) historyEntries "+
+   "(SELECT COUNT(*) FROM safety_person_history h WHERE h.person_id=p.id) historyEntries,"+
+   "p.branch,CASE WHEN trim(p.photo)<>'' THEN 1 ELSE 0 END hasPhoto "+
    "FROM people p LEFT JOIN safety_person_versions v ON v.person_id=p.id "+
    "LEFT JOIN safety_trash t ON t.person_id=p.id WHERE p.id IN (?,?)").bind(...ids),
   db.prepare("SELECT revision FROM safety_control WHERE id=1"),
@@ -24,16 +26,25 @@ export async function duplicateMergeImpact(db,input){
  const hasPartners=tables.has('genealogy_v2_partnerships'),hasParents=tables.has('genealogy_v2_parent_sets');
  if(hasPartners)stmt.push(db.prepare("SELECT id,(SELECT COUNT(*) FROM genealogy_v2_partnerships v WHERE v.person_a=p.id OR v.person_b=p.id) n FROM people p WHERE p.id IN (?,?)").bind(...ids));
  if(hasParents)stmt.push(db.prepare("SELECT id,(SELECT COUNT(*) FROM genealogy_v2_parent_sets v WHERE v.child_id=p.id OR v.parent_a=p.id OR v.parent_b=p.id) n FROM people p WHERE p.id IN (?,?)").bind(...ids));
+ const graphOffset=stmt.length;
+ stmt.push(db.prepare("SELECT id,parent_ids,spouse_id FROM people ORDER BY id LIMIT "+(MAX_GRAPH_PEOPLE+1)));
+ if(hasPartners)stmt.push(db.prepare("SELECT person_a,person_b FROM genealogy_v2_partnerships ORDER BY id LIMIT "+(MAX_GRAPH_RELATIONS+1)));
+ if(hasParents)stmt.push(db.prepare("SELECT child_id,parent_a,parent_b FROM genealogy_v2_parent_sets ORDER BY id LIMIT "+(MAX_GRAPH_RELATIONS+1)));
  const result=await db.batch(stmt),rows=result[0].results;
  if(rows.length!==2)fail('Không tìm thấy đủ hai hồ sơ.',404);
  if(rows.some(p=>p.archived||p.version!==versions[p.id]))fail('Hồ sơ đã thay đổi hoặc đang lưu trữ; hãy tải lại.',409);
  let offset=3;
  const partners=hasPartners?new Map(result[offset++].results.map(p=>[p.id,p.n])):null;
  const parents=hasParents?new Map(result[offset++].results.map(p=>[p.id,p.n])):null;
- return {records:ids.map(id=>{
+ let graphIndex=graphOffset;
+ const graph=inspectMergeGraph(result[graphIndex++].results,
+  hasPartners?result[graphIndex++].results:[],
+  hasParents?result[graphIndex++].results:[],...ids);
+ const differentBranch=rows[0].branch!==rows[1].branch;
+ return {graph,differentBranch,records:ids.map(id=>{
   const row=rows.find(p=>p.id===id);
   return {id,version:row.version,spouseReferences:row.spouseReferences,parentReferences:row.parentReferences,
-   historyEntries:row.historyEntries,v2Partnerships:partners?.get(id)??null,v2ParentSets:parents?.get(id)??null};
+   historyEntries:row.historyEntries,hasPhoto:row.hasPhoto===1,v2Partnerships:partners?.get(id)??null,v2ParentSets:parents?.get(id)??null};
  }),revision:result[1].results[0]?.revision??null,invalidParentRecords:result[2].results[0].n,
   complete:false,canMerge:false};
 }

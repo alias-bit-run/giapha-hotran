@@ -10,6 +10,7 @@ on:
       - 'apps/web/src/duplicates*'
       - 'apps/web/src/duplicate-impact*'
       - 'cloudflare/duplicate-merge-impact.mjs'
+      - 'cloudflare/duplicate-merge-graph*'
       - 'apps/web/src/BranchEditor.jsx'
       - 'apps/web/src/branch-editor.css'
       - 'cloudflare/branch-permissions.mjs'
@@ -39,6 +40,7 @@ on:
       - 'apps/web/src/duplicates*'
       - 'apps/web/src/duplicate-impact*'
       - 'cloudflare/duplicate-merge-impact.mjs'
+      - 'cloudflare/duplicate-merge-graph*'
       - 'apps/web/src/BranchEditor.jsx'
       - 'apps/web/src/branch-editor.css'
       - 'cloudflare/branch-permissions.mjs'
@@ -84,6 +86,7 @@ jobs:
           node --test cloudflare/experimental/relationships-v2-view.test.mjs
       - name: Test member permissions, archived people and regression
         run: |
+          node --test cloudflare/duplicate-merge-graph.test.mjs
           node --test cloudflare/safety.test.mjs
           node --test cloudflare/experimental/relationships-v2-backup.test.mjs
           node cloudflare/test.mjs cloudflare/demo-d1.sql

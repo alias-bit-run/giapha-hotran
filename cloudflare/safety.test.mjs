@@ -211,6 +211,8 @@ test('safety platform integration',async t=>{
   const beforeImpact=rows('people'),beforeEvents=rows('safety_events');
   const impact=await okay(await request(impactRoute,'POST',impactBody));
   assert.equal(impact.canMerge,false);assert.equal(impact.complete,false);
+  assert.equal(typeof impact.graph.checked,'boolean');assert.ok(Array.isArray(impact.graph.issues));
+  assert.equal(typeof impact.records[0].hasPhoto,'boolean');
   assert.deepEqual(impact.records.map(p=>p.id),[first.id,second.id]);
   assert.equal(impact.records[1].spouseReferences,sqlite.prepare('SELECT COUNT(*) n FROM people WHERE spouse_id=?').get(second.id).n);
   assert.equal(impact.records[1].parentReferences,sqlite.prepare('SELECT COUNT(*) n FROM people p WHERE EXISTS(SELECT 1 FROM json_each(p.parent_ids) j WHERE j.value=?)').get(second.id).n);
@@ -326,6 +328,11 @@ test('safety platform integration',async t=>{
   const proposal=await okay(await stage('/api/admin/safety/relationships','POST',
    {type:'parent_set',childId:ids[1],parentA:ids[0],kind:'biological',source:'Proposal not yet checked'}),201);
   assert.equal(proposal.verification,'proposed');
+  const versions=Object.fromEntries(sqlite.prepare('SELECT person_id,version FROM safety_person_versions WHERE person_id IN (?,?)').all(...ids).map(x=>[x.person_id,x.version]));
+  const impact=await okay(await stage('/api/admin/safety/duplicates/impact','POST',{keepId:ids[0],otherId:ids[1],recordVersions:versions}));
+  assert.ok(impact.graph.issues.includes('ancestor_descendant'));
+  assert.ok(impact.graph.issues.includes('pair_are_partners'));
+  assert.equal(impact.canMerge,false);
   const adminGraph=await okay(await stage('/api/family/relationships'));
   assert.equal(adminGraph.available,true);
   assert.equal(adminGraph.visibility,'admin-with-status');

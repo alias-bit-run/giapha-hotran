@@ -27,3 +27,7 @@
 Chọn hồ sơ dự kiến giữ lại trong phần rà soát. Bản xem trước chỉ đọc danh sách đã tải, đếm trường khác nhau và các hồ sơ có liên kết cha mẹ/phối ngẫu cũ tới hồ sơ nguồn. Không phải kiểm kê đầy đủ; chưa có quyền ghi, chưa hợp nhất, chưa kiểm tra quan hệ v2, tài khoản, tài liệu hoặc khả năng hoàn tác. Kiểm thử: `node --test apps/web/src/duplicate-impact.test.mjs`.
 
 Nút **Kiểm tra tham chiếu trên máy chủ** dùng API POST `/api/admin/safety/duplicates/impact`, giới hạn quản trị viên, kiểm tra Origin và phiên bản hai hồ sơ. Đếm tham chiếu cha mẹ/phối ngẫu (kể cả hồ sơ lưu trữ), lịch sử và các bảng quan hệ v2 nếu có; báo dữ liệu cha mẹ lỗi. Không trả nội dung lịch sử, không sửa dữ liệu. Kết quả chưa phải kế hoạch hợp nhất và không bảo đảm kiểm kê đầy đủ. Kiểm thử quyền và tính chỉ đọc nằm trong `cloudflare/safety.test.mjs`.
+
+### Kiểm tra xung đột đồ thị
+
+Kiểm tra chỉ đọc cả liên kết cũ và v2 (mọi trạng thái xác minh), phát hiện đường tổ tiên/hậu duệ trực tiếp hoặc gián tiếp, quan hệ phối ngẫu giữa hai hồ sơ, nhiều phối ngẫu cũ và nhóm cha mẹ khác nhau. Giới hạn 5.000 hồ sơ, 10.000 liên kết mỗi bảng v2; vượt giới hạn hoặc tham chiếu lỗi thì không coi đồ thị đã kiểm tra đầy đủ. Báo cờ khác chi và có ảnh đại diện, không đưa nội dung ảnh ra ngoài. Không suy luận danh tính hoặc tự lựa chọn dữ liệu. Chưa kiểm kê tài liệu/tài khoản và chưa có giao dịch gộp hay hoàn tác. Test: `node --test cloudflare/duplicate-merge-graph.test.mjs cloudflare/safety.test.mjs`.

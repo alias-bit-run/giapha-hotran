@@ -4,6 +4,15 @@ import './duplicate-review.css';
 import {previewDuplicateImpact} from './duplicate-impact.mjs';
 
 const statusNames={not_duplicate:'Đã xác nhận là hai người khác nhau',needs_evidence:'Đang cần chứng cứ',reopen:'Chưa kết luận'};
+const graphWarnings={
+ graph_limit:'Vượt giới hạn kiểm tra; chưa thể đánh giá toàn bộ cây.',
+ invalid_graph_reference:'Phả đồ có tham chiếu lỗi hoặc mã người không tồn tại.',
+ missing_pair:'Không tìm thấy đủ hai hồ sơ trong phả đồ.',
+ ancestor_descendant:'Hai hồ sơ có quan hệ tổ tiên/hậu duệ; nếu gộp sẽ gây vòng lặp.',
+ pair_are_partners:'Hai hồ sơ có liên kết phối ngẫu với nhau.',
+ legacy_multiple_spouses:'Gộp có thể làm mất phối ngẫu trong cấu trúc cũ.',
+ different_parent_groups:'Hai hồ sơ có nhóm cha mẹ khác nhau, cần đối chiếu nguồn.'
+};
 const grades={high:'Cao',medium:'Trung bình',low:'Cần đối chiếu'};
 const asText=(p)=>'Đời '+(p.generation||'?')+(p.branch?' · '+p.branch:'')+
  (p.birth?' · Sinh '+p.birth:' · Chưa rõ năm sinh');
@@ -72,7 +81,16 @@ function DuplicateActions({pair,review,onSaved,people}){
      <strong>{i===0?'Hồ sơ giữ lại':'Hồ sơ nguồn'}</strong>
      <p>Tham chiếu phối ngẫu: {row.spouseReferences}; tham chiếu cha/mẹ: {row.parentReferences}; mục lịch sử: {row.historyEntries}.</p>
      <p>Phối ngẫu v2: {row.v2Partnerships??'Chưa có bảng'}; nhóm cha/mẹ v2: {row.v2ParentSets??'Chưa có bảng'}.</p>
+     <p>Ảnh đại diện: {row.hasPhoto?'Có, cần bảo toàn':'Không có'}.</p>
     </div>)}
+    {currentInventory.differentBranch&&<p className="dupes-warning">Hai hồ sơ khác chi họ: cần kiểm tra quyền truy cập và nguồn gốc.</p>}
+    {currentInventory.graph&&<section aria-label="Kiểm tra xung đột phả hệ">
+     <h4>Kiểm tra xung đột phả hệ</h4>
+     {currentInventory.graph.issues.length?<ul>{currentInventory.graph.issues.map(code=>
+      <li key={code}>{graphWarnings[code]||code}</li>)}</ul>:
+      <p>Không phát hiện các xung đột đã kiểm tra; không đồng nghĩa được phép gộp.</p>}
+     <small>Kiểm tra thận trọng cả quan hệ v2 chưa xác minh. {currentInventory.graph.checked?'Đã kiểm tra đồ thị trong giới hạn.':'Chưa kiểm tra đầy đủ đồ thị.'}</small>
+    </section>}
     {currentInventory.invalidParentRecords>0&&<p role="alert">Có {currentInventory.invalidParentRecords} hồ sơ có dữ liệu cha mẹ lỗi.</p>}
     <small>Ảnh chụp kiểm tra tại phiên bản dữ liệu {currentInventory.revision??'chưa rõ'}; hãy kiểm tra lại nếu dữ liệu thay đổi.</small>
    </div>}
