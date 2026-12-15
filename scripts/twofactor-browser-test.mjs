@@ -9,6 +9,7 @@ const pwd='ci-mfa-browser-admin-password-12345';
 const bootstrap='ci-mfa-browser-bootstrap-12345678901234567890';
 const mfaKey=Buffer.alloc(32,97).toString('base64');
 const evidence='mfa-browser-artifacts';mkdirSync(evidence,{recursive:true});
+const persist=evidence+'/isolated-d1';mkdirSync(persist,{recursive:true});
 let server,log;const results=[],errors=[];
 const kill=()=>{
  if(!server)return;
@@ -19,9 +20,9 @@ const timeout=setTimeout(()=>{kill();process.exit(1);},230000);
 try{
  writeFileSync('.dev.vars','ADMIN_BOOTSTRAP_TOKEN='+bootstrap+'\nMFA_ENCRYPTION_KEY='+mfaKey+'\n');
  execFileSync('npx',['--yes','wrangler@4','d1','execute','giapha-hotran-db',
-  '--local','--file=cloudflare/demo-d1.sql'],{
+  '--local','--persist-to='+persist,'--file=cloudflare/demo-d1.sql'],{
   stdio:'pipe',timeout:90000,maxBuffer:10000000,env:{...process.env,CI:'true'}});
- server=spawn('npx',['--yes','wrangler@4','dev','--local','--ip','127.0.0.1','--port','8814'],{
+ server=spawn('npx',['--yes','wrangler@4','dev','--local','--ip','127.0.0.1','--port','8814','--persist-to='+persist],{
   detached:true,env:{...process.env,CI:'true'},stdio:['ignore','pipe','pipe']});
  log=createWriteStream(evidence+'/worker.log');server.stdout.pipe(log);server.stderr.pipe(log);
  let ready=false;
