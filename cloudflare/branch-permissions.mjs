@@ -62,6 +62,7 @@ export async function updateBranchGrant(db,user,body){
 }
 export async function assertBranchCanEdit(db,user,id,b){
  validateBranchEditPayload(b);
+ await ensureBranchTable(db);
  const row=await db.prepare(
   'SELECT p.branch,p.id,p.seq FROM people p JOIN safety_branch_editors g '+
   'ON g.branch=p.branch AND g.user_id=? '+
