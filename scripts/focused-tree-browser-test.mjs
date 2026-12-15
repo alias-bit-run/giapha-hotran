@@ -47,7 +47,7 @@ try{
     await page.getByRole('combobox',{name:'Thành viên trung tâm'}).selectOption(target.id);
     const label=await page.locator('.fft-center strong').innerText();
     assert.equal(label,target.name);
-    await page.getByRole('button',{name:'Hồ sơ',exact:true}).first().click();
+    await page.locator('.fft-center .fft-node-actions button').first().click();
     await page.getByRole('button',{name:/Quay lại Phả đồ/}).click();
     await page.getByRole('heading',{name:'Quanh một người'}).waitFor();
     assert.equal(await page.locator('.fft-center strong').innerText(),target.name,'focus must survive profile navigation');
