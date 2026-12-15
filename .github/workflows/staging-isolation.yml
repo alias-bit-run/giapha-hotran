@@ -1,0 +1,37 @@
+name: Staging isolation preflight
+on:
+  push:
+    branches: [main, chore/staging-isolation-preflight]
+    paths:
+      - 'scripts/staging-preflight*.mjs'
+      - 'wrangler.staging.example.jsonc'
+      - 'docs/STAGING-SAFETY.md'
+      - '.github/workflows/staging-isolation.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/staging-preflight*.mjs'
+      - 'wrangler.staging.example.jsonc'
+      - 'docs/STAGING-SAFETY.md'
+      - '.github/workflows/staging-isolation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate staging separation and fail-closed rules with synthetic configs
+        run: node --test scripts/staging-preflight.test.mjs
+      - name: Confirm the example cannot be deployed as configured
+        run: |
+          if node scripts/staging-preflight.mjs wrangler.jsonc wrangler.staging.example.jsonc; then
+            echo 'FAIL: Example must not pass without a real isolated staging D1'; exit 1
+          fi
+      - name: Check tracked changes
+        run: git diff --check
