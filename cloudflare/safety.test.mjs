@@ -190,7 +190,7 @@ test('safety platform integration',async t=>{
   assert.deepEqual(new Set(JSON.parse(child.parent_ids)),new Set([dad.id,mom.id]));
   assert.deepEqual(rows('people').filter(p=>initial.some(x=>x.id===p.id)),initial);
   assert.deepEqual(rows('users'),users);assert.deepEqual(rows('sessions'),sessions);
-  assert.equal((await okay(await request(target,'POST',{plan})).canImport,false,'no blind retry');
+  assert.equal((await okay(await request(target,'POST',{plan}))).canImport,false,'no blind retry');
   assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
  });
  await t.test('staging v2 routes keep admin, origin, audit and real records safe',async()=>{
