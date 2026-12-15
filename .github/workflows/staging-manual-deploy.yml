@@ -1,0 +1,55 @@
+name: Deploy isolated genealogy staging (manual only)
+on:
+  workflow_dispatch:
+    inputs:
+      staging_origin:
+        description: "Exact HTTPS staging origin (hostname must contain staging)"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: genealogy-staging-manual-deploy
+  cancel-in-progress: false
+jobs:
+  deploy-staging:
+    name: Validate isolation and deploy Worker to staging
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+      url: ${{ inputs.staging_origin }}
+    timeout-minutes: 20
+    env:
+      CF_STAGING_D1_ID: ${{ secrets.CF_STAGING_D1_ID }}
+      CF_STAGING_ORIGIN: ${{ inputs.staging_origin }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_STAGING_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_STAGING_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Require explicitly configured staging-only credentials
+        run: |
+          test -n "$CF_STAGING_D1_ID" || { echo 'BLOCK: missing isolated D1 staging ID'; exit 2; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'BLOCK: missing staging API token'; exit 2; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo 'BLOCK: missing staging Cloudflare account ID'; exit 2; }
+      - run: npm ci
+      - name: Test staging isolation and relationship persistence safeguards
+        run: |
+          node --test scripts/staging-preflight.test.mjs scripts/prepare-staging-config.test.mjs
+          node --test cloudflare/experimental/relationships-v2.test.mjs
+          node --test cloudflare/experimental/relationships-v2-backup.test.mjs
+      - name: Build website for isolated staging
+        run: npm run build
+      - name: Generate configuration from staging-only input
+        run: node scripts/prepare-staging-config.mjs wrangler.jsonc wrangler.staging.example.jsonc wrangler.staging.generated.jsonc
+      - name: Fail closed if Worker/D1/route match production
+        run: node scripts/staging-preflight.mjs wrangler.jsonc wrangler.staging.generated.jsonc
+      - name: Deploy isolated Worker without running any D1 migration
+        run: npx --yes wrangler@4 deploy --config wrangler.staging.generated.jsonc
+      - name: Confirm generated config is untracked
+        run: |
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo 'Staging Worker deployment command finished. D1 schema/data were not modified by this workflow.'
