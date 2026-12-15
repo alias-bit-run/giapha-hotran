@@ -116,13 +116,13 @@ test('tampered v2 archives fail validation before any restore writes',async()=>{
  await stageLegacyV2(f.db,f.rows('people'),{environment:'isolated-staging',actorId:'ci:isolated'});
  const base=(await archived(f)).backup;
  const drop=structuredClone(base);delete drop.data.genealogy_v2_parent_sets;
- await assert.rejects(()=>validateArchive(await recalc(drop)),/thiếu một phần quan hệ/);
+ await assert.rejects(async()=>validateArchive(await recalc(drop)),/thiếu một phần quan hệ/);
  const swaps=structuredClone(base);swaps.data.genealogy_v2_partnerships[0].person_a='missing-person';
- await assert.rejects(()=>validateArchive(await recalc(swaps)),/phối ngẫu v2/);
+ await assert.rejects(async()=>validateArchive(await recalc(swaps)),/phối ngẫu v2/);
  const bad=structuredClone(base);bad.data.genealogy_v2_parent_sets[0].parent_b=bad.data.genealogy_v2_parent_sets[0].child_id;
- await assert.rejects(()=>validateArchive(await recalc(bad)),/Nhóm cha mẹ v2/);
+ await assert.rejects(async()=>validateArchive(await recalc(bad)),/Nhóm cha mẹ v2/);
  const rev=structuredClone(base);rev.data.genealogy_v2_partnerships[0].revision=-1;
- await assert.rejects(()=>validateArchive(await recalc(rev)),/Giá trị số không hợp lệ/);
+ await assert.rejects(async()=>validateArchive(await recalc(rev)),/Giá trị số không hợp lệ/);
  assert.equal(f.count('genealogy_v2_parent_sets'),base.data.genealogy_v2_parent_sets.length);
  f.close();
 });
