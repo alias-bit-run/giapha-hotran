@@ -69,3 +69,18 @@
  .fft-layout{display:block}
  .fft-group{margin-bottom:10px}
 }
+
+/* Profile relationship details reuse the same status vocabulary and one font. */
+.fft-profile{min-width:0}
+.fft-profile-section{padding-top:15px;border-top:1px solid #dfd2be;margin-top:14px}
+.fft-profile-section:first-of-type{border-top:0}
+.fft-profile-section h3{font-size:.97rem;margin:0 0 12px;color:#533a28}
+.fft-profile-relation{display:flex;flex-direction:column;align-items:start;gap:8px;padding:10px 0;border-bottom:1px dashed #dbcbb7;min-width:0}
+.fft-profile-relation:last-child{border-bottom:0}
+.fft-profile-relation-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.85rem;line-height:1.5;overflow-wrap:anywhere}
+.fft-profile-link{display:flex;flex-direction:column;gap:3px;background:#fffcf7;border:1px solid #d3bda0;border-radius:8px;padding:9px 11px;text-align:left;cursor:pointer;min-height:44px;max-width:100%;font-family:inherit;color:#503520;overflow-wrap:anywhere}
+.fft-profile-link strong{font-size:.89rem;line-height:1.4}
+.fft-profile-link small{font-size:.74rem;font-weight:400;color:#615344}
+.fft-profile-link:hover{background:#f5ebda}
+.fft-profile-link:focus-visible{outline:3px solid #946834;outline-offset:2px}
+.fft-profile .button{min-height:44px;max-width:100%;white-space:normal;text-align:left}
