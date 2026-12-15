@@ -69,11 +69,12 @@ try{
     report.push({browser:name,width,memberSearch:true,memberForm:true});
     if(width<800){const menu=page.locator('.mobile-menu-toggle');if(await menu.isVisible())await menu.click();}
     await sidebar.getByRole('button',{name:/Phả đồ/}).click();
-    await page.locator('.tree-expand').click();
+    await page.getByRole('button',{name:'Toàn màn hình',exact:true}).click();
     await page.locator('.tree-card[data-wide=true]').waitFor();
-    await page.locator('.tree-expand').click();
+    await page.getByRole('button',{name:width<800?'Thoát toàn màn hình':'Thoát',exact:true}).click();
     await page.locator('.tree-card[data-wide=false]').waitFor();
-    await page.getByRole('button',{name:'Toàn họ (v2)'}).click();
+    if(width<800)await page.locator('.tm-bar select').selectOption('network');
+    else await page.getByRole('button',{name:'Toàn họ (v2)'}).click();
     await page.getByRole('heading',{name:'Liên kết nhiều nhánh gia đình'}).waitFor();
     await page.locator('.fnet-node').first().waitFor();
     const initial=await page.locator('.fnet-board').evaluate(el=>{
@@ -101,7 +102,8 @@ try{
       'network mode must not overflow mobile viewport: '+JSON.stringify(networkOverflow));
     await page.screenshot({path:evidence+'/network-'+name+'-'+width+'.png',fullPage:true,animations:'disabled'});
     report.push({browser:name,width,network:initial,networkOverflow,focusRestored:true});
-    await page.getByRole('button',{name:'Quanh một người'}).click();
+    if(width<800)await page.locator('.tm-bar select').selectOption('focus');
+    else await page.getByRole('button',{name:'Quanh một người'}).click();
     await page.getByRole('heading',{name:'Quanh một người'}).waitFor();
     await page.getByText('Cha mẹ và người giám hộ',{exact:true}).waitFor();
     await page.getByText('Con theo từng nhóm cha mẹ',{exact:true}).waitFor();
