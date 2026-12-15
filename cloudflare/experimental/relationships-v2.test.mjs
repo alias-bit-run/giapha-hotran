@@ -62,7 +62,7 @@ test('legacy plan groups each child by explicit known parents; never guesses bio
  assert.equal(report.summary.parentSets,2);
  assert.ok(report.parentSets.every(x=>x.kind==='unspecified'&&x.verification==='proposed'));
  assert.ok(report.warnings.some(x=>x.code==='missing_parent'));
- assert.ok(report.warnings.some(x=>x.code==='spouse_unreciprocated'));
+ assert.ok(report.warnings.some(x=>x.code==='spouse_conflict'));
  assert.equal(report.parentSets.some(x=>x.childId==='f'),false);
 });
 
