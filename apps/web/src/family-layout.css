@@ -1,0 +1,194 @@
+/* Family workspace. Scoped overrides for the earlier mobile and heritage themes. */
+.app-shell{--rail:252px;--wine:#782e25;--line:#dfd4c5;--paper:#fffdf8;--label:clamp(15px,.89rem,22px)}
+.app-shell .topbar{display:flex!important;align-items:center;gap:10px;min-height:64px;padding:9px 20px!important;flex-wrap:nowrap!important}
+.app-shell .topbar .breadcrumb,.app-shell .desktop-reading-slider,.app-shell .display-settings-gear,.app-shell .plan-card,.roster-cards{display:none!important}
+.app-shell .topbar-actions{margin-left:auto;display:flex!important;gap:8px!important;align-items:center;flex-wrap:nowrap!important;width:auto!important}
+.app-shell .display-options>summary,.app-shell .nav-size,.app-shell .tree-expand,.app-shell .export-box>summary{
+ display:flex!important;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:6px 12px!important;
+ border:1px solid var(--line);border-radius:10px;background:var(--paper);color:#642b21;font-weight:600;font-size:16px;cursor:pointer;white-space:nowrap}
+.app-shell .display-options>summary span{display:inline!important;font-size:18px}
+.app-shell .display-options>summary::before,.app-shell .display-options>summary::after{display:none!important}
+.app-shell .display-options-panel .mobile-reading-slider{display:block!important}
+.display-options-panel{max-height:75dvh;overflow:auto}
+.size-presets{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0}
+.display-options-panel .size-presets button{width:100%;min-width:0;padding:4px;min-height:44px;font-size:16px;border:1px solid #dac9af;border-radius:8px;background:#fff9ee;color:#592a22}
+.display-options-panel .size-presets button[aria-pressed=true]{color:white;background:#70271e}
+.roster-search{position:relative;min-width:0;flex:1;max-width:460px}
+.roster-search input{width:100%;min-width:0;border:1px solid #d7cbbc;border-radius:12px;height:44px;padding:0 14px;color:#382720;background:#faf8f3;font-size:clamp(16px,.94rem,22px)}
+.roster-search>div{position:absolute;z-index:100;top:calc(100% + 7px);width:100%;max-height:60dvh;overflow:auto;border-radius:12px;background:white;border:1px solid #d8c9b1;box-shadow:0 12px 28px #31160826}
+.roster-search button,.roster-search p{display:grid;text-align:left;background:white;border:0;border-bottom:1px solid #eee4d6;padding:10px 14px;color:#3e2822;width:100%;font-size:var(--label)}
+.roster-search button:is(:hover,:focus-visible){background:#f9efdd}
+.roster-search small{color:#705444;font-size:15px}
+.app-shell .page-heading h1,.app-shell .members-heading h1{font-size:clamp(26px,1.6rem,38px)!important;color:#402419;line-height:1.24}
+.app-shell .page-heading{margin-bottom:16px!important;align-items:center;gap:12px}
+.app-shell .page-heading p{color:#65594d}
+.app-shell .page-heading .eyebrow,.app-shell[data-page=tree] .page-heading p,.app-shell[data-page=members] .page-heading p{display:none}
+.app-shell .button{font-size:clamp(16px,.93rem,22px);min-height:44px}
+.app-shell .page-content{padding:22px 26px 36px}
+.app-shell .tree-card .tree-topline,.app-shell .members-page-toolbar{display:flex!important;flex-wrap:wrap!important;align-items:center;justify-content:flex-start;gap:10px;padding:12px 16px!important;background:#faf5eb!important;color:#492d24!important;border-bottom:1px solid var(--line)}
+.app-shell .tree-card .tree-summary{display:flex!important;flex-direction:row;flex-wrap:wrap;gap:6px 12px;flex:1 1 300px;width:auto!important}
+.app-shell .tree-summary :is(span,b){font-size:var(--label)!important;color:#523327!important;white-space:nowrap}
+.app-shell .tree-summary span:has(i){display:none}
+.app-shell .tree-expand[aria-pressed=true]{background:#742e22;color:white}
+.app-shell .export-box{margin-left:auto}
+.app-shell .export-box>summary::after{content:'⌄';margin-left:9px}
+.app-shell .export-box[open]{flex:1 0 100%;min-width:0}
+.app-shell .export-box[open]>summary{width:fit-content;margin-left:auto}
+.app-shell .export-box[open]>summary::after{content:'⌃'}
+.app-shell .export-box :is(.tree-actions,.members-export-actions,.gedcom-actions){display:flex!important;align-items:center;flex-wrap:wrap!important;width:100%;gap:10px!important;justify-content:flex-start!important;padding:8px 0}
+.app-shell .tree-card .tree-actions button,.app-shell .tree-card .tree-actions button:hover{color:#62291d!important;background:white!important;border:1px solid #c9b090!important;width:auto!important}
+.app-shell .tree-card .gedcom-actions label{color:#432b22!important;font-size:var(--label);flex:1 1 220px}
+.app-shell .tree-card .tree-filters{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px}
+.app-shell .tree-card :is(.tree-select,.tree-preferences label,.tree-view-switch button){font-size:var(--label)!important}
+.app-shell .tree-card .tree-view-switch button{min-height:44px}
+.app-shell .tree-card .tree-toolbar{padding:8px 16px;gap:10px;flex-wrap:wrap}
+.app-shell .tree-card .tree-canvas{height:65dvh;overflow:auto;touch-action:pan-x pan-y pinch-zoom}
+.app-shell:has(.tree-card[data-wide=true]) :is(.topbar,.sidebar){display:none!important}
+.app-shell .tree-card[data-wide=true]{position:fixed!important;inset:0;z-index:999;max-width:none!important;width:100%!important;height:100dvh!important;overflow:auto!important;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:#fffcf5}
+.tree-card[data-wide=true] .tree-topline{position:sticky;top:0;z-index:10}
+.app-shell .tree-card[data-wide=true] .tree-canvas{height:calc(100dvh - 205px)}
+.app-shell .members-table-card .members-table-toolbar{display:flex;flex-wrap:wrap;gap:12px}
+.app-shell .members-table-toolbar .member-table-filters{display:flex;flex-wrap:wrap;align-items:center;flex:1;gap:10px;min-width:0}
+.app-shell .member-table-filters .search-field{min-width:210px;flex:1;max-width:480px}
+.app-shell .members-table-card table.members-table{min-width:0!important;width:100%!important;table-layout:fixed}
+.app-shell .members-table-card .members-table :is(th,td){font-size:clamp(14px,.86rem,21px)!important;white-space:normal!important;overflow-wrap:anywhere;padding:10px 6px!important;width:auto!important}
+.app-shell .members-table-card .members-table :is(th,td):first-child{width:21%!important}
+.app-shell .members-table-card .members-table :is(th,td):nth-child(3){width:6%!important}
+.app-shell .members-table-card .members-table :is(th,td):is(:nth-child(2),:nth-child(7),:last-child){width:8%!important}
+.app-shell .members-table .member-name-cell :is(span,strong,small),.app-shell .members-table .member-status{white-space:normal!important;overflow-wrap:anywhere;max-width:100%}
+.roster-empty{padding:20px;text-align:center}
+.modal-backdrop .archive-form-modal .form-label{font-size:clamp(15px,.9rem,22px)!important;color:#4f372b}
+.modal-backdrop .archive-form-modal :is(input:not([type=checkbox],[type=hidden],[type=file]),select,textarea){font-size:clamp(16px,.95rem,24px)!important;min-height:46px!important;height:auto!important;line-height:1.45!important;padding:10px 12px!important;width:100%;max-width:100%;min-width:0;border-radius:9px;border:1px solid #cbbdad;background:#fff;color:#302925}
+.modal-backdrop .archive-form-modal .form-columns{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+.modal-backdrop .person-form-fields h3{font-size:clamp(17px,1rem,26px);color:#752d22;border-bottom:1px solid #eadbc3;padding:8px 0;margin:0}
+.modal-backdrop .person-form-fields .person-relationships{display:grid!important;grid-template-columns:1fr!important;gap:18px!important}
+.relative-field{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;min-width:0}
+.relative-field label{margin:0!important}
+.relative-field small{grid-column:1/-1}
+.modal-backdrop .archive-form-modal .modal-header{display:flex!important;flex-wrap:nowrap!important;justify-content:space-between;gap:8px}
+.modal-backdrop .archive-form-modal .modal-header .eyebrow{display:none}
+.modal-backdrop .archive-form-modal .modal-header h2{font-size:clamp(20px,1.2rem,30px)!important}
+.modal-backdrop .archive-form-modal .modal-footer .button{font-size:clamp(16px,.93rem,21px)!important;min-height:46px}
+@media(min-width:801px){
+ html body .app-shell{display:grid!important;grid-template-columns:var(--rail) minmax(0,1fr)!important}
+ html body .app-shell .sidebar{width:var(--rail)!important;padding:12px!important;position:sticky!important;top:0!important;height:100dvh!important;display:flex!important;flex-direction:column}
+ .app-shell .sidebar .brand{padding:4px 6px 10px;min-height:56px}
+ .app-shell .brand strong{font-size:18px!important}
+ .app-shell .brand span,.app-shell .sidebar .nav-group{font-size:13px!important}
+ .app-shell .sidebar .family-switcher{padding:8px;margin:8px 0;font-size:16px}
+ .app-shell .sidebar nav.side-nav{flex:1;max-height:none!important;gap:4px;min-height:0}
+ .app-shell .sidebar .side-nav .nav-item,.app-shell .sidebar .sidebar-password{min-height:48px!important;padding:5px 8px!important;gap:10px!important;font-size:clamp(16px,.94rem,21px)!important;height:auto!important;flex-shrink:0}
+ .app-shell .sidebar :is(.nav-item,.sidebar-password) .heritage-icon{width:34px!important;height:34px!important;min-width:34px!important;flex:0 0 34px!important}
+ .app-shell .sidebar :is(.nav-item,.sidebar-password) svg{width:22px!important;height:22px!important}
+ .app-shell .sidebar .sidebar-bottom{font-size:16px;padding-top:6px}
+ .app-shell[data-compact=true]{--rail:78px}
+ .app-shell[data-compact=true] .sidebar :is(.family-switcher,.brand>div+div,.nav-group,.nav-item>span+span,.profile-button span+span,.profile-button b,.sidebar-password,.nav-item em){display:none!important}
+ .app-shell[data-compact=true] .sidebar :is(.brand,.profile-button,.nav-item){justify-content:center!important;padding:4px!important}
+ .app-shell[data-compact=true] .sidebar nav.side-nav{padding:0}
+}
+@media(max-width:1100px){
+ .app-shell .topbar .icon-button span:not(.icon){display:none}
+ .app-shell .overview-layout{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:1000px){
+ .app-shell .members-page .members-responsive-table{display:none!important}
+ .app-shell .roster-cards{display:grid!important;gap:10px;padding:10px;background:#f7f2e8}
+ .roster-cards>button{display:grid;grid-template-columns:46px minmax(0,1fr) 24px;align-items:center;text-align:left;gap:12px;background:white;border:1px solid #e0d2be;border-radius:14px;padding:14px;color:#40291e;box-shadow:0 2px 6px #6b362508}
+ .roster-cards>button:focus-visible,.roster-cards>button:hover{background:#fffbf0;border-color:#946236}
+ .roster-cards strong,.roster-cards small{display:block;overflow-wrap:anywhere}
+ .roster-cards strong{font-size:clamp(17px,1rem,26px)}
+ .roster-cards small{font-size:clamp(14px,.85rem,22px);color:#655043;margin-top:4px}
+ .roster-cards>button>span:last-child{font-size:28px;color:#93583c}
+}
+@media(max-width:800px){
+ html body .app-shell{display:block!important;padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
+ html body .app-shell .sidebar{position:fixed!important;inset:auto 0 0!important;z-index:85!important;width:100%!important;height:auto!important;max-height:86dvh!important;display:flex!important;flex-direction:column;padding:0 8px env(safe-area-inset-bottom)!important;border-radius:16px 16px 0 0;box-shadow:0 -4px 18px #32140822}
+ .app-shell .sidebar .brand,.app-shell .sidebar .family-switcher,.app-shell .nav-size,.app-shell .sidebar .sidebar-bottom{display:none!important}
+ html body .app-shell .sidebar .hm-member-quick{order:3;margin:0!important;flex:none}
+ html body .app-shell .sidebar .hm-primary{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:2px!important;padding:4px 0}
+ html body .app-shell .sidebar .hm-item{min-height:64px!important;height:auto!important;padding:4px 0!important;gap:3px!important;justify-content:center;align-items:center}
+ html body .app-shell .sidebar .hm-caption{font-size:clamp(12px,3.2vw,14px)!important;line-height:1.2!important;white-space:normal;word-break:normal!important}
+ html body .app-shell .sidebar .hm-item .heritage-icon{width:30px!important;height:30px!important;min-width:30px!important;flex:0 0 30px!important;border:0!important;box-shadow:none!important;background:none!important}
+ html body .app-shell .sidebar .hm-item svg{width:23px!important;height:23px!important}
+ html body .app-shell .sidebar.mobile-open .side-nav{max-height:calc(82dvh - 86px)!important;gap:5px;padding:10px}
+ .app-shell .sidebar.mobile-open .side-nav .nav-item{padding:6px 10px!important;min-height:48px!important;font-size:clamp(16px,.95rem,23px)!important;flex-shrink:0}
+ .app-shell .topbar{padding:8px 10px!important;gap:6px!important;min-height:60px!important;display:flex!important;flex-flow:row nowrap!important}
+ .app-shell .topbar .topbar-actions{gap:5px!important;flex:none!important;padding:0!important}
+ .app-shell .topbar .topbar-actions .icon-button{display:none!important}
+ .app-shell .topbar .display-tools,.app-shell .topbar .display-options{margin:0!important;width:44px!important;min-width:0!important;padding:0!important}
+ .app-shell .topbar .display-options-panel{position:fixed!important;top:68px!important;right:10px!important;left:auto!important;width:min(360px,94vw)!important}
+ .roster-search>div{width:min(92vw,420px)}
+ .app-shell .page-content{padding:14px 12px 20px!important}
+ .app-shell .page-heading{display:flex!important;flex-flow:row wrap!important;gap:8px!important;margin:0 0 12px!important;justify-content:space-between}
+ .app-shell .page-heading>div{flex:0 1 auto!important;width:auto!important;max-width:100%!important}
+ .app-shell .page-heading h1{font-size:clamp(22px,1.25rem,32px)!important;margin:0!important}
+ .app-shell .page-heading .heading-actions:empty,.app-shell[data-page=overview] .page-heading p{display:none!important}
+ .app-shell .page-heading .heading-actions button{margin:0!important;padding:8px 12px!important;font-size:clamp(15px,.9rem,21px)!important}
+ .app-shell .tree-card .tree-topline,.app-shell .members-page-toolbar{padding:8px!important;gap:6px!important}
+ .app-shell .tree-card .tree-summary{flex:1 0 100%;gap:10px;justify-content:space-between}
+ .app-shell .tree-summary :is(b:nth-of-type(2),b:nth-of-type(3)),.app-shell .members-page-toolbar .family-tree-select{display:none!important}
+ .app-shell .tree-card .tree-filters{display:flex!important;flex-flow:row wrap!important;gap:8px!important;padding:8px!important}
+ .app-shell .tree-card .tree-filters .search-field{flex:1 0 100%;max-width:100%!important}
+ .app-shell .tree-card .tree-filters .tree-select{display:grid!important;flex:1 1 40%;grid-template-columns:1fr!important;gap:3px;min-width:0;width:auto!important}
+ .app-shell .tree-card .tree-select select{width:100%!important;min-width:0!important}
+ .app-shell .tree-card .tree-filters .tree-view-switch{display:flex!important;flex-wrap:nowrap!important;overflow:auto!important;max-width:100%;width:100%;min-width:0}
+ .app-shell .tree-card .tree-view-switch button{white-space:nowrap!important;flex:0 0 auto!important;padding:8px 10px!important}
+ .app-shell .tree-card .tree-toolbar{display:flex!important;flex-wrap:wrap!important;padding:8px!important;gap:6px!important}
+ .app-shell .tree-card .tree-toolbar>div{width:auto!important;gap:6px!important;flex-wrap:wrap!important}
+ .app-shell .tree-card .tree-toolbar button{min-height:44px;font-size:15px;padding:6px 10px}
+ .app-shell .tree-card .gedcom-actions{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+ .app-shell .tree-card .gedcom-actions label{width:100%!important}
+ .app-shell .members-page-toolbar{background:none!important;border:0;padding:0!important}
+ .app-shell .members-table-card .members-table-toolbar{padding:10px!important;display:flex!important;flex-direction:column-reverse!important;gap:8px!important}
+ .app-shell .members-table-toolbar .member-table-filters{width:100%;display:flex!important;gap:8px;justify-content:flex-start}
+ .app-shell .members-table-toolbar .member-table-filters .search-field{order:-1;flex:1 0 100%;max-width:100%}
+ .app-shell .members-table-toolbar .member-page-size{margin:0;align-self:flex-start}
+ .modal-backdrop .archive-form-modal .form-columns,.modal-backdrop .archive-form-modal .relative-field{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .modal-backdrop .archive-form-modal .modal-footer{padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important;display:flex!important;gap:10px!important}
+ .modal-backdrop .archive-form-modal .modal-footer .button{flex:1 1 auto!important;width:auto!important;min-height:48px}
+ .modal-backdrop .archive-form-modal .modal-header{padding:10px 14px!important}
+ .modal-backdrop .archive-form-modal .modal-header button{flex:0 0 44px}
+}
+@media print{
+ .app-shell .sidebar,.app-shell .topbar,.tree-card .tree-expand,.export-box{display:none!important}
+ .app-shell .tree-card[data-wide=true]{position:static!important;height:auto!important;overflow:visible!important}
+}
+html body .modal-backdrop{z-index:1200!important}
+html body .app-shell:has(.modal-backdrop) .sidebar{z-index:0!important}
+@media(max-width:800px){
+ html body .app-shell .sidebar{z-index:35!important}
+ .app-shell .sidebar.mobile-open .mobile-public-link{display:flex!important}
+}
+.app-shell .sidebar .mobile-public-link{display:none!important}
+.app-shell .tree-card .tree-topline{flex-direction:row!important;height:auto!important;min-height:0!important;align-content:center}
+.app-shell .tree-card .tree-summary{min-height:0!important;flex-grow:1!important}
+.app-shell .tree-options{display:none}
+.app-shell .tree-card .tree-filters .search-field{min-width:min(265px,100%)}
+.app-shell .tree-card .tree-toolbar button,.app-shell .tree-card .tree-view-switch button{height:auto!important;line-height:1.35!important}
+.app-shell .tree-card[data-wide=true][data-mode=lineage] .tree-filters,.app-shell .tree-card[data-wide=true] :is(.tree-summary,.export-box,.tree-options,.tree-preferences,.tree-branch-actions){display:none!important}
+.app-shell .tree-card[data-wide=true][data-mode=lineage] .tree-canvas{height:calc(100dvh - 135px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;min-height:200px!important}
+.app-shell .tree-card[data-wide=true] .tree-topline{justify-content:flex-end}
+.app-shell .tree-card[data-wide=true][data-mode=lineage] .tree-topline::before{content:"Phả đồ dòng họ";color:#53241d;font-size:var(--label);font-weight:700;margin-right:auto}
+html body .modal-backdrop .archive-modal-body{scroll-padding-block:50px 100px}
+html body .modal-backdrop .archive-modal-body :is(input,textarea,select){scroll-margin-block:35px}
+@media(max-width:800px){
+ .app-shell .tree-card .tree-topline .tree-summary{flex-basis:100%;justify-content:space-between!important}
+ .app-shell .tree-card .tree-topline .tree-options{display:block}
+ .app-shell .tree-card .tree-topline :is(.tree-options,.tree-expand,summary){padding:5px 8px!important;font-size:clamp(14px,.84rem,19px)!important;border-radius:9px;border:1px solid #cfbda4;background:#fffefa;color:#672d20;font-weight:600;min-height:44px}
+ .app-shell .tree-card .tree-topline .export-box:not([open]){margin-left:0}
+ .app-shell .tree-card[data-options=false] :is(.tree-filters .tree-select,.tree-toolbar .tree-preferences,.tree-toolbar .tree-branch-actions){display:none!important}
+ .app-shell .tree-card[data-options=false] .tree-toolbar{justify-content:center!important}
+ .app-shell .tree-card .tree-view-switch{scrollbar-width:thin;scrollbar-color:#ab895b #eee5d9}
+ .app-shell .tree-card .tree-toolbar .tree-branch-actions button{width:auto!important;flex:1 1 135px}
+ .app-shell .tree-card .tree-topline .tree-summary b{font-size:clamp(14px,.9rem,20px)!important}
+}
+@media(max-width:800px){
+ .app-shell .tree-card .tree-filters .tree-view-switch{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:1px}
+ .app-shell .tree-card .tree-filters .tree-view-switch button{grid-column:span 2;white-space:normal!important;overflow-wrap:anywhere;padding:5px 3px!important}
+ .app-shell .tree-card .tree-filters .tree-view-switch button:nth-last-child(-n+2){grid-column:span 3}
+ html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+@media(min-width:801px) and (max-width:1150px){
+ .app-shell .tree-card .tree-topline .tree-summary{flex-basis:100%!important}
+ .app-shell .tree-card .tree-filters .search-field{flex-basis:100%;max-width:100%}
+}

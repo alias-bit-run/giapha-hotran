@@ -50,8 +50,29 @@ try{
     const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
     await page.goto(origin);await page.locator('.sidebar').waitFor();
     const sidebar=page.locator('#family-navigation');
+    await page.getByRole('searchbox',{name:'Tìm nhanh thành viên'}).fill('tran ci recovery');
+    await page.locator('.roster-search button').first().waitFor();
+    await page.keyboard.press('Escape');
+    if(width<800){
+      await page.locator('.hm-member-quick').getByRole('button',{name:'Thành viên'}).click();
+      await page.locator('.roster-cards button').first().waitFor();
+      assert.ok(!await page.locator('.members-responsive-table').isVisible());
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    }else{
+      await page.getByRole('button',{name:'Thu gọn menu',exact:true}).click();
+      await page.getByRole('button',{name:'Mở rộng menu',exact:true}).click();
+    }
+    await page.getByRole('button',{name:/Thêm thành viên/}).first().click();
+    await page.getByRole('searchbox',{name:'Lọc Thân phụ'}).fill('tran ci recovery');
+    assert.equal(await page.locator('select[name=fatherId] option').count(),3);
+    await page.locator('.person-edit-modal .modal-footer button').first().click();
+    report.push({browser:name,width,memberSearch:true,memberForm:true});
     if(width<800){const menu=page.locator('.mobile-menu-toggle');if(await menu.isVisible())await menu.click();}
     await sidebar.getByRole('button',{name:/Phả đồ/}).click();
+    await page.locator('.tree-expand').click();
+    await page.locator('.tree-card[data-wide=true]').waitFor();
+    await page.locator('.tree-expand').click();
+    await page.locator('.tree-card[data-wide=false]').waitFor();
     await page.getByRole('button',{name:'Toàn họ (v2)'}).click();
     await page.getByRole('heading',{name:'Liên kết nhiều nhánh gia đình'}).waitFor();
     await page.locator('.fnet-node').first().waitFor();
@@ -87,6 +108,7 @@ try{
     const family=await page.evaluate(()=>fetch('/api/family').then(r=>r.json()));
     assert.ok(family.people.length>=3,'fixture should have members');
     if(width===1440&&family.people.some(p=>String(p.death||'').trim())){
+      await page.locator('.tree-topline summary').click();
       const incoming=page.waitForEvent('download');
       await page.getByRole('button',{name:/Xuất GEDCOM/}).click();
       const downloaded=await incoming;
@@ -111,6 +133,7 @@ try{
           'living/unknown person leaked into printable book: '+person.id);
       report.push({browser:name,width,book:'A4 deceased-only offline HTML'});
     }
+    await page.locator('.tree-topline details[open] summary').evaluateAll(nodes=>nodes.forEach(node=>node.click()));
     const target=family.people[1];
     await page.getByRole('combobox',{name:'Thành viên trung tâm'}).selectOption(target.id);
     const label=await page.locator('.fft-center strong').innerText();
