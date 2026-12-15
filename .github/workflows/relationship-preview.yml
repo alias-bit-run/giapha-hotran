@@ -1,0 +1,42 @@
+name: Relationship preview verification
+on:
+  push:
+    branches: [main, feature/relationship-readonly-preview]
+    paths:
+      - 'apps/web/src/relationships-preview.mjs'
+      - 'apps/web/src/SafetyCenter.jsx'
+      - 'cloudflare/relationships-preview.test.mjs'
+      - '.github/workflows/relationship-preview.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/src/relationships-preview.mjs'
+      - 'apps/web/src/SafetyCenter.jsx'
+      - 'cloudflare/relationships-preview.test.mjs'
+      - '.github/workflows/relationship-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify v2 relationship model is read-only and handles ambiguous ancestry
+        run: node --test cloudflare/relationships-preview.test.mjs
+      - run: npm ci
+      - name: Build website with admin relationship preview
+        run: npm run build
+      - name: Existing API and family data regression
+        run: |
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+          node --test cloudflare/data-policy.test.mjs
+      - name: Verify tracked sources remain unchanged
+        run: |
+          git diff --check
+          git diff --exit-code -- apps/web/src cloudflare package-lock.json wrangler.jsonc
