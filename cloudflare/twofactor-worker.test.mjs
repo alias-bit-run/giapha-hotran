@@ -109,7 +109,7 @@ test('TOTP 2FA gates both password and OAuth-created sessions without breaking o
   assert.equal((await responseJSON(await api('/api/auth/status',{cookie:oauthCookie}))).twoFactorRequired,true);
   assert.equal((await api('/api/family',{cookie:oauthCookie})).status,428);
   assert.equal((await responseJSON(await api('/api/auth/2fa/verify',{method:'POST',
-   cookie:oauthCookie,data:{code:codes[0]}})).verified,true);
+   cookie:oauthCookie,data:{code:codes[0]}}))).verified,true);
   assert.equal((await api('/api/family',{cookie:oauthCookie})).status,200);
   const badSession=await api('/api/auth/login',{method:'POST',
    data:{email:'mfa-admin@example.org',password:pwd}});
