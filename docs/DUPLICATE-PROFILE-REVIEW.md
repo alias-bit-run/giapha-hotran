@@ -21,3 +21,7 @@
 ## Công việc còn mở
 
 Đợt này đã hoàn thành **phát hiện và đối chiếu nghi trùng có nhật ký**, **chưa có chức năng gộp hồ sơ thật**. Một hồ sơ có thể xuất hiện ở nhiều nhóm cha mẹ/phối ngẫu v2, ảnh, bài viết, sự kiện hoặc dữ liệu ghi chú, vì vậy gộp tự động có thể làm mất tài liệu nguồn. Trước khi cung cấp hành động gộp phải có xem trước tất cả tham chiếu, ảnh hưởng quyền riêng tư, phiên bản dữ liệu, checkpoint độc lập và đường hoàn tác đã kiểm thử. Không xem các gợi ý dựa trên tên/năm sinh là bằng chứng cùng danh tính.
+
+## Xem trước ảnh hưởng sơ bộ
+
+Chọn hồ sơ dự kiến giữ lại trong phần rà soát. Bản xem trước chỉ đọc danh sách đã tải, đếm trường khác nhau và các hồ sơ có liên kết cha mẹ/phối ngẫu cũ tới hồ sơ nguồn. Không phải kiểm kê đầy đủ; chưa có quyền ghi, chưa hợp nhất, chưa kiểm tra quan hệ v2, tài khoản, tài liệu hoặc khả năng hoàn tác. Kiểm thử: `node --test apps/web/src/duplicate-impact.test.mjs`.

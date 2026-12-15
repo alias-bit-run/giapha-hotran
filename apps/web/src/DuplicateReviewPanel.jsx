@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {findDuplicateProfiles} from './duplicates.mjs';
 import './duplicate-review.css';
+import {previewDuplicateImpact} from './duplicate-impact.mjs';
 
 const statusNames={not_duplicate:'Đã xác nhận là hai người khác nhau',needs_evidence:'Đang cần chứng cứ',reopen:'Chưa kết luận'};
 const grades={high:'Cao',medium:'Trung bình',low:'Cần đối chiếu'};
@@ -11,7 +12,9 @@ const safeCsv=v=>{
  const protectedValue=/^[\s]*[=+\-@]/.test(s)?"'"+s:s;
  return '"'+protectedValue.replace(/"/g,'""')+'"';
 };
-function DuplicateActions({pair,review,onSaved}){
+function DuplicateActions({pair,review,onSaved,people}){
+ const [keepId,setKeepId]=useState(pair.first.id);
+ const impact=useMemo(()=>previewDuplicateImpact(people,keepId,keepId===pair.first.id?pair.second.id:pair.first.id),[people,keepId,pair]);
  const [note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const stale=review&&review.decision!=='reopen'&&
   (review.versions?.[pair.first.id]!==pair.first.recordVersion||
@@ -37,6 +40,17 @@ function DuplicateActions({pair,review,onSaved}){
    <b>{statusNames[review.decision]}</b> · {review.actor} · {new Date(review.at).toLocaleDateString('vi-VN')}
    {review.note?' · '+review.note:''}{stale&&' · Hồ sơ đã thay đổi sau lần rà soát, cần kiểm tra lại.'}
   </p>}
+  <details><summary>Xem trước ảnh hưởng nếu hợp nhất (chỉ đọc)</summary>
+   <label>Hồ sơ dự kiến giữ lại<select value={keepId} onChange={e=>setKeepId(e.target.value)}>
+    {[pair.first,pair.second].map(p=><option key={p.id} value={p.id}>{p.name} · {p.id}</option>)}
+   </select></label>
+   <p>{impact.differences.length} trường thông tin khác nhau; {impact.refs.length} hồ sơ có liên kết cũ liên quan.</p>
+   <p>Trường khác nhau: {impact.differences.join(", ")||"Không có"}.</p>
+   {impact.refs.slice(0,30).map(p=><p key={p.id}>{p.name} · {p.links.join(", ")}</p>)}
+   {impact.refs.length>30&&<p>Chỉ hiển thị 30 liên kết đầu.</p>}
+   {impact.invalidParents>0&&<p role="alert">Có dữ liệu cha mẹ không đọc được.</p>}
+   <p className="dupes-warning">Chỉ kiểm tra danh sách đã tải và liên kết cũ. Chưa kiểm tra đầy đủ quan hệ v2, tài khoản, ảnh, tài liệu, quyền riêng tư và sao lưu. Không thể hợp nhất từ bản xem trước này.</p>
+  </details>
   <label>Ghi chú căn cứ đối chiếu
    <textarea rows={2} maxLength={800} value={note}
     onChange={e=>setNote(e.target.value)}
@@ -134,7 +148,7 @@ export function DuplicateReviewPanel({people=[],onOpen}){
       {expanded===pair.id?'Thu gọn phần đối chiếu':'Rà soát cặp hồ sơ'}
     </button>
     {expanded===pair.id&&<DuplicateActions key={pair.id+String(review?.at||'')} pair={pair}
-     review={review} onSaved={async()=>setRefresh(n=>n+1)}/>}
+     people={people} review={review} onSaved={async()=>setRefresh(n=>n+1)}/>}
    </article>;
   })}</div>
   {pairs.length>30&&<div className="dupes-pager">
