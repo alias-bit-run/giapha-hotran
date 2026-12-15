@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync,createWriteStream} from 'node:fs';
+import {spawn,execFileSync} from 'node:child_process';
+import {chromium,webkit} from '@playwright/test';
+
+const origin='http://127.0.0.1:8808';
+const password='ci-focused-tree-admin-12345',bootstrap='ci-focused-tree-token-12345678901234';
+const evidence='focused-tree-artifacts';
+mkdirSync(evidence,{recursive:true});
+const report=[],errors=[];let server,log;
+const cleanup=()=>{if(!server)return;try{process.kill(-server.pid,'SIGTERM');}catch{server.kill('SIGTERM');}server.stdout?.destroy();server.stderr?.destroy();};
+const timeout=setTimeout(()=>{cleanup();process.exit(1);},240000);
+try{
+ writeFileSync('.dev.vars','ADMIN_BOOTSTRAP_TOKEN='+bootstrap+'\n');
+ execFileSync('npx',['--yes','wrangler@4','d1','execute','giapha-hotran-db','--local','--file=cloudflare/demo-d1.sql'],{stdio:'pipe',timeout:90000,maxBuffer:10000000,env:{...process.env,CI:'true'}});
+ server=spawn('npx',['--yes','wrangler@4','dev','--local','--ip','127.0.0.1','--port','8808'],{detached:true,env:{...process.env,CI:'true'},stdio:['ignore','pipe','pipe']});
+ log=createWriteStream(evidence+'/worker.log');server.stdout.pipe(log);server.stderr.pipe(log);
+ let ready=false;
+ for(let i=0;i<160;i++){
+  try{if((await fetch(origin+'/api/health',{signal:AbortSignal.timeout(2000)})).ok){ready=true;break;}}catch{}
+  await new Promise(resolve=>setTimeout(resolve,300));
+ }
+ assert.ok(ready,'local genealogy worker did not start');
+ const bootstrapResponse=await fetch(origin+'/api/auth/bootstrap',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+  body:JSON.stringify({name:'CI Family Admin',email:'ci-family@example.org',password,bootstrapToken:bootstrap})});
+ assert.equal(bootstrapResponse.status,200,await bootstrapResponse.clone().text());
+ const session=/family_session=([^;]+)/.exec(bootstrapResponse.headers.get('set-cookie'))?.[1];
+ assert.ok(session,'session cookie missing');
+ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+  const browser=await engine.launch();
+  try{
+   for(const width of [1440,390]){
+    const context=await browser.newContext({viewport:{width,height:900}});
+    await context.addCookies([{name:'family_session',value:session,domain:'127.0.0.1',path:'/',httpOnly:true,secure:false,sameSite:'Strict'}]);
+    const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(origin);await page.locator('.sidebar').waitFor();
+    const sidebar=page.locator('#family-navigation');
+    if(width<800){const menu=page.locator('.mobile-menu-toggle');if(await menu.isVisible())await menu.click();}
+    await sidebar.getByRole('button',{name:/Phả đồ/}).click();
+    await page.getByRole('button',{name:'Quanh một người'}).click();
+    await page.getByRole('heading',{name:'Quanh một người'}).waitFor();
+    await page.getByText('Cha mẹ và người giám hộ',{exact:true}).waitFor();
+    await page.getByText('Con theo từng nhóm cha mẹ',{exact:true}).waitFor();
+    const family=await page.evaluate(()=>fetch('/api/family').then(r=>r.json()));
+    assert.ok(family.people.length>=3,'fixture should have members');
+    const target=family.people[1];
+    await page.getByRole('combobox',{name:'Thành viên trung tâm'}).selectOption(target.id);
+    const label=await page.locator('.fft-center strong').innerText();
+    assert.equal(label,target.name);
+    await page.getByRole('button',{name:'Hồ sơ',exact:true}).first().click();
+    await page.getByRole('button',{name:/Quay lại Phả đồ/}).click();
+    await page.getByRole('heading',{name:'Quanh một người'}).waitFor();
+    assert.equal(await page.locator('.fft-center strong').innerText(),target.name,'focus must survive profile navigation');
+    const personToTrace=family.people.find(p=>p.id!==target.id);
+    await page.getByRole('combobox',{name:'Tìm người muốn tra cứu'}).selectOption(personToTrace.id);
+    await page.getByText('Đường liên hệ giữa hai người').waitFor();
+    await page.screenshot({path:evidence+'/'+name+'-'+width+'.png',fullPage:true,animations:'disabled'});
+    const overflow=await page.locator('.fft-panel').evaluate(el=>({scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}));
+    assert.ok(overflow.scrollWidth<=overflow.clientWidth+3,'focused graph overflow '+width+': '+JSON.stringify(overflow));
+    report.push({browser:name,width,focusRestored:true,overflow});
+    await context.close();
+   }
+  }finally{await browser.close();}
+ }
+ assert.deepEqual(errors,[]);
+ writeFileSync(evidence+'/result.json',JSON.stringify({passed:true,report},null,2));
+ console.log(JSON.stringify(report));
+}catch(error){
+ writeFileSync(evidence+'/result.json',JSON.stringify({passed:false,error:String(error.stack),report,errors},null,2));
+ throw error;
+}finally{clearTimeout(timeout);cleanup();log?.end();}
