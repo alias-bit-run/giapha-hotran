@@ -18,6 +18,7 @@ import { ProfileFamilyRelations } from "./ProfileFamilyRelations.jsx";
 import { buildGedcom } from "./gedcom-export.mjs";
 import { GedcomImportPanel } from "./GedcomImportPanel.jsx";
 import { BranchMemberPanel } from "./BranchEditor.jsx";
+import { TwoFactorChallenge,TwoFactorSettings } from "./TwoFactor.jsx";
 import { buildFamilyBook } from "./family-book.mjs";
 const foldSearch = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 import { Icon } from "./HeritageIcon.jsx";
@@ -62,6 +63,7 @@ const navigation = [
   { id: "inbox", label: "Hòm thư", icon: "inbox", badge: true },
   { id: "website", label: "Website dòng họ", icon: "settings", group: "Thiết lập & quản trị" },
   { id: "safety", label: "An toàn dữ liệu", icon: "safety" },
+  { id: "twofactor", label: "Bảo mật 2FA", icon: "shield", group: "Bảo mật tài khoản" },
   { id: "admins", label: "Quản trị viên", icon: "shield" },
   { id: "approvals", label: "Xét duyệt nội dung", icon: "seal" },
   { id: "activity", label: "Nhật ký hoạt động", icon: "activity" }
@@ -82,7 +84,7 @@ const pageTitles = {
   gallery: "Thư viện dòng họ", inbox: "Hòm thư dòng họ", website: "Thiết lập website",
   admins: "Quản lý tài khoản", approvals: "Xét duyệt nội dung", locations: "Quê quán các chi",
   timeline: "Nhật ký thế hệ", contribute: "Gửi câu chuyện dòng họ", forum: "Trao đổi nội bộ",
-  safety: "An toàn dữ liệu", activity: "Nhật ký hoạt động", personProfile: "Hồ sơ thành viên"
+  safety: "An toàn dữ liệu", twofactor:"Bảo mật hai bước", activity: "Nhật ký hoạt động", personProfile: "Hồ sơ thành viên"
 };
 
 const defaultMenuItems = ["Trang chủ", "Phả ký", "Phả đồ", "Tin tức", "Sự kiện", "Liên hệ"];
@@ -197,7 +199,7 @@ function exportPeople(people) {
 
 function App() {
   const initialPersonId = new URLSearchParams(window.location.search).get("member");
-  const [auth, setAuth] = useState({ ready: false, bootstrapRequired: false, bootstrapEnabled: false, bootstrapTokenRequired: false, user: null });
+  const [auth, setAuth] = useState({ ready: false, bootstrapRequired: false, bootstrapEnabled: false, bootstrapTokenRequired: false, user: null, twoFactorRequired: false });
   const [publicData, setPublicData] = useState(null);
   const [family, setFamily] = useState(null);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -241,7 +243,8 @@ function App() {
           bootstrapRequired: authResult.bootstrapRequired,
           bootstrapEnabled: authResult.bootstrapEnabled,
           bootstrapTokenRequired: authResult.bootstrapTokenRequired,
-          user: authResult.user
+          user: authResult.user,
+          twoFactorRequired: authResult.twoFactorRequired===true
         });
         setPublicData(publicResult);
         if (publicResult.theme) setTheme(publicResult.theme);
@@ -779,7 +782,7 @@ function App() {
     const result = await readJson(response);
     if (!response.ok) throw new Error(result.error || "Không thể đăng nhập.");
     setError("");
-    setAuth({ ready: true, bootstrapRequired: false, bootstrapEnabled: false, bootstrapTokenRequired: false, user: result.user });
+    setAuth({ ready: true, bootstrapRequired: false, bootstrapEnabled: false, bootstrapTokenRequired: false, user: result.user, twoFactorRequired: result.twoFactorRequired===true });
   }
 
   async function submitMembershipRequest(values) {
@@ -829,6 +832,11 @@ function App() {
   }
 
   if (!auth.ready) return <div className="loading"><span className="seal">GP</span><p>Đang mở không gian gia phả…</p></div>;
+  if (auth.twoFactorRequired) return <TwoFactorChallenge
+    onVerified={user=>{setError("");setAuth(current=>({...current,user,twoFactorRequired:false}));}}
+    onLogout={async()=>{try{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});}catch{}
+      setAuth(current=>({...current,user:null,twoFactorRequired:false}));}}
+  />;
   if (!auth.user) return <PublicSite
     publicData={publicData}
     bootstrapRequired={auth.bootstrapRequired}
@@ -940,6 +948,7 @@ function App() {
             {active === "approvals" && isAdmin && <AdminApprovalsPage onNotice={setNotice} onPublished={post=>setPosts(current=>[post,...current.filter(p=>p.id!==post.id)])} onError={(message) => setError(message)} />}
             {active === "safety" && isAdmin && <SafetyCenter people={family.people} onFamilyChanged={refreshFamilySafely} onOpenPerson={id => { const person = family.people.find(p => p.id === id); if (person) openPersonProfile(person); else setError("Hồ sơ không ở danh sách hoạt động. Hãy kiểm tra Thùng rác."); }} />}
             {active === "activity" && <ActivityPage activity={activity} isAdmin={isAdmin} />}
+            {active === "twofactor" && <TwoFactorSettings onChanged={enabled=>setAuth(current=>({...current,user:{...current.user,twoFactorEnabled:enabled}}))} />}
           </>}
         </div>
       </main>
@@ -968,7 +977,8 @@ function sectionSubtitle(section) {
     website: "Tùy chỉnh trang giới thiệu công khai của dòng họ.",
     admins: "Phân công người cùng gìn giữ và cập nhật gia phả.",
     safety: "Sao lưu an toàn, khôi phục và kiểm tra chất lượng hồ sơ.",
-    activity: "Theo dõi các thay đổi trong không gian gia phả."
+    activity: "Theo dõi các thay đổi trong không gian gia phả.",
+    twofactor: "Bật mã xác thực từ ứng dụng và quản lý mã khôi phục để bảo vệ tài khoản."
   })[section];
 }
 
