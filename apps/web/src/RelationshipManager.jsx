@@ -41,16 +41,27 @@ function PersonCard({id,people,onOpen,caption}){
   {caption&&<small>{caption}</small>}
  </div>;
 }
-function Graph({people,partnerships,parentSets,onOpen}){
- const [focus,setFocus]=useState('');
+function Graph({people,onOpen,tick}){
+ const [focus,setFocus]=useState(''),[links,setLinks]=useState(null),[graphError,setGraphError]=useState('');
  const home=focus||people[0]?.id||'';
- const partners=partnerships.filter(x=>x.personA===home||x.personB===home);
+ useEffect(()=>{
+  if(!home){setLinks(null);return;}
+  const controller=new AbortController();setLinks(null);setGraphError('');
+  request('/person/'+encodeURIComponent(home),{signal:controller.signal}).then(setLinks)
+    .catch(e=>{if(e.name!=='AbortError')setGraphError(e.message);});
+  return()=>controller.abort();
+ },[home,tick]);
+ const partners=links?.partnerships||[];
+ const parentSets=links?.parentSets||[];
  const parentLinks=parentSets.filter(x=>x.childId===home);
  const children=parentSets.filter(x=>x.parentA===home||x.parentB===home);
  return <section className="rm-family">
   <h3>Sơ đồ quan hệ theo một người</h3>
   <p className="rm-muted">Sơ đồ này phản ánh dữ liệu v2 trên staging, kể cả quan hệ đang chờ xác minh; chưa thay thế phả đồ chính thức.</p>
   <PersonSelect people={people} label="Thành viên trung tâm" value={home} onChange={setFocus}/>
+  {graphError&&<p role="alert" className="sc-error">{graphError}</p>}
+  {!links&&!graphError&&<p role="status" className="rm-muted">Đang tải các quan hệ của thành viên…</p>}
+  {links?.truncated&&<p className="sc-warning">Thành viên có trên 200 liên kết; sơ đồ đang giới hạn danh sách. Không nên coi đây là toàn bộ phả hệ.</p>}
   <div className="rm-family-grid">
    <div className="rm-group"><h4>Cha/mẹ và người giám hộ</h4>
     {parentLinks.length?parentLinks.map(x=><div key={x.id} className="rm-set">
@@ -145,7 +156,7 @@ export function RelationshipManager({people=[],ready,onOpenPerson}){
     <button className="button primary" type="submit">Lưu đề xuất trên staging</button>
    </fieldset></form>
   </section>
-  <Graph people={people} partnerships={state.partnerships} parentSets={state.parentSets} onOpen={openPerson}/>
+  <Graph people={people} onOpen={openPerson} tick={tick}/>
   <section className="rm-section"><h3>Danh sách và xét duyệt</h3>
    <p className="rm-muted">Các thay đổi được lưu vào nhật ký; chỉ xác minh hoặc đánh dấu tranh chấp cho đề xuất đang chờ. Không tự sửa quan hệ cũ.</p>
    {all.length?all.map(r=><article key={r.id} className="rm-record">
