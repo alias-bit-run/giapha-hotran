@@ -107,14 +107,14 @@
 .public-site .public-hero-home .public-hero-description {
   max-width: 600px;
   color: #59483b;
-  font-size: 17px;
+  font-size: clamp(16px, .95rem, 30px);
   line-height: 1.65;
   margin-bottom: 0;
   overflow-wrap: anywhere;
 }
 .public-site .public-hero-home .public-hero-note {
   color: var(--ds-muted);
-  font-size: 13px;
+  font-size: max(13px, .75rem);
   line-height: 1.6;
   margin: 14px 0 0;
   max-width: 58ch;
@@ -190,7 +190,7 @@
   max-width: 63ch;
   margin: 0 auto;
   color: var(--ds-muted);
-  font-size: 17px;
+  font-size: clamp(16px, .95rem, 30px);
   line-height: 1.7;
 }
 .public-site .public-explore {
@@ -238,13 +238,13 @@
 }
 .public-site .public-explore-card strong {
   color: var(--ds-ink);
-  font-size: 18px;
+  font-size: clamp(17px, 1rem, 32px);
   font-weight: 700;
   line-height: 1.3;
 }
 .public-site .public-explore-card > span:not(.heritage-icon):not(.public-explore-arrow) {
   color: var(--ds-muted);
-  font-size: 14px;
+  font-size: max(14px, .8rem);
   line-height: 1.5;
 }
 .public-site .public-explore-card .public-explore-arrow {
@@ -291,7 +291,7 @@
 }
 .public-site .public-join-banner p {
   color: #59483b;
-  font-size: 16px;
+  font-size: max(16px, .9rem);
 }
 .public-site .public-join-banner > .button.primary {
   min-height: 48px;
@@ -348,7 +348,7 @@
 }
 .app-shell .person-profile-intro p {
   color: #5d4c3e;
-  font-size: 16px;
+  font-size: max(16px, .9rem);
   line-height: 1.6;
 }
 .app-shell .person-profile-badges span {
@@ -401,12 +401,12 @@
 }
 .app-shell .person-info-grid dd {
   color: var(--ds-ink);
-  font-size: 16px;
+  font-size: max(16px, .9rem);
   line-height: 1.6;
 }
 .app-shell .person-biography {
   color: #4f4034;
-  font-size: 16px;
+  font-size: max(16px, .9rem);
   line-height: 1.75;
 }
 .app-shell .person-relation-card {
@@ -452,7 +452,7 @@
     margin-top: 10px;
   }
   .public-site .public-hero-home .public-hero-description {
-    font-size: 16px;
+    font-size: clamp(16px, .95rem, 30px);
     line-height: 1.6;
   }
   .public-site .public-hero-home .public-hero-family {
@@ -474,7 +474,7 @@
     padding: 16px 13px;
     gap: 5px;
   }
-  .public-site .public-explore-card strong { font-size: 17px; }
+  .public-site .public-explore-card strong { font-size: clamp(17px, 1rem, 32px); }
   .public-site .public-explore-card .public-explore-arrow { top: 12px; right: 12px; }
   .public-site .public-feature-card { padding: 20px; }
   .public-site .public-join-banner { gap: 14px; }
@@ -491,7 +491,7 @@
     width: 100%;
   }
   .public-site .public-explore-card > span:not(.heritage-icon):not(.public-explore-arrow) {
-    font-size: 13px;
+    font-size: max(13px, .8rem);
   }
   .public-site .public-join-banner {
     flex-direction: column;
