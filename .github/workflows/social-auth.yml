@@ -32,6 +32,7 @@ jobs:
           git rev-parse HEAD > social-artifacts/checked-source.txt
           sha256sum scripts/contact-browser-test.mjs scripts/toolbar-browser-test.mjs > social-artifacts/regression-source-hashes.txt
           node --test cloudflare/social-auth.test.mjs | tee social-artifacts/unit-tests.txt
+          node --test scripts/google-oauth-config.test.mjs | tee social-artifacts/google-oauth-config-tests.txt
           node --test cloudflare/safety*.test.mjs cloudflare/data-policy.test.mjs cloudflare/contact.test.mjs
           node cloudflare/test.mjs cloudflare/demo-d1.sql
           node --test scripts/menu-icons.test.mjs
