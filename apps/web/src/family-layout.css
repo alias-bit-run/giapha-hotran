@@ -78,7 +78,7 @@
  .app-shell .sidebar .family-switcher{padding:8px;margin:8px 0;font-size:16px}
  .app-shell .sidebar nav.side-nav{flex:1;max-height:none!important;gap:4px;min-height:0}
  .app-shell .sidebar .side-nav .nav-item,.app-shell .sidebar .sidebar-password{min-height:48px!important;padding:5px 8px!important;gap:10px!important;font-size:clamp(16px,.94rem,21px)!important;height:auto!important;flex-shrink:0}
- .app-shell .sidebar :is(.nav-item,.sidebar-password) .heritage-icon{width:34px!important;height:34px!important;min-width:34px!important;flex:0 0 34px!important}
+ .app-shell .sidebar :is(.nav-item,.sidebar-password) .heritage-icon{width:44px!important;height:44px!important;min-width:44px!important;flex:0 0 44px!important}
  .app-shell .sidebar :is(.nav-item,.sidebar-password) svg{width:22px!important;height:22px!important}
  .app-shell .sidebar .sidebar-bottom{font-size:16px;padding-top:6px}
  .app-shell[data-compact=true]{--rail:78px}
@@ -108,7 +108,7 @@
  html body .app-shell .sidebar .hm-primary{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:2px!important;padding:4px 0}
  html body .app-shell .sidebar .hm-item{min-height:64px!important;height:auto!important;padding:4px 0!important;gap:3px!important;justify-content:center;align-items:center}
  html body .app-shell .sidebar .hm-caption{font-size:clamp(12px,3.2vw,14px)!important;line-height:1.2!important;white-space:normal;word-break:normal!important}
- html body .app-shell .sidebar .hm-item .heritage-icon{width:30px!important;height:30px!important;min-width:30px!important;flex:0 0 30px!important;border:0!important;box-shadow:none!important;background:none!important}
+ html body .app-shell .sidebar .hm-item .heritage-icon{width:44px!important;height:44px!important;min-width:44px!important;flex:0 0 44px!important;border:0!important;box-shadow:none!important;background:none!important}
  html body .app-shell .sidebar .hm-item svg{width:23px!important;height:23px!important}
  html body .app-shell .sidebar.mobile-open .side-nav{max-height:calc(82dvh - 86px)!important;gap:5px;padding:10px}
  .app-shell .sidebar.mobile-open .side-nav .nav-item{padding:6px 10px!important;min-height:48px!important;font-size:clamp(16px,.95rem,23px)!important;flex-shrink:0}
@@ -194,4 +194,16 @@ html body .modal-backdrop .archive-modal-body :is(input,textarea,select){scroll-
  .app-shell .topbar .topbar-actions .icon-button span:not(.icon){display:none!important}
  .app-shell .roster-search input{padding:0 8px!important}
  .app-shell .roster-search:focus-within{position:absolute;left:8px;right:8px;max-width:none;z-index:90}
+}
+
+@media(max-width:800px){
+ html body .app-shell .sidebar.mobile-open .sidebar-bottom{display:flex!important;min-height:0;flex:none;padding:0!important;margin:0!important}
+ html body .app-shell .sidebar.mobile-open .profile-button{display:none!important}
+ html body .app-shell .sidebar.mobile-open .sidebar-password{width:100%;min-height:48px;padding:4px 12px;font-size:16px}
+ html body .app-shell .sidebar.mobile-open .side-nav{max-height:calc(82dvh - 152px)!important}
+ html body .app-shell .sidebar .hm-item{gap:0!important;padding:2px 0!important}
+}
+@media(min-width:801px){
+ html body .app-shell .sidebar .side-nav .nav-item{padding-block:2px!important;overflow-wrap:anywhere}
+ .app-shell .sidebar .nav-item span+span{min-width:0}
 }

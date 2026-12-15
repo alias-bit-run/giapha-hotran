@@ -889,7 +889,7 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="plan-card"><span>{isAdmin ? "KHÔNG GIAN DÒNG HỌ" : "KẾT NỐI CỘI NGUỒN"}</span><strong>{family.people.length} <small>thành viên</small></strong><div className="plan-progress"><i style={{ width: `${Math.min(family.people.length / 2, 100)}%` }} /></div><button onClick={() => navigateToSection(isAdmin ? "website" : "tree")}>{isAdmin ? "Quản lý không gian" : "Mở phả đồ"} <span>→</span></button></div>
-          {auth.user.passwordEnabled !== false && <button className="sidebar-password" onClick={() => setModal({ type: "password" })}><Icon>key</Icon> Đổi mật khẩu</button>}
+          {auth.user.passwordEnabled !== false && <button className="sidebar-password" onClick={() => {setMobileMenu(false);setModal({ type: "password" });}}><Icon>key</Icon> Đổi mật khẩu</button>}
           <button className="profile-button" onClick={() => logout().catch((cause) => setError(cause.message))} title="Đăng xuất">
             <span className="profile-avatar">{auth.user.name.charAt(0)}</span>
             <span><strong>{auth.user.name}</strong><small>{isAdmin ? "Quản trị viên" : "Thành viên"}</small></span>

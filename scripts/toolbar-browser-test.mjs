@@ -46,6 +46,11 @@ try {
   passed.push('mailbox opens from profile and clears stale member route');
 
   stage('drag does not resize the page or write storage on every movement');
+  const openReading = async target => {
+    const control=target.locator('.topbar .display-options');
+    if(!await control.evaluate(el=>el.open))await control.locator('summary').click();
+  };
+  await openReading(page);
   const slider = page.getByRole('slider', { name: 'Cỡ chữ', exact: true });
   await slider.press('Home');
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--reading-size'))).toBe('14px');
@@ -73,6 +78,7 @@ try {
   assert.equal(await page.evaluate(() => window.toolbarStorageWrites), 1);
   passed.push('24 drag steps: fixed control geometry, no global reflow/storage until release, one preference write');
   await page.reload();
+  await openReading(page);
   await expect(slider).toHaveValue('32');
   await page.getByRole('button', { name: 'Giảm cỡ chữ', exact: true }).click();
   await expect(slider).toHaveValue('31');
@@ -116,6 +122,7 @@ try {
   stage('small screens and large reading size');
   for (const width of [360, 390, 768]) {
     await page.setViewportSize({ width, height: 900 });
+    await openReading(page);
     await slider.press('End');
     await expect(slider).toHaveValue('32');
     assert.ok(await page.locator('.topbar').evaluate(el => el.scrollWidth <= el.clientWidth + 2), 'Toolbar overflow at ' + width);
@@ -132,6 +139,7 @@ try {
   await touchCtx.addCookies([cookie]);
   const touch = await touchCtx.newPage(); touch.on('pageerror', e => errors.push(e.message));
   await touch.goto(origin);
+  await openReading(touch);
   const touchSlider = touch.getByRole('slider', { name: 'Cỡ chữ', exact: true });
   await touchSlider.press('Home'); await touchSlider.scrollIntoViewIfNeeded();
   const bounds = await touchSlider.boundingBox();
@@ -146,6 +154,7 @@ try {
 
   stage('password change and logout on test account only');
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await openReading(page);
   await slider.press('Home');
   await avatar.click(); await page.locator('.toolbar-account-panel').getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
   const nextPassword = randomBytes(18).toString('hex');
