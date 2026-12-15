@@ -1,0 +1,44 @@
+name: Relationship v2 backup compatibility verification
+on:
+  push:
+    branches: [main, feature/relationships-v2-backup-compat]
+    paths:
+      - 'cloudflare/safety-store.mjs'
+      - 'cloudflare/safety-worker.mjs'
+      - 'cloudflare/experimental/**'
+      - '.github/workflows/relationship-v2-backup.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cloudflare/safety-store.mjs'
+      - 'cloudflare/safety-worker.mjs'
+      - 'cloudflare/experimental/**'
+      - '.github/workflows/relationship-v2-backup.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: V2 isolated schema and optional backup round trips
+        run: |
+          node --test cloudflare/experimental/relationships-v2.test.mjs
+          node --test cloudflare/experimental/relationships-v2-backup.test.mjs
+      - name: Existing safety and data preservation regressions
+        run: |
+          node --test cloudflare/safety*.test.mjs cloudflare/data-policy.test.mjs
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+      - run: npm ci
+      - name: Build unchanged production UI
+        run: npm run build
+      - name: Verify no test changes to tracked source
+        run: |
+          git diff --check
+          git diff --exit-code -- apps/web/src cloudflare package-lock.json wrangler.jsonc

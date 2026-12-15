@@ -4,11 +4,11 @@
 
 ## Vì sao chưa bật ngay?
 
-Công cụ sao lưu hiện hành cloudflare/safety-store.mjs áp dụng danh sách bảng và cột nghiêm ngặt, từ chối xuất bản sao nếu có bảng chưa được hỗ trợ. Ba bảng mới genealogy_v2_partnerships, genealogy_v2_parent_sets, genealogy_v2_change_log **chưa** tích hợp vào luồng backup, restore, revision guards và phả đồ. **Không chạy schema thử nghiệm trên D1 production.**
+Mã sao lưu thử nghiệm đã bổ sung cách nhận biết bảng quan hệ v2 khi chúng thực sự tồn tại: xuất bản sao đầy đủ gồm nhật ký, bản khôi phục nội dung giữ nhật ký, kiểm tra khóa ngoại và từ chối bản sao cũ nếu có nguy cơ làm mất quan hệ. Với D1 production chưa có bảng v2, bộ sao lưu vẫn dùng cấu trúc cũ. **Chưa kiểm chứng với D1 staging thực và chưa kích hoạt API hay phả đồ v2. Tuyệt đối không chạy schema thử nghiệm trên D1 production.**
 
 Trước khi kích hoạt:
 1. Tạo staging Worker và D1 riêng, xác nhận bằng scripts/staging-preflight.mjs (PR #21).
-2. Tích hợp ba bảng mới vào full backup, content-only restore, lịch sử, khóa ngoại và kiểm tra toàn vẹn; kiểm thử với bản sao cũ trên D1 riêng.
+2. Kiểm tra cơ chế full backup, content-only restore, lịch sử, khóa ngoại và tính toàn vẹn của ba bảng v2 trên D1 staging thực, gồm cả bản sao cũ và bản rollback; code tương thích đã có bài kiểm thử bộ nhớ nhưng chưa nghiệm thu staging.
 3. Chuyển dữ liệu theo cách cộng thêm, có đối chiếu và cảnh báo; chỉ đặt trạng thái proposed cho liên kết chưa xác minh, giữ nguyên spouse_id và parent_ids.
 4. Phát triển API quản trị có kiểm tra quyền và phiên đăng nhập, nhật ký, kiểm soát sửa đồng thời, ghi nguồn tài liệu; đồng bộ hồ sơ, tra cứu, phả đồ.
 5. Nghiệm thu hai phối ngẫu; con với từng người; con nuôi/giám hộ; một cha mẹ chưa biết; bản ghi bất nhất; bản sao cũ và mobile.
@@ -28,6 +28,8 @@ Nhiều batch có thể hoàn thành một phần trước khi xảy ra lỗi, n
 ## Kiểm thử
 
 Node 24: node --test cloudflare/experimental/relationships-v2.test.mjs
+
+Node 24: node --test cloudflare/experimental/relationships-v2-backup.test.mjs
 
 Bộ kiểm thử chỉ sử dụng SQLite trong bộ nhớ, dữ liệu tổng hợp và tệp demo dành riêng cho test; đối chiếu nguyên bản bảng people trước/sau, khóa ngoại, cặp phối ngẫu, cha mẹ ruột/nuôi/giám hộ, không rõ cha mẹ, sao chép lặp và audit. Không gọi Cloudflare hay ghi production.
 

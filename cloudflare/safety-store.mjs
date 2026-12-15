@@ -22,12 +22,17 @@ export const columns = Object.fromEntries(Object.entries({
  activity_logs:'seq id actor action created_at',
  safety_trash:'person_id deleted_at actor_id actor_name reason',
  safety_person_history:'id person_id actor_id actor_name action before_json after_json created_at',
- safety_events:'id kind created_at actor_id actor_name details'
+ safety_events:'id kind created_at actor_id actor_name details',
+ genealogy_v2_partnerships:'id person_a person_b kind verification source began ended legacy_reference revision created_at created_by',
+ genealogy_v2_parent_sets:'id child_id parent_a parent_b kind verification source began ended legacy_reference revision created_at created_by',
+ genealogy_v2_change_log:'id entity_kind entity_id action actor_id created_at before_json after_json'
 }).map(([t,c])=>[t,c.split(' ')]));
-export const CONTENT = ['family_settings','people','events','posts','albums','album_media','media_payload','discussions','discussion_replies','contributions','public_messages','contact_meta','contact_files','contact_directory','safety_trash'];
-export const PRESERVED = ['auth_identities','auth_membership_links','users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events'];
+export const V2_CONTENT = Object.freeze(['genealogy_v2_partnerships','genealogy_v2_parent_sets']);
+export const V2_TABLES = Object.freeze([...V2_CONTENT,'genealogy_v2_change_log']);
+export const CONTENT = ['family_settings','people','events','posts','albums','album_media','media_payload','discussions','discussion_replies','contributions','public_messages','contact_meta','contact_files','contact_directory','safety_trash',...V2_CONTENT];
+export const PRESERVED = ['auth_identities','auth_membership_links','users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events','genealogy_v2_change_log'];
 const INTERNAL = new Set(['auth_flows','auth_join_grants','sessions','rate_limits','contact_revision','contact_restore_points','safety_control','safety_context','safety_guards','safety_person_versions','safety_restore_points','safety_restore_chunks','d1_migrations']);
-const numeric = new Set('seq generation lunar reminder is_public lunar_leap count size read version must_change_password'.split(' '));
+const numeric = new Set('seq generation lunar reminder is_public lunar_leap count size read version revision must_change_password'.split(' '));
 export const q = s => '"' + s.replaceAll('"','""') + '"';
 export const sha256 = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(n=>n.toString(16).padStart(2,'0')).join('');
 export class SafetyError extends Error { constructor(message,status=400){super(message);this.status=status;} }
@@ -68,14 +73,17 @@ export async function initializeSafety(db) {
  if (!names.has('contact_directory')) { await ensureContactSchema(db); return {ready:false,remaining:45}; }
  const installed=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'safety_rev_%'").all()).results.map(r=>r.name));
  const missing=[];
- for(const t of CONTENT)for(const a of ['INSERT','UPDATE','DELETE']){
+ // V2 tables are opt-in; do not install triggers for absent tables.
+ for(const t of CONTENT.filter(t=>names.has(t)))for(const a of ['INSERT','UPDATE','DELETE']){
   const name='safety_rev_'+t+'_'+a.toLowerCase();if(!installed.has(name))missing.push(`CREATE TRIGGER IF NOT EXISTS ${name} AFTER ${a} ON ${q(t)} BEGIN UPDATE safety_control SET revision=revision+1 WHERE id=1; END`);
  }
  if(missing.length)await db.batch([...missing.slice(0,10).map(s=>db.prepare(s)),db.prepare('UPDATE safety_control SET revision=revision+1 WHERE id=1')]);
  return {ready:missing.length<=10,remaining:Math.max(0,missing.length-10)};
 }
 export async function monitoringReady(db) {
- const r=await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name LIKE 'safety_rev_%'").first();return r.n===CONTENT.length*3;
+ const existing=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(r=>r.name));
+ const installed=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'safety_rev_%'").all()).results.map(r=>r.name));
+ return CONTENT.filter(t=>existing.has(t)).every(t=>['INSERT','UPDATE','DELETE'].every(a=>installed.has('safety_rev_'+t+'_'+a.toLowerCase())));
 }
 export function contextOps(db,user,mode='edit') { return [db.prepare("INSERT INTO safety_context(id,actor_id,actor_name,mode) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET actor_id=excluded.actor_id,actor_name=excluded.actor_name,mode=excluded.mode").bind(user.id,user.name,mode)]; }
 export const endContext=db=>db.prepare('DELETE FROM safety_context WHERE id=1');
@@ -84,7 +92,9 @@ export const revisionGuard=(db,revision,id)=>db.prepare('INSERT INTO safety_guar
 export const personGuard=(db,id,version,key)=>db.prepare('INSERT INTO safety_guards(id,ok) SELECT ?,CASE WHEN COALESCE((SELECT version FROM safety_person_versions WHERE person_id=?),0)=? THEN 1 ELSE 0 END').bind(key,id,version);
 export async function siteSnapshot(db,{origin='',contentOnly=false}={}) {
  const existing=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND substr(name,1,7)<>'sqlite_' AND substr(name,1,4)<>'_cf_'").all()).results.map(r=>r.name);
- const unknown=existing.filter(t=>!Object.hasOwn(columns,t)&&!INTERNAL.has(t));
+ const presentV2=V2_TABLES.filter(t=>existing.includes(t));
+  if(presentV2.length&&presentV2.length!==V2_TABLES.length)fail('Thiếu bảng quan hệ v2 trong cơ sở dữ liệu. Không xuất bản sao thiếu dữ liệu.',409);
+  const unknown=existing.filter(t=>!Object.hasOwn(columns,t)&&!INTERNAL.has(t));
  if(unknown.length)fail('Có bảng dữ liệu chưa được hỗ trợ trong bản sao an toàn: '+unknown.join(', ')+'. Không xuất bản sao thiếu dữ liệu.',409);
  const names=Object.keys(columns).filter(t=>existing.includes(t)&&(!contentOnly||CONTENT.includes(t)));
  const schema=(await db.prepare("SELECT m.name t,p.name c FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type='table'").all()).results;
@@ -105,6 +115,7 @@ export async function validateArchive(backup) {
  if(!legacy&&backup?.format!==FORMAT)fail('Không nhận dạng được bản sao gia phả.');
  const data=backup?.data;if(!data||Array.isArray(data)||typeof data!=='object')fail('Thiếu dữ liệu sao lưu.');
  const keys=Object.keys(data);if(keys.some(t=>!Object.hasOwn(columns,t)))fail('Bản sao có bảng dữ liệu không được phép.');
+  if(V2_CONTENT.some(t=>keys.includes(t))&&!V2_CONTENT.every(t=>keys.includes(t)))fail('Bản sao thiếu một phần quan hệ gia phả v2.');
  const required=['family_settings','people','events','posts','albums','album_media','media_payload'];
  if(required.some(t=>!Array.isArray(data[t]))||data.family_settings.length!==1)fail('Bản sao thiếu phần dữ liệu bắt buộc.');
  if(!legacy&&(!Array.isArray(data.safety_trash)||backup.sha256!==await sha256(JSON.stringify(data))))fail('Mã kiểm tra toàn vẹn không khớp hoặc thiếu thùng rác.');
@@ -112,7 +123,7 @@ export async function validateArchive(backup) {
  for(const t of keys){const rows=data[t],cols=columns[t];if(!Array.isArray(rows)||(total+=rows.length)>50000)fail('Quá nhiều dòng trong bản sao.');ids[t]=new Set();const seq=new Set();
   for(const r of rows){if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).sort().join('|')!==cols.slice().sort().join('|'))fail('Cấu trúc bảng không hợp lệ: '+t);
    const key=r[cols[0]==='seq'?'id':cols[0]];if(typeof key!=='string'||!key||key.length>200||ids[t].has(key))fail('Khóa dữ liệu trùng hoặc không hợp lệ: '+t);ids[t].add(key);
-   for(const c of cols){const v=r[c];if(v===null&&t==='users'&&c==='last_login_at')continue;if(numeric.has(c)){if(!Number.isSafeInteger(v)||v<0)fail('Giá trị số không hợp lệ: '+t+'.'+c);}else if(typeof v!=='string'||v.includes('\u0000')||new TextEncoder().encode(v).length>1500000)fail('Giá trị không hợp lệ: '+t+'.'+c);}
+   for(const c of cols){const v=r[c];if(v===null&&((t==='users'&&c==='last_login_at')||(t==='genealogy_v2_parent_sets'&&c==='parent_b')))continue;if(numeric.has(c)){if(!Number.isSafeInteger(v)||v<0)fail('Giá trị số không hợp lệ: '+t+'.'+c);}else if(typeof v!=='string'||v.includes('\u0000')||new TextEncoder().encode(v).length>1500000)fail('Giá trị không hợp lệ: '+t+'.'+c);}
    if('seq' in r){if(r.seq<1||seq.has(r.seq))fail('Số thứ tự bị trùng.');seq.add(r.seq);}
   }
  }
@@ -121,7 +132,50 @@ export async function validateArchive(backup) {
  if(data.people.some(p=>!['male','female'].includes(p.gender)||p.generation<1||p.generation>100))fail('Giới tính hoặc số đời không hợp lệ.');
  const links=[['album_media','album_id','albums'],['media_payload','id','album_media'],['discussion_replies','discussion_id','discussions'],['contact_meta','message_id','public_messages'],['contact_files','message_id','public_messages'],['safety_trash','person_id','people']];
  for(const [t,c,parent] of links)for(const r of data[t]||[])if(!ids[parent]?.has(r[c]))fail('Liên kết bị thiếu: '+t+'.'+c);
- const mediaError=mediaProblem(data);if(mediaError)fail(mediaError);
+ // V2 archives are strictly checked before any destructive restore statements.
+  const spouseKeys=new Set(),parentKeys=new Set();
+  for(const r of data.genealogy_v2_partnerships||[]){
+   if(r.kind!=='spouse'||!['proposed','confirmed','disputed'].includes(r.verification)||r.revision<1||
+      r.person_a>=r.person_b||!ids.people?.has(r.person_a)||!ids.people?.has(r.person_b))
+    fail('Quan hệ phối ngẫu v2 trong bản sao không hợp lệ.');
+   const key=JSON.stringify([r.person_a,r.person_b]);
+   if(spouseKeys.has(key))fail('Cặp phối ngẫu v2 bị trùng.');spouseKeys.add(key);
+  }
+  for(const r of data.genealogy_v2_parent_sets||[]){
+   if(!['biological','adoptive','guardian','unspecified'].includes(r.kind)||
+      !['proposed','confirmed','disputed'].includes(r.verification)||r.revision<1||
+      !ids.people?.has(r.child_id)||!ids.people?.has(r.parent_a)||
+      r.child_id===r.parent_a||(r.parent_b!==null&&(!ids.people?.has(r.parent_b)||r.parent_a>=r.parent_b||r.child_id===r.parent_b)))
+    fail('Nhóm cha mẹ v2 trong bản sao không hợp lệ.');
+   const key=JSON.stringify([r.child_id,r.parent_a,r.parent_b,r.kind]);
+   if(parentKeys.has(key))fail('Nhóm cha mẹ v2 bị trùng.');parentKeys.add(key);
+  }
+  for(const r of data.genealogy_v2_change_log||[]){
+   if(!['partnership','parent_set'].includes(r.entity_kind)||
+      !['propose','confirm','dispute','correct'].includes(r.action))
+    fail('Nhật ký quan hệ v2 trong bản sao không hợp lệ.');
+  }
+  // Graph ancestry is directional child -> known parents. Guardianship alone
+  // does not imply ancestry and is excluded from this cycle check.
+  const parentGraph=new Map();
+  for(const r of data.genealogy_v2_parent_sets||[])if(r.kind!=='guardian'){
+   if(!parentGraph.has(r.child_id))parentGraph.set(r.child_id,[]);
+   parentGraph.get(r.child_id).push(r.parent_a,...(r.parent_b?[r.parent_b]:[]));
+  }
+  const done=new Set(),active=new Set();
+  for(const root of parentGraph.keys()){
+   if(done.has(root))continue;
+   active.add(root);
+   const stack=[{id:root,index:0}];
+   while(stack.length){
+    const frame=stack[stack.length-1],parents=parentGraph.get(frame.id)||[];
+    if(frame.index>=parents.length){done.add(frame.id);active.delete(frame.id);stack.pop();continue;}
+    const next=parents[frame.index++];
+    if(active.has(next))fail('Bản sao v2 có vòng lặp cha mẹ.');
+    if(!done.has(next)){active.add(next);stack.push({id:next,index:0});}
+   }
+  }
+  const mediaError=mediaProblem(data);if(mediaError)fail(mediaError);
  for(const r of data.contact_files||[]){
   if(/[\\/\r\n]/.test(r.name)||!validBase64(r.data,250000))fail('Tên hoặc dữ liệu tệp đính kèm không hợp lệ.');
   const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));
@@ -133,6 +187,14 @@ export async function validateArchive(backup) {
  const restoreData=Object.fromEntries(CONTENT.filter(t=>Object.hasOwn(data,t)).map(t=>[t,data[t]]));
  if(legacy)restoreData.safety_trash=[];
  return {legacy,data:restoreData,counts:Object.fromEntries(Object.entries(restoreData).map(([t,r])=>[t,r.length])),warnings:report.totals.warning,preserved:PRESERVED,fingerprint:await sha256(JSON.stringify(backup))};
+}
+export function assertV2RestoreCompatibility(incoming,current) {
+ const sourceV2=V2_CONTENT.every(t=>Array.isArray(incoming?.[t]));
+ const destinationV2=V2_CONTENT.every(t=>Array.isArray(current?.[t]));
+ if(sourceV2&&!destinationV2)fail('Bản sao có quan hệ v2 nhưng cơ sở dữ liệu chưa được chuẩn bị an toàn. Chưa có dữ liệu nào thay đổi.',409);
+ if(destinationV2&&!sourceV2&&V2_CONTENT.some(t=>current[t].length))
+  fail('Bản sao cũ thiếu quan hệ v2 đang được lưu. Không được khôi phục thiếu liên kết; hãy sử dụng bản sao tương thích.',409);
+ return {sourceV2,destinationV2};
 }
 export function restoreStatements(db,data) {
  const names=CONTENT.filter(t=>Object.hasOwn(data,t)),ops=names.slice().reverse().map(t=>db.prepare('DELETE FROM '+q(t)));

@@ -5,7 +5,7 @@ import { mapPerson } from './maps.mjs';
 import { bulkPeople } from './safety-bulk.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
 import { reviewGenealogy, parentIdsOf } from '../apps/web/src/data-quality.mjs';
-import { SafetyError, fail, sha256, ensureSafetyBase, initializeSafety, monitoringReady, siteSnapshot, validateArchive, restoreStatements, checkpointStatements, contextOps, endContext, audit, revisionGuard, personGuard, CONTENT, PRESERVED, MAX_ARCHIVE, columns } from './safety-store.mjs';
+import { SafetyError, fail, sha256, ensureSafetyBase, initializeSafety, monitoringReady, siteSnapshot, validateArchive, restoreStatements, checkpointStatements, contextOps, endContext, audit, revisionGuard, personGuard, CONTENT, PRESERVED, MAX_ARCHIVE, columns, assertV2RestoreCompatibility } from './safety-store.mjs';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin','X-Frame-Options':'DENY','X-Robots-Tag':'noindex'};
 const json=(data,status=200)=>Response.json(data,{status,headers});
 const encoder=new TextEncoder();
@@ -72,6 +72,7 @@ async function writePerson(db,user,id,b,creating=false){
 async function restoreArchive(db,user,b,origin){
  if(!await monitoringReady(db))fail('Cần mở An toàn dữ liệu để hoàn tất kiểm tra cấu trúc trước khi khôi phục.',503);
  const result=await validateArchive(b.backup),before=await siteSnapshot(db,{origin,contentOnly:true});
+ assertV2RestoreCompatibility(result.data,before.backup.data);
  before.backup.scope='content-only';before.backup.excluded=PRESERVED;
  if(b.preview===true)return {...result,data:undefined,revision:before.revision,currentCounts:Object.fromEntries(Object.entries(before.backup.data).map(([t,r])=>[t,r.length])),scope:'content-only',preservedTables:Object.keys(columns).filter(t=>!Object.hasOwn(result.data,t)),accountsUnchanged:true};
  if(b.confirm!=='RESTORE CONTENT'||b.fingerprint!==result.fingerprint||!Number.isSafeInteger(b.revision)||b.revision!==before.revision)fail('Bản xem trước đã cũ hoặc chưa xác nhận đầy đủ. Hãy kiểm tra tệp lại.',409);

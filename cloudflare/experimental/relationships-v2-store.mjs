@@ -13,6 +13,10 @@ const guarded=options=>{
  if(options?.environment!=='isolated-staging'||!nonblank(options?.actorId,128))
   throw Error('BLOCK: only a verified isolated staging environment with an accountable actor may write v2 relationships.');
 };
+const requireSafetyContext=async db=>{
+ const present=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='safety_context'").first();
+ if(!present)throw Error('BLOCK: initialize the Safety Center before v2 migration or writes.');
+};
 const parentsOf=person=>{
  const raw=person?.parentIds??person?.parent_ids??[];
  if(Array.isArray(raw))return raw;
@@ -58,7 +62,7 @@ export function planLegacyV2(people){
  * Ambiguous/missing parent references remain only in the report.
  */
 export async function stageLegacyV2(db,people,options){
- guarded(options);
+ guarded(options);await requireSafetyContext(db);
  if(!Array.isArray(people))throw Error('A complete array of source people is required.');
  const plan=planLegacyV2(people);
  const provided=[...new Set(people.map(p=>p?.id))].sort();
@@ -126,7 +130,7 @@ async function hasParentCycle(db,child,parents,kind){
  * For family pairs, both known parents are explicit; parentB=null means unknown.
  */
 export async function proposeV2(db,proposal,options){
- guarded(options);
+ guarded(options);await requireSafetyContext(db);
  if(!proposal||typeof proposal!=='object')throw Error('BLOCK: invalid relationship proposal.');
  const now=timestamps(),actor=options.actorId,metadata=validMetadata(proposal);
  const id=crypto.randomUUID();
