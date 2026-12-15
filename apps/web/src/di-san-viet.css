@@ -11,7 +11,7 @@
   --ds-night: #301519;
   --ds-gold: #c8a75e;
   --ds-line: #d9c6a7;
-  --ds-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+  --ds-heading-font: var(--app-font-family);
   --ds-radius: 12px;
 }
 .public-site {
@@ -92,7 +92,7 @@
 }
 .public-site .public-hero-home h1 {
   color: var(--ds-ink);
-  font: 700 clamp(34px,4.5vw,58px)/1.16 var(--ds-serif);
+  font: 700 clamp(34px,4.5vw,58px)/1.16 var(--ds-heading-font);
   letter-spacing: -.025em;
   margin: 16px 0 12px;
   text-wrap: balance;
@@ -181,7 +181,7 @@
 .public-site .public-explore h2,
 .public-site .public-join-banner h2 {
   color: var(--ds-ink);
-  font-family: var(--ds-serif);
+  font-family: var(--ds-heading-font);
   font-weight: 700;
   line-height: 1.26;
 }
@@ -272,7 +272,7 @@
 }
 .public-site .public-feature-card h2 {
   color: var(--ds-ink);
-  font: 700 clamp(22px,2.1vw,28px)/1.3 var(--ds-serif);
+  font: 700 clamp(22px,2.1vw,28px)/1.3 var(--ds-heading-font);
 }
 .public-site .public-feature-card .text-button,
 .public-site .public-feature-card .post-title-link {
@@ -310,7 +310,7 @@
 }
 .public-site .public-section h1 {
   color: var(--ds-ink);
-  font-family: var(--ds-serif);
+  font-family: var(--ds-heading-font);
 }
 .public-site .public-footer {
   color: var(--ds-muted);
@@ -343,7 +343,7 @@
 .app-shell .person-profile-intro .eyebrow { color: var(--ds-wine); }
 .app-shell .person-profile-intro h1 {
   color: var(--ds-ink);
-  font: 700 clamp(23px,3vw,36px)/1.25 var(--ds-serif);
+  font: 700 clamp(23px,3vw,36px)/1.25 var(--ds-heading-font);
   overflow-wrap: anywhere;
 }
 .app-shell .person-profile-intro p {
@@ -391,7 +391,7 @@
   scroll-margin-top: 110px;
 }
 .app-shell .person-profile-section-heading h2 {
-  font: 700 clamp(21px,2vw,27px)/1.25 var(--ds-serif);
+  font: 700 clamp(21px,2vw,27px)/1.25 var(--ds-heading-font);
   color: var(--ds-ink);
 }
 .app-shell .person-profile-section-heading .eyebrow { color: var(--ds-wine); }
