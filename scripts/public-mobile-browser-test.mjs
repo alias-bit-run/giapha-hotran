@@ -20,7 +20,7 @@ async function geometry(page){return page.evaluate(()=>{
  const rect=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
  const controls=document.querySelector('.public-auth-actions .reading-controls');
  const slider=innerWidth<=800 ? controls.querySelector('.mobile-reading-slider .reading-slider') || controls.querySelector('.reading-slider') : controls.querySelector('.desktop-reading-slider .reading-slider') || controls.querySelector('.reading-slider');
- const summary=controls.querySelector('summary'), login=document.querySelector('.public-auth-actions > .public-login'), join=document.querySelector('.public-auth-actions > .button.primary');
+ const summary=controls.querySelector('summary'), login=document.querySelector('.public-account-actions > .public-login'), join=document.querySelector('.public-account-actions > .button.primary');
  const button=document.querySelector('.public-join-banner > .button');
  const banner=button.parentElement,style=getComputedStyle(button);
  const rgb=v=>(v.match(/[\d.]+/g)||[]).map(Number);
