@@ -14,6 +14,7 @@ import "./phase42.css";
 import { KinshipPage } from "./KinshipPage.jsx";
 import { FocusedFamilyTree } from "./FocusedFamilyTree.jsx";
 import { ProfileFamilyRelations } from "./ProfileFamilyRelations.jsx";
+import { buildGedcom } from "./gedcom-export.mjs";
 const foldSearch = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 import { Icon } from "./HeritageIcon.jsx";
 import { DisplayProvider, DisplaySettings } from "./DisplaySettings.jsx";
@@ -417,6 +418,27 @@ function App() {
     const url = new URL(window.location.href);
     url.searchParams.delete("member");
     window.history.replaceState({ page: section }, "", url);
+  }
+
+  async function exportGedcomSafely({includeLiving=false}={}){
+    if(auth.user?.role!=='admin'){setError('Chỉ quản trị viên mới có thể xuất GEDCOM.');return;}
+    if(includeLiving&&!window.confirm(
+      'Tệp GEDCOM sẽ bao gồm họ tên và quan hệ của người còn sống hoặc chưa rõ tình trạng. '+
+      'Chỉ lưu trong thiết bị tin cậy và không công khai. Bạn xác nhận muốn xuất toàn bộ?'
+    ))return;
+    try {
+      const response=await fetch('/api/family/relationships',{credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)throw Error('Không xác minh được quyền truy cập quan hệ gia phả.');
+      const relations=await response.json();
+      const result=buildGedcom(family?.people||[],relations,{includeLiving});
+      if(!result.summary.individuals)throw Error(
+        'Không có hồ sơ đủ điều kiện xuất. Hãy kiểm tra năm mất hoặc lựa chọn xuất người còn sống.'
+      );
+      const filename='gia-pha-'+new Date().toISOString().slice(0,10)+(includeLiving?'-day-du':'-rieng-tu')+'.ged';
+      downloadBlob(new Blob([result.text],{type:'text/plain;charset=utf-8'}),filename);
+      setNotice('Đã xuất GEDCOM: '+result.summary.individuals+' người, '+result.summary.families+
+        ' nhóm gia đình. '+result.summary.omittedPrivacy+' hồ sơ được ẩn theo quyền riêng tư.');
+    }catch(e){setError('Không thể xuất GEDCOM: '+e.message);}
   }
 
   async function refreshFamilySafely() {
@@ -871,7 +893,7 @@ function App() {
             </div>
             {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
-            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} />}
+            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} canManage={isAdmin} />}
             {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
             {active === "import" && isAdmin && <ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} />}
@@ -1056,13 +1078,14 @@ function TreeBranch({ branch, collapsed, setCollapsed, onSelect, hideSpouses }) 
   </li>;
 }
 
-function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, onSelect, onExport }) {
+function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, onSelect, onExport, onGedcom, canManage=false }) {
   const generations = [...new Set(people.map((person) => person.generation))].sort((a, b) => a - b);
   const view=treeView, setView=setTreeView;
   const [search, setSearch] = useState("");
   const [generationFilter, setGenerationFilter] = useState("all");
   const [maxGeneration, setMaxGeneration] = useState("all");
   const [hideSpouses, setHideSpouses] = useState(false);
+  const [gedcomIncludeLiving, setGedcomIncludeLiving] = useState(false);
   const [showConnectors, setShowConnectors] = useState(true);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const panStart = useRef(null);
@@ -1151,7 +1174,12 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
           <span><i className="legend-dot deceased" /> Đã khuất</span>
           <b>{people.length} thành viên</b><b>{maleCount} nam</b><b>{femaleCount} nữ</b><b>{generations.length} thế hệ</b>
         </div>
-        <div className="tree-actions"><button className="button subtle" onClick={onExport}>⇩ Xuất Excel</button><button className="button subtle" onClick={() => window.print()}>▣ In phả đồ</button></div>
+        <div className="tree-actions"><button className="button subtle" onClick={onExport}>⇩ Xuất Excel</button><button className="button subtle" onClick={() => window.print()}>▣ In phả đồ</button>
+          {canManage&&<div className="gedcom-actions">
+            <label><input type="checkbox" checked={gedcomIncludeLiving} onChange={event=>setGedcomIncludeLiving(event.target.checked)}/> Bao gồm người còn sống/chưa rõ (cần xác nhận)</label>
+            <button className="button subtle" type="button" onClick={()=>onGedcom({includeLiving:gedcomIncludeLiving})}>⇩ Xuất GEDCOM</button>
+          </div>}
+        </div>
       </div>
       <div className="tree-filters">
         {view !== "focus" && <><label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
