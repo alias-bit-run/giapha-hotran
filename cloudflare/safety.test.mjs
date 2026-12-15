@@ -230,6 +230,57 @@ test('safety platform integration',async t=>{
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM safety_events WHERE kind='duplicate-review'").get().n,2);
   assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
  });
+ await t.test('scoped branch editor can PATCH own branch only, not genealogy, deletion or cross-branch',async()=>{
+  const member=await syntheticCookie('branch-limited-member','member');
+  const a=await okay(await request('/api/people','POST',{name:'Branch A Test',gender:'male',
+   generation:1,branch:'Chi Alpha CI',parentIds:[],spouseId:''}),201);
+  const b=await okay(await request('/api/people','POST',{name:'Branch B Test',gender:'female',
+   generation:1,branch:'Chi Beta CI',parentIds:[],spouseId:''}),201);
+  const route='/api/admin/safety/branch-editors';
+  assert.equal((await request(route,'GET',undefined,{cookie:member})).status,403);
+  assert.equal((await request(route,'POST',{userId:'branch-limited-member',branch:'Chi Alpha CI',enabled:true},{cookie:member})).status,403);
+  assert.equal((await request(route,'POST',{userId:'branch-limited-member',branch:'Chi Alpha CI',enabled:true},{origin:'https://attacker.test'})).status,403);
+  assert.equal((await request('/api/people/'+a.id,'PATCH',
+   {bio:'Unauthorized',recordVersion:a.recordVersion},{cookie:member})).status,403);
+  assert.equal((await request('/api/branch-editor/access','GET',undefined,{cookie:''})).status,401);
+  assert.equal((await request('/api/branch-editor/access','GET',undefined,{cookie:member})).status,200);
+  const snapshot=rows('users');
+  const granted=await okay(await request(route,'POST',{
+   userId:'branch-limited-member',branch:'Chi Alpha CI',enabled:true}));
+  assert.equal(granted.updated,true);
+  const scope=await okay(await request('/api/branch-editor/access','GET',undefined,{cookie:member}));
+  assert.deepEqual(scope.branches,['Chi Alpha CI']);
+  const listed=await okay(await request(route));
+  assert.ok(listed.grants.some(g=>g.userId==='branch-limited-member'&&g.branch==='Chi Alpha CI'));
+  assert.equal((await request('/api/people/'+b.id,'PATCH',
+   {bio:'Forbidden other branch',recordVersion:b.recordVersion},{cookie:member})).status,403);
+  for(const payload of [
+   {branch:'Chi Beta CI',recordVersion:a.recordVersion},
+   {generation:4,recordVersion:a.recordVersion},
+   {spouseId:b.id,recordVersion:a.recordVersion},
+   {parentIds:[b.id],recordVersion:a.recordVersion},
+   {gender:'female',recordVersion:a.recordVersion},
+   {bio:'OK',parentIds:[],recordVersion:a.recordVersion}
+  ])assert.equal((await request('/api/people/'+a.id,'PATCH',payload,{cookie:member})).status,403);
+  assert.equal((await request('/api/people/'+a.id,'DELETE',{recordVersion:a.recordVersion},{cookie:member})).status,403);
+  assert.equal((await request('/api/people','POST',{name:'Other',gender:'male',generation:1,branch:'Chi Alpha CI'},{cookie:member})).status,403);
+  const updated=await okay(await request('/api/people/'+a.id,'PATCH',{
+   recordVersion:a.recordVersion,bio:'Edited within Alpha CI',birth:'1934'
+  },{cookie:member}));
+  assert.equal(updated.bio,'Edited within Alpha CI');assert.equal(updated.branch,'Chi Alpha CI');
+  assert.equal(updated.recordVersion,a.recordVersion+1);
+  assert.equal((await request('/api/people/'+a.id,'PATCH',{
+   bio:'Stale overwrite',recordVersion:a.recordVersion},{cookie:member})).status,409);
+  await okay(await request(route,'POST',{
+   userId:'branch-limited-member',branch:'Chi Alpha CI',enabled:false}));
+  assert.equal((await request('/api/people/'+a.id,'PATCH',{
+   bio:'After revocation',recordVersion:updated.recordVersion},{cookie:member})).status,403);
+  assert.equal((await okay(await request('/api/branch-editor/access','GET',undefined,{cookie:member}))).canEdit,false);
+  assert.equal((await person(a.id)).bio,'Edited within Alpha CI');
+  assert.equal((await person(b.id)).bio,undefined);
+  assert.deepEqual(rows('users'),snapshot,'branch grants never change global account roles');
+  assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
+ });
  await t.test('staging v2 routes keep admin, origin, audit and real records safe',async()=>{
   const original=rows('people'),stageOrigin='https://giapha-hotran-staging.example.test';
   const stageEnv={...env,APP_ENV:'staging',RELATIONSHIP_V2_STAGE:'enabled',RELATIONSHIP_V2_STAGING_ORIGIN:stageOrigin};
