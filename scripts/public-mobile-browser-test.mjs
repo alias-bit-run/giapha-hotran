@@ -29,6 +29,23 @@ async function geometry(page){return page.evaluate(()=>{
  const a=lum(fg),b=lum(bg);
  return {viewport:innerWidth,rootWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,controls:rect(controls),slider:rect(slider),summary:rect(summary),summaryOverflow:summary.scrollWidth>summary.clientWidth+1,track:rect(slider.querySelector('input')),steps:[...slider.querySelectorAll('button')].map(rect),login:login?rect(login):null,join:join?rect(join):null,button:rect(button),banner:rect(banner),foreground:style.color,background:style.backgroundColor,backgroundImage:style.backgroundImage,opaque:bg.length<4||bg[3]===1,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),buttonOverflow:button.scrollWidth>button.clientWidth+1,readingSize:getComputedStyle(document.documentElement).getPropertyValue('--reading-size').trim()};
  });}
+async function checkUnifiedFonts(page){
+ const result=await page.evaluate(async()=>{
+  await document.fonts.ready;
+  const selectors=['body','.public-nav .public-brand strong','.public-hero-home h1','.public-join-banner > .button'];
+  const families=Object.fromEntries(selectors.map(selector=>{
+   const element=document.querySelector(selector);
+   return [selector,element?getComputedStyle(element).fontFamily:null];
+  }));
+  return {families,loaded400:document.fonts.check('400 16px "Noto Sans"','Gia phả Tiếng Việt'),
+   loaded700:document.fonts.check('700 40px "Noto Sans"','Dòng họ Nguyễn')};
+ });
+ for(const [selector,family] of Object.entries(result.families))
+  assert.ok(family&&/^["']?Noto Sans/.test(family),
+   'Expected consistent Noto Sans for '+selector+': '+family);
+ assert.ok(result.loaded400&&result.loaded700,'Vietnamese body and heading font faces must load');
+ return result;
+}
 async function open(page,preview,size,contrast=false){
  // Seed on the NEW document: pagehide deliberately persists the old page's
  // committed preferences, so writing storage immediately before reload is wrong.
@@ -70,6 +87,7 @@ try{
      for(const size of [14,18,22,28,32]){
       await open(page,preview,size);await page.mouse.move(0,0);const g=await geometry(page);checks.push({engine,preview,size,width,...g});
       const tag=`${engine} preview=${preview} width=${width} font=${size}`;
+       if(width===390&&size===22)checks.push({engine,preview,typography:await checkUnifiedFonts(page)});
       assert.ok(g.rootWidth<=width+1&&g.bodyWidth<=width+1,'Horizontal page overflow: '+tag);
       if(width<=800){
         assert.ok(g.controls.height>=43&&g.controls.height<=48,'Settings icon target must be 44px: '+tag);
