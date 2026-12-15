@@ -21,7 +21,7 @@ const date = value => {
 const deceased = person => {
  const value=String(person?.death??'').trim();
  if(date(value))return true;
- const lower=value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase();
+ const lower=value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d');
  return /^(?:da mat|da khuat|qua doi|mat)$/.test(lower);
 };
 const sex = person => person?.gender==='male'?'M':person?.gender==='female'?'F':'U';
