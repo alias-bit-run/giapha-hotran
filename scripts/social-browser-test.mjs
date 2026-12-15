@@ -70,7 +70,7 @@ try{
   for(const width of [320,390,1440])for(const size of [18,32]){
    await page.setViewportSize({width,height:1000});await page.goto(origin+'?size='+size);await page.locator('.public-auth-actions .button.primary').click();
    const controls=page.locator('.social-button');await expect(controls).toHaveCount(2);for(const c of await controls.all())await expect(c).toBeDisabled();
-   await expect(page.locator('.social-provider small').first()).toHaveText('Chưa kích hoạt');
+   await expect(page.locator('.social-provider small').first()).toHaveText('Chưa kết nối OAuth trên máy chủ');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    const g=await controls.evaluateAll(items=>items.map(el=>{const r=el.getBoundingClientRect();return {w:r.width,h:r.height,clipped:el.scrollWidth>el.clientWidth+1};}));assert.ok(g.every(b=>b.w>=44&&b.h>=44&&!b.clipped));
    await expect(page.locator('input[name="password"]')).toBeVisible();checks.push({engine,width,size,disabledLayout:true});
