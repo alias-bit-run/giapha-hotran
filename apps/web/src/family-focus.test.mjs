@@ -78,8 +78,8 @@ test('unreviewed v2 proposals keep status but do not get treated as confirmed',(
  assert.equal(focus.parents.length,1);
  assert.equal(focus.parents[0].status,'proposed');
  const path=relationshipPath(people,snapshot,'f','c');
- assert.equal(path.found,true,'old family links may still explain relation');
- assert.equal(path.unverified,true,'legacy ancestry must be marked as uncertain');
+ assert.equal(path.found,false,'a pending v2 link overrides matching legacy data and cannot be used as a confirmed path');
+ assert.equal(path.reason,'no-path');
 });
 test('path traces spouse, parent and child hops, never inventing uncle/aunt titles',()=>{
  const path=relationshipPath(people,snapshot,'b','e');
