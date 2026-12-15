@@ -1,4 +1,4 @@
-:root{--reading-size:18px;--app-font-family:"Noto Sans","Segoe UI",Arial,sans-serif;font-size:var(--reading-size);--paper:#f7f1e6;--ink:#33271f;--gold:#a67c43}
+:root{--reading-size:18px;font-size:var(--reading-size);--paper:#f7f1e6;--ink:#33271f;--gold:#a67c43}
 body{font:400 1rem/1.65 var(--app-font-family);color:var(--ink)}
 .app-shell{grid-template-columns:minmax(250px,18rem) minmax(0,1fr)}
 .app-shell .main-area,.public-site{background-color:var(--paper);background-image:linear-gradient(#f7f1e6b8,#f7f1e6b8),url('./assets/long-phung-ivory.webp');background-size:cover,cover;background-position:center;background-attachment:fixed}

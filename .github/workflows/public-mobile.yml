@@ -2,7 +2,7 @@ name: Public mobile verification
 on:
   push:
     branches: [main, fix/public-mobile-header-contrast, feature/di-san-viet-a]
-    paths: ['apps/web/**', 'cloudflare/**', 'scripts/public-mobile-*.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/public-mobile.yml']
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/public-mobile-*.mjs', 'scripts/typography-contract.test.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/public-mobile.yml']
   pull_request:
     branches: [main]
     paths: ['apps/web/**', 'cloudflare/**', 'scripts/public-mobile-*.mjs', 'scripts/contact-browser-test.mjs', 'scripts/toolbar-browser-test.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/public-mobile.yml']
@@ -23,6 +23,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Verify consistent Vietnamese font family and loaded weights
+        run: node --test scripts/typography-contract.test.mjs
       - name: API, contact and calendar regression
         run: |
           node cloudflare/test.mjs cloudflare/demo-d1.sql
