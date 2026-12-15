@@ -93,7 +93,7 @@ function FontSizeControl({ size, onCommit }) {
   </div>;
 }
 
-export function DisplaySettings() {
+export function DisplaySettings({ compactOnMobile = false }) {
   const [p, set] = useContext(Context);
   const details = useRef(null);
   const update = values => set(old => ({ ...old, ...values }));
@@ -104,11 +104,15 @@ export function DisplaySettings() {
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
   }, []);
-  return <div className="display-tools reading-controls" role="group" aria-label="Cài đặt hiển thị">
-    <FontSizeControl size={p.size} onCommit={size => update({ size })} />
+  return <div className={`display-tools reading-controls ${compactOnMobile ? 'public-display-settings' : ''}`} role="group" aria-label="Cài đặt hiển thị">
+    <div className="desktop-reading-slider"><FontSizeControl size={p.size} onCommit={size => update({ size })} /></div>
     <details ref={details} className="display-options">
-      <summary>Cài đặt chữ</summary>
+      <summary aria-label="Cài đặt hiển thị" title="Cài đặt hiển thị">
+        <svg className="display-settings-gear" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a2 2 0 0 0-2 2v.1a7.9 7.9 0 0 0-2.1.9l-.1-.1a2 2 0 0 0-2.8 2.8l.1.1a7.9 7.9 0 0 0-.9 2.1H4a2 2 0 0 0 0 4h.2a7.9 7.9 0 0 0 .9 2.1l-.1.1a2 2 0 0 0 2.8 2.8l.1-.1a7.9 7.9 0 0 0 2.1.9v.1a2 2 0 0 0 4 0v-.1a7.9 7.9 0 0 0 2.1-.9l.1.1a2 2 0 0 0 2.8-2.8l-.1-.1a7.9 7.9 0 0 0 .9-2.1h.2a2 2 0 0 0 0-4h-.2a7.9 7.9 0 0 0-.9-2.1l.1-.1a2 2 0 0 0-2.8-2.8l-.1.1a7.9 7.9 0 0 0-2.1-.9V5a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="2.5"/></svg>
+        <span>Cài đặt chữ</span>
+      </summary>
       <div className="display-options-panel">
+        {compactOnMobile && <div className="mobile-reading-slider"><strong>Cỡ chữ</strong><FontSizeControl size={p.size} onCommit={size => update({ size })}/></div>}
         <label><input type="checkbox" checked={p.senior} onChange={event => update(event.target.checked ? { senior: true, size: 22, contrast: true, background: false } : { senior: false })} /> Giao diện dễ đọc</label>
         <label><input type="checkbox" checked={p.contrast} onChange={event => update({ contrast: event.target.checked })} /> Tương phản cao</label>
         <label><input type="checkbox" checked={p.background} onChange={event => update({ background: event.target.checked })} /> Nền Long – Phượng</label>
