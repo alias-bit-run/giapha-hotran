@@ -15,3 +15,7 @@ test('invalid parent data and missing profiles do not imply safe merge',()=>{
  assert.throws(()=>previewDuplicateImpact(people,'a','a'));
  assert.throws(()=>previewDuplicateImpact(people,'a','c'));
 });
+test('province differences are visible even with matching street addresses',()=>{
+ const people=[{id:'a',address:'X',province:'A'},{id:'b',address:'X',province:'B'}];
+ assert.deepEqual(previewDuplicateImpact(people,'a','b').differences,['province']);
+});

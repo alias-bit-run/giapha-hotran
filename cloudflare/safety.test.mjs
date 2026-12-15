@@ -412,3 +412,46 @@ test('safety platform integration',async t=>{
  });
  console.log('Largest observed D1 request:',maxQueries,'queries; production writes: none');sqlite.close();
 });
+
+test('duplicate preview compares scoped editors and photos without returning personal data',async()=>{
+ const {duplicateMergeImpact}=await import('./duplicate-merge-impact.mjs');
+ const local=new DatabaseSync(':memory:');
+ try{
+  local.exec(`
+   CREATE TABLE people(id,branch,photo,parent_ids,spouse_id);
+   INSERT INTO people VALUES ('a','A','private-one','[]',''),('b','B','private-two','[]','');
+   CREATE TABLE safety_person_versions(person_id,version);
+   INSERT INTO safety_person_versions VALUES ('a',1),('b',1);
+   CREATE TABLE safety_person_history(person_id);
+   CREATE TABLE safety_trash(person_id);
+   CREATE TABLE safety_control(id,revision);
+   INSERT INTO safety_control VALUES (1,10);
+   CREATE TABLE users(id,status,role);
+   INSERT INTO users VALUES ('private-a','active','member'),('private-b','active','member'),
+    ('private-c','active','member'),('private-off','disabled','member'),('private-admin','active','admin');
+  `);
+  for(const table of ['people','safety_trash'])for(const op of ['insert','update','delete'])
+   local.exec(`CREATE TRIGGER safety_rev_${table}_${op} AFTER ${op} ON ${table} BEGIN SELECT 1; END`);
+  function prepare(sql,args=[]){
+   assert.match(sql,/^SELECT\s/);
+   return {bind:(...values)=>prepare(sql,values),all:()=>({results:local.prepare(sql).all(...args)})};
+  }
+  const db={prepare,batch:ops=>ops.map(op=>op.all())};
+  const preview=(keepId='a',otherId='b')=>duplicateMergeImpact(db,{keepId,otherId,recordVersions:{a:1,b:1}});
+  assert.equal((await preview()).branchEditors,null);
+  local.exec(`CREATE TABLE safety_branch_editors(user_id,branch);
+   INSERT INTO safety_branch_editors VALUES ('private-a','A'),('private-b','A'),
+    ('private-c','A'),('private-c','B'),('private-off','B'),('private-admin','B');`);
+  const result=await preview();
+  assert.deepEqual({...result.branchEditors},{keepOnly:2,sourceOnly:0,shared:1});
+  assert.equal(result.photoConflict,true);
+  assert.doesNotMatch(JSON.stringify(result),/private-/);
+  assert.deepEqual({... (await preview('b','a')).branchEditors},{keepOnly:0,sourceOnly:2,shared:1});
+  local.exec("UPDATE people SET branch='A',photo='private-one' WHERE id='b'");
+  const same=await preview();
+  assert.equal(same.photoConflict,false);
+  assert.deepEqual({...same.branchEditors},{keepOnly:0,sourceOnly:0,shared:3});
+  local.exec("UPDATE people SET photo='' WHERE id='a'");
+  assert.equal((await preview()).photoConflict,null);
+ }finally{local.close();}
+});

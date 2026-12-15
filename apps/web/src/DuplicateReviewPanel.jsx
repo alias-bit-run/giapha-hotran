@@ -4,6 +4,7 @@ import './duplicate-review.css';
 import {previewDuplicateImpact} from './duplicate-impact.mjs';
 import {DuplicateBackupPanel} from './DuplicateBackupPanel.jsx';
 
+const fieldNames={name:'Họ tên',gender:'Giới tính',generation:'Đời',relation:'Vai trò',birth:'Ngày sinh',death:'Ngày mất',branch:'Chi họ',address:'Địa chỉ',province:'Tỉnh/thành',bio:'Tiểu sử',photo:'Ảnh đại diện'};
 const statusNames={not_duplicate:'Đã xác nhận là hai người khác nhau',needs_evidence:'Đang cần chứng cứ',reopen:'Chưa kết luận'};
 const graphWarnings={
  graph_limit:'Vượt giới hạn kiểm tra; chưa thể đánh giá toàn bộ cây.',
@@ -71,7 +72,7 @@ function DuplicateActions({pair,review,onSaved,people}){
     {[pair.first,pair.second].map(p=><option key={p.id} value={p.id}>{p.name} · {p.id}</option>)}
    </select></label>
    <p>{impact.differences.length} trường thông tin khác nhau; {impact.refs.length} hồ sơ có liên kết cũ liên quan.</p>
-   <p>Trường khác nhau: {impact.differences.join(", ")||"Không có"}.</p>
+   <p>Trường khác nhau: {impact.differences.map(k=>fieldNames[k]||k).join(", ")||"Không có"}.</p>
    {impact.refs.slice(0,30).map(p=><p key={p.id}>{p.name} · {p.links.join(", ")}</p>)}
    {impact.refs.length>30&&<p>Chỉ hiển thị 30 liên kết đầu.</p>}
    {impact.invalidParents>0&&<p role="alert">Có dữ liệu cha mẹ không đọc được.</p>}
@@ -84,6 +85,17 @@ function DuplicateActions({pair,review,onSaved,people}){
      <p>Phối ngẫu v2: {row.v2Partnerships??'Chưa có bảng'}; nhóm cha/mẹ v2: {row.v2ParentSets??'Chưa có bảng'}.</p>
      <p>Ảnh đại diện: {row.hasPhoto?'Có, cần bảo toàn':'Không có'}.</p>
     </div>)}
+    {currentInventory.photoConflict&&<p className="dupes-warning">Dữ liệu hai ảnh đại diện khác nhau. Hãy lưu cả hai ảnh và đối chiếu trước khi chọn.</p>}
+    <section aria-label="Quyền chỉnh sửa theo chi họ">
+     <h4>Quyền chỉnh sửa theo chi họ</h4>
+     {currentInventory.branchEditors?<React.Fragment>
+      <p>Thành viên đang hoạt động được phân quyền ở cả hai hồ sơ: {currentInventory.branchEditors.shared}.</p>
+      <p>Chỉ ở hồ sơ giữ lại: {currentInventory.branchEditors.keepOnly}. Chỉ ở hồ sơ nguồn: {currentInventory.branchEditors.sourceOnly}.</p>
+      {(currentInventory.branchEditors.keepOnly>0||currentInventory.branchEditors.sourceOnly>0)&&
+       <p className="dupes-warning">Nếu giữ chi của hồ sơ đích, người phụ trách chi này có thể sửa thông tin chuyển sang. Người chỉ phụ trách chi nguồn có thể mất quyền sửa.</p>}
+      <small>Không tính quản trị viên. Hãy kiểm tra lại sau mỗi lần thay đổi phân quyền.</small>
+     </React.Fragment>:<p>Chưa kiểm tra được quyền chỉnh sửa theo chi họ.</p>}
+    </section>
     {currentInventory.differentBranch&&<p className="dupes-warning">Hai hồ sơ khác chi họ: cần kiểm tra quyền truy cập và nguồn gốc.</p>}
     {currentInventory.graph&&<section aria-label="Kiểm tra xung đột phả hệ">
      <h4>Kiểm tra xung đột phả hệ</h4>
@@ -98,7 +110,7 @@ function DuplicateActions({pair,review,onSaved,people}){
    {currentInventory&&Number.isSafeInteger(currentInventory.revision)&&<DuplicateBackupPanel
     key={currentInventory.records.map(p=>p.id+':'+p.version).join('|')+':'+currentInventory.revision}
     inventory={currentInventory} recordVersions={{[pair.first.id]:pair.first.recordVersion,[pair.second.id]:pair.second.recordVersion}}/>}
-   <p className="dupes-warning">Bản xem trước chỉ kiểm kê các tham chiếu phả hệ và lịch sử đã biết. Chưa kiểm tra đầy đủ tài khoản, ảnh, tài liệu, quyền riêng tư và sao lưu. Không thể hợp nhất từ bản xem trước này.</p>
+   <p className="dupes-warning">Bản xem trước chỉ hỗ trợ đối chiếu. Chưa kiểm tra đầy đủ tài khoản, ảnh, tài liệu, quyền riêng tư và sao lưu. Không thể hợp nhất từ bản xem trước này.</p>
   </details>
   <label>Ghi chú căn cứ đối chiếu
    <textarea rows={2} maxLength={800} value={note}

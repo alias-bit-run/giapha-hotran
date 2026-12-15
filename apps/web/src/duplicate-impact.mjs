@@ -3,7 +3,7 @@ export function previewDuplicateImpact(people,keepId,otherId){
  if(!Array.isArray(people)||!keepId||!otherId||keepId===otherId)throw Error('Invalid pair');
  const keep=people.find(p=>p.id===keepId),other=people.find(p=>p.id===otherId);
  if(!keep||!other)throw Error('Missing profile');
- const fields=['name','gender','generation','relation','birth','death','branch','address','bio','photo'];
+ const fields=['name','gender','generation','relation','birth','death','branch','address','province','bio','photo'];
  const differences=fields.filter(k=>String(keep[k]??'')!==String(other[k]??''));
  const refs=[];let invalidParents=0;
  for(const p of people){

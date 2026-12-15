@@ -35,3 +35,9 @@ Kiểm tra chỉ đọc cả liên kết cũ và v2 (mọi trạng thái xác mi
 ### Bản dự phòng trước hợp nhất (không ghi hồ sơ)
 
 Sau khi kiểm tra máy chủ, quản trị viên có thể chuẩn bị bản sao đầy đủ `.gpbackup` gắn với hai mã hồ sơ và phiên bản dữ liệu tại thời điểm kiểm tra. API POST `/api/admin/safety/duplicates/backup` yêu cầu mật khẩu quản trị, Origin đúng, phiên bản không đổi và xác nhận rõ ràng. Dùng snapshot hiện có, chạy bộ kiểm tra cấu trúc khôi phục, ghi nhật ký mã băm và phiên bản (không ghi mật khẩu). Trình duyệt mã hóa AES-GCM bằng mật khẩu riêng, giải mã thử và chỉ tải tệp mã hóa. Không lưu bản sao vào repository, không tạo checkpoint D1, không hợp nhất và không ghi đè nội dung. Việc chuẩn bị tệp không chứng minh rằng người dùng đã lưu tệp ngoài máy hoặc khôi phục thành công. Cần lưu độc lập và thử phục hồi trên môi trường tách biệt trước khi bật hợp nhất thật.
+
+### Đối chiếu quyền sửa và ảnh đại diện
+
+Bản xem trước đếm thành viên đang hoạt động được giao sửa theo chi ở cả hai hồ sơ hoặc chỉ một bên. Đổi hồ sơ giữ lại sẽ đảo hai nhóm riêng. Nếu thiếu bảng phân quyền, kết quả là chưa kiểm tra được. Phiên bản nội dung không bảo đảm quyền sửa còn nguyên, cần kiểm tra lại sau khi thay đổi phân quyền. Không suy ra chủ tài khoản từ họ tên.
+
+Máy chủ so sánh giá trị ảnh đã lưu khi cả hai bên có ảnh. Hai giá trị khác nhau có thể là hai bản mã hóa của cùng một ảnh. API chỉ trả cờ so sánh và số lượng theo nhóm, không trả dữ liệu ảnh hay mã tài khoản. Chưa rà soát liên kết trong nội dung tự do, tài liệu hay album. Không cấp quyền, chuyển ảnh hoặc hợp nhất hồ sơ.
