@@ -43,19 +43,19 @@ function structure(plan,assessment,hasV2){
    'Tệp có nhiều phối ngẫu, nhóm cha mẹ hoặc quan hệ nuôi/giám hộ. Cần kích hoạt quan hệ v2 trên dữ liệu chạy thử trước khi nhập để tránh mất thông tin.':
    assessment.duplicates.length?'Phát hiện hồ sơ có khả năng trùng. Hãy kiểm tra thủ công; hệ thống không tự gộp hoặc ghi đè.':'Có thể nhập hồ sơ mới theo một giao dịch.'};
 }
-async function prepare(db,b){
+async function prepare(db,b,{allowV2=false}={}){
  const plan=normalizePlan(b.plan);
  const existing=await roster(db);
  let assessment;
  try{assessment=validateGedcomPlan(plan,existing);}catch(e){fail(e.message,400);}
- const hasV2=await v2Ready(db);
+ const hasV2=allowV2&&await v2Ready(db);
  const s=structure(plan,assessment,hasV2);
  const fingerprint=await sha256(JSON.stringify(plan));
  return {plan,assessment,revision:await version(db),fingerprint,v2Ready:hasV2,...s};
 }
-export async function gedcomOperation(db,user,body,{preview}={}){
+export async function gedcomOperation(db,user,body,{preview,allowV2=false}={}){
  if(!await monitoringReady(db))fail('Cần hoàn tất khởi tạo An toàn dữ liệu trước khi nhập GEDCOM.',503);
- const p=await prepare(db,body);
+ const p=await prepare(db,body,{allowV2});
  const summary={preview:true,canImport:p.canImport,requiresV2:p.requiresV2,
   v2Ready:p.v2Ready,rationale:p.rationale,duplicates:p.assessment.duplicates.slice(0,50),
   counts:p.assessment.counts,revision:p.revision,fingerprint:p.fingerprint};
