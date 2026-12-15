@@ -48,6 +48,8 @@ import { SocialRegistration, SocialAuthButtons, SocialReturnNotice, socialInitia
 import "./di-san-viet.css";
 import "./family-layout.css";
 import "./tree-mobile.css";
+import "./mobile-lists.css";
+import { ListSearch } from "./ListSearch.jsx";
 
 const navigation = [
   { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
@@ -904,6 +906,10 @@ function App() {
         <header className="topbar">
           <button className="nav-size" aria-pressed={narrow} title={narrow?"Mở rộng menu":"Thu gọn menu"} aria-label={narrow?"Mở rộng menu":"Thu gọn menu"} onClick={()=>setNarrow(!narrow)}><Icon small>menu</Icon></button>
           {active==="tree"&&<div className="tm-title"><h1>Phả đồ</h1><small>{family.people.length} người · {new Set(family.people.map(p=>p.generation)).size} đời</small></div>}
+          {["members","events","posts"].includes(active)&&<div className="list-caption">
+            <h1>{{members:"Thành viên",events:"Sự kiện",posts:"Bài viết"}[active]}</h1>
+            <small>{active==="members"?family.people.length+" người":active==="events"?family.events.length+" sự kiện":posts.length+" bài viết"}</small>
+          </div>}
           <RosterSearch people={family.people} onSelect={openPersonProfile}/>
           <div className="breadcrumb"><span>Không gian dòng họ</span><b>/</b><strong>{currentPageTitle}</strong></div>
           <div className="topbar-actions"><DisplaySettings />
@@ -941,13 +947,13 @@ function App() {
             {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
             {active === "tree" && <TreePage onAdd={()=>setModal({type:"person"})} people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
-            {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
+            {active === "members" && <MembersPage onCreate={isAdmin?()=>setModal({type:"person"}):undefined} people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "members" && !isAdmin && <BranchMemberPanel people={family.people} onChanged={refreshFamilySafely} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
             {active === "import" && isAdmin && <><ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} /><GedcomImportPanel existingPeople={family.people} onImported={async result=>{await refreshFamilySafely();setNotice(`Đã nhập ${result.imported} hồ sơ từ GEDCOM, dữ liệu cũ được giữ nguyên.`);}} /></>}
-            {active === "events" && <EventsPage events={family.events} onDetails={(event) => setModal({ type: "eventDetail", event, canManage: isAdmin })} />}
+            {active === "events" && <EventsPage onCreate={isAdmin?()=>setModal({type:"event"}):undefined} events={family.events} onDetails={(event) => setModal({ type: "eventDetail", event, canManage: isAdmin })} />}
             {active === "timeline" && <TimelinePage events={family.events} posts={posts} />}
-            {active === "posts" && <PostsPage posts={posts} setPosts={setPosts} onLog={log} onNotice={setNotice} canManage={isAdmin} />}
+            {active === "posts" && <PostsPage onCreate={isAdmin?()=>setModal({type:"post"}):undefined} posts={posts} setPosts={setPosts} onLog={log} onNotice={setNotice} canManage={isAdmin} />}
             {active === "contribute" && <MemberContributionPage onNotice={setNotice} onBrowse={()=>navigateToSection("posts")} />}
             {active === "forum" && <DiscussionPage />}
             {active === "gallery" && <GalleryPage albums={albums} onRefresh={refreshAlbums} onCreate={() => setModal({ type: "album" })}  canManage={isAdmin} />}
@@ -1352,7 +1358,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
   );
 }
 
-function MembersPage({ people, allPeople, familyName, query, setQuery, filters, setFilters, onSelect, onExport, inputRef, onTemplate, canManage }) {
+function MembersPage({ onCreate, people, allPeople, familyName, query, setQuery, filters, setFilters, onSelect, onExport, inputRef, onTemplate, canManage }) {
   const byId = useMemo(() => new Map(allPeople.map(p => [p.id, p])), [allPeople]);
   const [pageSize, setPageSize] = useState(20);
   const [currentPage, setCurrentPage] = useState(0);
@@ -1371,27 +1377,57 @@ function MembersPage({ people, allPeople, familyName, query, setQuery, filters, 
       .find((parent) => parent?.gender === gender);
   }
 
-  return <div className="members-page">
-    <div className="members-page-toolbar">
-      <label className="family-tree-select"><span className="visually-hidden">Chọn phả đồ</span><select value={familyName} onChange={() => {}} disabled><option value={familyName}>{`Phả đồ ${familyName.replace(/^Dòng họ\s+/i, "Họ ")}`}</option></select></label>
-      <details className="export-box"><summary>Nhập và xuất Excel</summary><div className="members-export-actions">
-        {canManage && <button className="button subtle" onClick={onTemplate}>▧ Tải mẫu Excel (CSV)</button>}
+  const fileButtons=<> {canManage && <button className="button subtle" onClick={onTemplate}>▧ Tải mẫu Excel (CSV)</button>}
         <button className="button subtle" onClick={onExport}>▣ Xuất Excel (CSV)</button>
-        {canManage && <button className="button primary" onClick={() => inputRef.current?.click()}>⇧ Nhập từ Excel / CSV</button>}
-      </div></details>
-    </div>
-    <section className="card members-table-card">
-      <div className="members-table-toolbar">
-        <label className="member-page-size">Hiển thị<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setCurrentPage(0); }}><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>dòng</label>
-        <div className="member-table-filters">
-          <details className="member-extra-filters"><summary aria-label="Bộ lọc khác" title="Bộ lọc khác">☷</summary><div>
-            <label>Đời<select value={filters.generation} onChange={(event) => setFilters({ ...filters, generation: event.target.value })}><option value="all">Tất cả các đời</option>{[...new Set(allPeople.map((person) => person.generation))].sort((a, b) => a - b).map((generation) => <option value={generation} key={generation}>Đời {generation}</option>)}</select></label>
+        {canManage && <button className="button primary" onClick={() => inputRef.current?.click()}>⇧ Nhập từ Excel / CSV</button>} </>;
+  const excel=<details className="export-box"><summary>Nhập và xuất Excel</summary><div className="members-export-actions">{fileButtons}</div></details>;
+  const sizePicker=<label className="member-page-size">Hiển thị<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setCurrentPage(0); }}><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>dòng</label>;
+  const genderPicker=<select aria-label="Lọc theo giới tính" value={filters.gender} onChange={(event) => setFilters({ ...filters, gender: event.target.value })}><option value="all">Tất cả giới tính</option><option value="male">Nam</option><option value="female">Nữ</option></select>;
+  const filterFields=<>            <label>Đời<select value={filters.generation} onChange={(event) => setFilters({ ...filters, generation: event.target.value })}><option value="all">Tất cả các đời</option>{[...new Set(allPeople.map((person) => person.generation))].sort((a, b) => a - b).map((generation) => <option value={generation} key={generation}>Đời {generation}</option>)}</select></label>
             <label>Trạng thái<select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}><option value="all">Mọi trạng thái</option><option value="alive">Còn sống / chưa rõ</option><option value="deceased">Đã khuất</option></select></label>
             <label>Chi / nhánh<select value={filters.branch} onChange={(event) => setFilters({ ...filters, branch: event.target.value })}><option value="all">Tất cả chi</option>{branches.map((branch) => <option value={branch} key={branch}>{branch}</option>)}</select></label>
             <label>Quê quán / nơi ở<select value={filters.location} onChange={(event) => setFilters({ ...filters, location: event.target.value })}><option value="all">Mọi địa điểm</option>{locations.map((location) => <option value={location} key={location}>{location}</option>)}</select></label>
+</>;
+  const filterCount=Object.values(filters).filter(value=>value!=="all").length;
+  const panel=useRef(null);
+  const [tool,setTool]=useState("filters");
+  function openTool(name){
+    setTool(name);
+    panel.current.showModal();
+  }
+  return <div className="members-page">
+    <ListSearch label="Tìm thành viên" value={query} update={setQuery} action="Thêm" actionLabel="Thêm thành viên" create={onCreate}/>
+    <div className="directory-tools">
+      <button onClick={()=>openTool("filters")}><Icon small>settings</Icon>Bộ lọc{filterCount?" ("+filterCount+")":""}</button>
+      <button onClick={()=>openTool("excel")}>Excel</button>
+      <small role="status">{people.length} kết quả</small>
+    </div>
+    <dialog className="directory-sheet" ref={panel} aria-labelledby="directory-heading" onClick={e=>{if(e.target===panel.current)panel.current.close()}}>
+      <div>
+        <header><h2 id="directory-heading">{tool==="filters"?"Lọc thành viên":"Excel và CSV"}</h2>
+        <button onClick={()=>panel.current.close()}>Đóng</button></header>
+        {tool==="filters"?<>
+          <label>Giới tính{genderPicker}</label>{filterFields}
+          <footer>
+            <button onClick={()=>setFilters({generation:"all",gender:"all",branch:"all",status:"all",location:"all"})}>Xóa bộ lọc</button>
+            <button className="button primary" onClick={()=>panel.current.close()}>Xem {people.length} kết quả</button>
+          </footer>
+        </>:<div className="directory-files" onClick={e=>{if(e.target.closest("button"))panel.current.close()}}>{fileButtons}</div>}
+      </div>
+    </dialog>
+    <div className="members-page-toolbar">
+      <label className="family-tree-select"><span className="visually-hidden">Chọn phả đồ</span><select value={familyName} onChange={() => {}} disabled><option value={familyName}>{`Phả đồ ${familyName.replace(/^Dòng họ\s+/i, "Họ ")}`}</option></select></label>
+      {excel}
+    </div>
+    <section className="card members-table-card">
+      <div className="members-table-toolbar">
+        {sizePicker}
+        <div className="member-table-filters">
+          <details className="member-extra-filters"><summary aria-label="Bộ lọc khác" title="Bộ lọc khác">☷</summary><div>
+            {filterFields}
           </div></details>
-          <select aria-label="Lọc theo giới tính" value={filters.gender} onChange={(event) => setFilters({ ...filters, gender: event.target.value })}><option value="all">Tất cả giới tính</option><option value="male">Nam</option><option value="female">Nữ</option></select>
-          <label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm tên, chi họ, quê quán" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên, chi họ, quê quán…" /></label>
+          {genderPicker}
+          <label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên, chi họ, quê quán…" /></label>
         </div>
       </div>
       {people.length===0&&<p className="roster-empty">Không có thành viên phù hợp. Hãy thử tên khác hoặc thay đổi bộ lọc.</p>}
@@ -1416,6 +1452,7 @@ function MembersPage({ people, allPeople, familyName, query, setQuery, filters, 
           </tr>;
         })}</tbody>
       </table></div>
+      <div className="directory-size">{sizePicker}</div>
       <div className="members-table-footer"><span>Hiển thị <strong>{people.length ? pageStart + 1 : 0}–{Math.min(pageStart + pageSize, people.length)}</strong> trên tổng số <strong>{people.length}</strong> thành viên</span><div><button disabled={page === 0} onClick={() => setCurrentPage((value) => Math.max(0, value - 1))} aria-label="Trang trước">‹</button><span>{page + 1} / {pageCount}</span><button disabled={page >= pageCount - 1} onClick={() => setCurrentPage((value) => value + 1)} aria-label="Trang sau">›</button></div></div>
     </section>
   </div>;

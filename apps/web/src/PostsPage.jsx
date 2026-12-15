@@ -1,3 +1,5 @@
+import { Icon } from "./HeritageIcon.jsx";
+import { ListSearch } from "./ListSearch.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { PostArticle, PostReaderModal } from "./PostViews.jsx";
 import "./content.css";
@@ -140,7 +142,7 @@ export function PostEditorModal({ postId = "", onClose, onSaved, onDeleted }) {
   </div>;
 }
 
-export function PostsPage({ posts, setPosts, canManage, onLog, onNotice }) {
+export function PostsPage({ onCreate, posts, setPosts, canManage, onLog, onNotice }) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [actionError, setActionError] = useState("");
@@ -162,13 +164,14 @@ export function PostsPage({ posts, setPosts, canManage, onLog, onNotice }) {
   }
 
   return <section className="card posts-card">
+    <ListSearch label="Tìm bài viết" value={query} update={setQuery} action="Viết bài" actionLabel="Viết bài" create={onCreate}/>
     <div className="posts-tabs">
-      {[["all", "Tất cả"], ["published", "Đã đăng"], ...(canManage ? [["draft", "Bản nháp"]] : [])].map(([key, label]) => <button key={key} className={filter === key ? "selected" : ""} onClick={() => setFilter(key)}>{label}{key === "all" && <span>{posts.length}</span>}</button>)}
+      {[["all", "Tất cả"], ["published", "Đã đăng"], ...(canManage ? [["draft", "Bản nháp"]] : [])].map(([key, label]) => <button key={key} aria-pressed={filter===key} className={filter === key ? "selected" : ""} onClick={() => setFilter(key)}>{label}{key === "all" && <span>{posts.length}</span>}</button>)}
       <label className="search-field"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm bài viết…" /></label>
     </div>
     {actionError && <p className="inline-error">{actionError}</p>}
     {filteredPosts.length ? filteredPosts.map((post) => <article className="post-row" key={post.id}>
-      <div className="post-cover">{post.coverUrl ? <img src={post.coverUrl} alt="" loading="lazy" /> : "文"}</div>
+      <div className="post-cover">{post.coverUrl ? <img src={post.coverUrl} alt="" loading="lazy" /> : <Icon small>book</Icon>}</div>
       <div className="post-body">
         <div className="post-meta"><span>{post.category}</span><span>·</span><span>{post.date}</span></div>
         <h2><button type="button" className="post-title-link" onClick={() => setReadingId(post.id)}>{post.title}</button></h2>

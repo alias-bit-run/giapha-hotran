@@ -1,3 +1,4 @@
+import { ListSearch } from "./ListSearch.jsx";
 import React, { useMemo, useState } from "react";
 import { countdownLabel, formatDmy, formatLunar, withOccurrences } from "./eventDates.js";
 import "./content.css";
@@ -12,7 +13,7 @@ function EventBadges({ event, occurrence }) {
   </div>;
 }
 
-export function EventsPage({ events, onDetails }) {
+export function EventsPage({ onCreate, events, onDetails }) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const items = useMemo(() => withOccurrences(events, new Date()), [events]);
@@ -23,8 +24,9 @@ export function EventsPage({ events, onDetails }) {
   });
 
   return <section className="card events-card">
-    <div className="event-filters">{[["all", "Tất cả sự kiện"], ["upcoming", "Sắp tới"], ["past", "Đã qua"]].map(([key, label]) => <button key={key} className={`filter-pill ${filter === key ? "selected" : ""}`} onClick={() => setFilter(key)}>{label}{key === "all" && <span>{events.length}</span>}</button>)}<label className="search-field"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm sự kiện…" /></label></div>
-    <div className="media-note">Lịch nhắc hiện chỉ là cài đặt trong bản demo; gửi Email, Zalo hoặc SMS chưa được kết nối.</div>
+    <ListSearch label="Tìm sự kiện" value={query} update={setQuery} action="Tạo" actionLabel="Tạo sự kiện" create={onCreate}/>
+    <div className="event-filters">{[["all", "Tất cả sự kiện"], ["upcoming", "Sắp tới"], ["past", "Đã qua"]].map(([key, label]) => <button key={key} aria-pressed={filter===key} className={`filter-pill ${filter === key ? "selected" : ""}`} onClick={() => setFilter(key)}>{key==="all"?<>Tất cả<span className="event-long"> sự kiện</span></>:label}{key === "all" && <span>{events.length}</span>}</button>)}<label className="search-field"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm sự kiện…" /></label></div>
+    <div className="media-note">Lịch nhắc chưa gửi qua email, Zalo hoặc SMS.</div>
     {filtered.length ? <div className="event-list">{filtered.map(({ event, occurrence }) => <article className="event-card" key={event.id}>
       <div className="event-date-block">{occurrence ? <><strong>{occurrence.solar.day}</strong><span>{MONTH_LABEL(occurrence.solar.month)}</span><small>{occurrence.solar.year}</small></> : <><strong>—</strong><span>—</span><small>CHƯA RÕ</small></>}</div>
       <div className="event-details">
