@@ -1,6 +1,6 @@
 {
   "name": "giapha-hotran",
-  "main": "cloudflare/social-worker.mjs",
+  "main": "cloudflare/twofactor-worker.mjs",
   "compatibility_date": "2026-01-01",
   "workers_dev": true,
   "assets": {
