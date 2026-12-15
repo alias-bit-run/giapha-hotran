@@ -1,0 +1,21 @@
+.branch-admin,.branch-member{min-width:0;font-family:inherit}
+.branch-admin p,.branch-member p{font-size:.85rem;line-height:1.7}
+.branch-warning{padding:10px 12px;border:1px solid #cbad84;background:#fff7e8;border-radius:8px;color:#765124}
+.branch-error{padding:9px 12px;border:1px solid #cf9a86;background:#fff1e9;color:#7c382a;border-radius:8px}
+.branch-success{padding:9px 12px;border:1px solid #9eba9c;background:#f0f8ee;color:#315b36;border-radius:8px}
+.branch-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px;padding:14px 0}
+.branch-form label,.branch-member label{display:grid;gap:7px;min-width:0;font-size:.84rem;font-weight:650}
+.branch-form select,.branch-member select,.branch-member input,.branch-member textarea{width:100%;max-width:100%;min-height:42px;background:white;border:1px solid #baa689;border-radius:7px;padding:9px 10px;font:inherit;font-size:.88rem;color:#3f3329}
+.branch-form button{grid-column:1/-1;justify-self:start}
+.branch-grant-list{display:grid;gap:8px;margin:12px 0}
+.branch-grant{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid #dfd0ba;border-radius:9px;flex-wrap:wrap}
+.branch-grant span{display:grid;gap:4px;font-size:.85rem}
+.branch-grant small{color:#79624c}
+.branch-member{padding:16px;margin-top:18px}
+.branch-member>label{max-width:530px}
+.branch-member form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.branch-member form label:has(textarea){grid-column:1/-1}
+.branch-member form button{grid-column:1/-1;justify-self:start;white-space:normal}
+.branch-admin button,.branch-member button{min-height:44px}
+.branch-admin input:focus-visible,.branch-admin select:focus-visible,.branch-admin button:focus-visible,.branch-member input:focus-visible,.branch-member textarea:focus-visible,.branch-member select:focus-visible,.branch-member button:focus-visible{outline:3px solid #a57b4e;outline-offset:2px}
+@media(max-width:650px){.branch-form,.branch-member form{grid-template-columns:minmax(0,1fr)}.branch-member form label:has(textarea),.branch-member form button{grid-column:1}.branch-member{padding:12px}}
