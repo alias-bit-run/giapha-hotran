@@ -22,15 +22,15 @@ fi
 dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/giapha-offsite.XXXXXX")"
 trap 'rm -rf -- "$dir"' EXIT
 sql="$dir/export.sql"
-encrypted="$dir/backup.gpbackup"
-download="$dir/remote.gpbackup"
+encrypted="$dir/backup.d1backup"
+download="$dir/remote.d1backup"
 npx --yes wrangler@4 d1 export giapha-hotran-db --remote --skip-confirmation --output="$sql" >/dev/null
 test -s "$sql"
 node scripts/offsite-backup.mjs encrypt "$sql" "$encrypted"
 rm -f -- "$sql"
 node scripts/offsite-backup.mjs verify "$encrypted"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-object="giapha-d1/${stamp}-${GITHUB_RUN_ID:-manual}.gpbackup"
+object="giapha-d1/${stamp}-${GITHUB_RUN_ID:-manual}.d1backup"
 remote="s3://${OFFSITE_S3_BUCKET}/${object}"
 aws --endpoint-url "$OFFSITE_S3_ENDPOINT" --region "${OFFSITE_S3_REGION:-us-east-1}" \
   s3 cp "$encrypted" "$remote" --only-show-errors
