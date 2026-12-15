@@ -1904,10 +1904,12 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
       <button className="public-brand" onClick={() => setSection("Trang chủ")}><span className="seal">GP</span><span><strong>{siteName}</strong><small>GỐC TÍCH · PHẢ HỆ · TRUYỀN THỐNG</small></span></button>
       <PublicNavigation sections={sections} icons={publicNavigationIcons} section={section} onSelect={item => { setOpenPostId(""); setSection(item); }} />
       <div className="public-auth-actions"><DisplaySettings compactOnMobile />
-        {!preview && <button className="public-login" onClick={openLogin}>Đăng nhập</button>}
-{!preview && bootstrapRequired === true && <button className="public-login" onClick={() => setSection("Thiết lập quản trị")}>Thiết lập quản trị</button>}
-        {!preview && <button className="button primary" onClick={openJoin}>Xin gia nhập</button>}
-        {preview && <button className="public-return" onClick={onBack}>‹ Về quản trị</button>}
+        <div className="public-account-actions">
+          {!preview && <button className="public-login" aria-current={section === "Đăng nhập" ? "page" : undefined} onClick={openLogin}>Đăng nhập</button>}
+          {!preview && bootstrapRequired === true && <button className="public-login" onClick={() => setSection("Thiết lập quản trị")}>Thiết lập quản trị</button>}
+          {!preview && <button className="button primary" aria-current={section === "Yêu cầu gia nhập" ? "page" : undefined} onClick={openJoin}>Xin gia nhập</button>}
+          {preview && <button className="public-return" onClick={onBack}>‹ Về quản trị</button>}
+        </div>
       </div>
     </header>
     <main className="public-content">

@@ -218,3 +218,95 @@
   }
   .public-site .public-nav > nav.hm-public {order:3;margin:0;width:100%;min-width:0;}
 }
+
+
+/* Public identity / actions / navigation: compact layout for real phones.
+   This is deliberately last in this module so the legacy mobile fixes above
+   cannot put the reading slider back into the always-visible action row. */
+.public-site .public-nav .public-account-actions {
+  display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;
+  gap:8px;min-width:0;
+}
+.public-site .public-nav .public-account-actions > button {
+  min-height:44px;white-space:normal;
+}
+@media screen and (max-width:800px) {
+  .public-site .public-nav {
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    gap:10px!important;padding:12px 14px 14px!important;position:relative!important;
+  }
+  .public-site .public-nav > .public-brand {
+    align-self:stretch;min-width:0;width:100%;max-width:100%;
+    padding:0 54px 0 0!important;min-height:46px;
+  }
+  .public-site .public-nav > .public-brand strong {
+    font-size:clamp(15px,4vw,18px)!important;line-height:1.32;
+  }
+  .public-site .public-nav > .public-brand small {
+    font-size:11px!important;line-height:1.4;letter-spacing:.03em;
+  }
+  .public-site .public-nav > .public-auth-actions {
+    order:2!important;display:block!important;position:static!important;
+    width:100%!important;max-width:100%!important;margin:0!important;
+    padding:0!important;min-width:0;
+  }
+  .public-site .public-nav .public-auth-actions > .public-display-settings.reading-controls {
+    display:block!important;position:absolute!important;top:12px!important;right:14px!important;
+    grid-area:auto!important;width:44px!important;height:44px!important;min-width:44px!important;
+    max-width:44px!important;z-index:60!important;margin:0!important;
+    padding:0!important;
+  }
+  .public-site .public-nav .public-display-settings .desktop-reading-slider {
+    display:none!important;
+  }
+  .public-site .public-nav .public-display-settings > .display-options {
+    display:block!important;width:44px!important;min-width:44px!important;margin:0!important;
+  }
+  .public-site .public-nav .public-display-settings > .display-options > summary {
+    display:grid!important;place-items:center!important;
+    width:44px!important;height:44px!important;min-height:44px!important;
+    padding:9px!important;background:#452424!important;
+    color:#f4d59b!important;border:1px solid #b28b55!important;
+    border-radius:11px!important;list-style:none!important;
+  }
+  .public-site .public-nav .public-display-settings .display-settings-gear {
+    display:block!important;width:24px!important;height:24px!important;
+  }
+  .public-site .public-nav .public-display-settings .display-options > summary > span {
+    display:none!important;
+  }
+  .public-site .public-nav .public-display-settings .display-options-panel {
+    position:absolute!important;top:calc(100% + 10px)!important;
+    right:0!important;left:auto!important;
+    width:min(330px,calc(100vw - 28px))!important;
+    max-height:min(70dvh,500px)!important;overflow:auto!important;
+  }
+  .public-site .public-nav .public-display-settings .mobile-reading-slider {display:flex!important;}
+  .public-site .public-nav .public-account-actions {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px!important;width:100%!important;align-items:stretch!important;justify-content:stretch!important;
+  }
+  .public-site .public-nav .public-account-actions > :is(.public-login,.button.primary) {
+    width:100%!important;max-width:none!important;min-width:0!important;
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    min-height:46px!important;padding:10px 8px!important;margin:0!important;
+    border-radius:10px!important;font-size:max(14px,.86rem)!important;line-height:1.4!important;
+    text-align:center!important;white-space:normal!important;overflow-wrap:anywhere;
+  }
+  .public-site .public-nav .public-account-actions > .public-login {
+    background:#43231f!important;color:#f5dfb4!important;border:1px solid #b38e59!important;
+  }
+  .public-site .public-nav .public-account-actions > .button.primary {
+    background:#ddb56b!important;color:#321911!important;border:1px solid #e7c98f!important;
+  }
+  .public-site .public-nav .public-account-actions > [aria-current=page] {
+    outline:2px solid #ffdaa1!important;outline-offset:2px!important;
+  }
+  .public-site .public-nav .public-account-actions > .public-return {
+    grid-column:1/-1;min-height:44px;margin:0;
+  }
+  .public-site .public-nav > nav.hm-public {
+    order:3!important;width:100%!important;max-width:100%!important;
+    margin:0!important;padding-top:6px;border-top:1px solid #b9905944;
+  }
+}
