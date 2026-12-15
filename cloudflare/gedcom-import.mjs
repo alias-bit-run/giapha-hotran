@@ -81,7 +81,7 @@ export async function gedcomOperation(db,user,body,{preview,allowV2=false}={}){
   const parents=useLegacy?[legacyGroups[0].parentA,legacyGroups[0].parentB]
    .filter(Boolean).map(x=>refs.get(x)):[];
   const spouseRefs=[...partners.get(person.ref)];
-  const spouse=spouseRefs.length===1?refs.get(spouseRefs[0]):'';
+  const spouse=spouseRefs.length===1&&partners.get(spouseRefs[0]).size===1?refs.get(spouseRefs[0]):'';
   return {id:refs.get(person.ref),name:person.name,gender:person.gender,
    generation:person.generation,relation:'Thành viên',
    birth:person.birth,death:person.death,branch:'Chưa phân chi',
