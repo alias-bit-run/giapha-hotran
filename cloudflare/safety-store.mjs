@@ -22,12 +22,17 @@ export const columns = Object.fromEntries(Object.entries({
  activity_logs:'seq id actor action created_at',
  safety_trash:'person_id deleted_at actor_id actor_name reason',
  safety_person_history:'id person_id actor_id actor_name action before_json after_json created_at',
- safety_events:'id kind created_at actor_id actor_name details'
+ safety_events:'id kind created_at actor_id actor_name details',
+ genealogy_v2_partnerships:'id person_a person_b kind verification source began ended legacy_reference revision created_at created_by',
+ genealogy_v2_parent_sets:'id child_id parent_a parent_b kind verification source began ended legacy_reference revision created_at created_by',
+ genealogy_v2_change_log:'id entity_kind entity_id action actor_id created_at before_json after_json'
 }).map(([t,c])=>[t,c.split(' ')]));
-export const CONTENT = ['family_settings','people','events','posts','albums','album_media','media_payload','discussions','discussion_replies','contributions','public_messages','contact_meta','contact_files','contact_directory','safety_trash'];
-export const PRESERVED = ['auth_identities','auth_membership_links','users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events'];
+export const V2_CONTENT = Object.freeze(['genealogy_v2_partnerships','genealogy_v2_parent_sets']);
+export const V2_TABLES = Object.freeze([...V2_CONTENT,'genealogy_v2_change_log']);
+export const CONTENT = ['family_settings','people','events','posts','albums','album_media','media_payload','discussions','discussion_replies','contributions','public_messages','contact_meta','contact_files','contact_directory','safety_trash',...V2_CONTENT];
+export const PRESERVED = ['auth_identities','auth_membership_links','users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events','genealogy_v2_change_log'];
 const INTERNAL = new Set(['auth_flows','auth_join_grants','sessions','rate_limits','contact_revision','contact_restore_points','safety_control','safety_context','safety_guards','safety_person_versions','safety_restore_points','safety_restore_chunks','d1_migrations']);
-const numeric = new Set('seq generation lunar reminder is_public lunar_leap count size read version must_change_password'.split(' '));
+const numeric = new Set('seq generation lunar reminder is_public lunar_leap count size read version revision must_change_password'.split(' '));
 export const q = s => '"' + s.replaceAll('"','""') + '"';
 export const sha256 = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(n=>n.toString(16).padStart(2,'0')).join('');
 export class SafetyError extends Error { constructor(message,status=400){super(message);this.status=status;} }
@@ -68,14 +73,17 @@ export async function initializeSafety(db) {
  if (!names.has('contact_directory')) { await ensureContactSchema(db); return {ready:false,remaining:45}; }
  const installed=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'safety_rev_%'").all()).results.map(r=>r.name));
  const missing=[];
- for(const t of CONTENT)for(const a of ['INSERT','UPDATE','DELETE']){
+ // V2 tables are opt-in; do not install triggers for absent tables.
+ for(const t of CONTENT.filter(t=>names.has(t)))for(const a of ['INSERT','UPDATE','DELETE']){
   const name='safety_rev_'+t+'_'+a.toLowerCase();if(!installed.has(name))missing.push(`CREATE TRIGGER IF NOT EXISTS ${name} AFTER ${a} ON ${q(t)} BEGIN UPDATE safety_control SET revision=revision+1 WHERE id=1; END`);
  }
  if(missing.length)await db.batch([...missing.slice(0,10).map(s=>db.prepare(s)),db.prepare('UPDATE safety_control SET revision=revision+1 WHERE id=1')]);
  return {ready:missing.length<=10,remaining:Math.max(0,missing.length-10)};
 }
 export async function monitoringReady(db) {
- const r=await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name LIKE 'safety_rev_%'").first();return r.n===CONTENT.length*3;
+ const existing=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(r=>r.name));
+ const installed=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'safety_rev_%'").all()).results.map(r=>r.name));
+ return CONTENT.filter(t=>existing.has(t)).every(t=>['INSERT','UPDATE','DELETE'].every(a=>installed.has('safety_rev_'+t+'_'+a.toLowerCase())));
 }
 export function contextOps(db,user,mode='edit') { return [db.prepare("INSERT INTO safety_context(id,actor_id,actor_name,mode) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET actor_id=excluded.actor_id,actor_name=excluded.actor_name,mode=excluded.mode").bind(user.id,user.name,mode)]; }
 export const endContext=db=>db.prepare('DELETE FROM safety_context WHERE id=1');
