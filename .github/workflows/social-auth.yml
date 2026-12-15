@@ -5,7 +5,7 @@ on:
     paths: ['apps/web/**', 'cloudflare/**', 'scripts/social-*.mjs', 'scripts/google-oauth-config.test.mjs', 'scripts/social-ready.json', '.github/workflows/social-auth.yml', 'wrangler.jsonc', 'package*.json']
   pull_request:
     branches: [main]
-    paths: ['apps/web/**', 'cloudflare/social-worker.mjs', 'cloudflare/social-auth.test.mjs', 'cloudflare/twofactor-*.mjs', 'scripts/google-oauth-config.test.mjs', '.github/workflows/social-auth.yml', 'wrangler.jsonc']
+    paths: ['apps/web/**', 'cloudflare/social-worker.mjs', 'cloudflare/social-auth.test.mjs', 'cloudflare/twofactor-*.mjs', 'scripts/google-oauth-config.test.mjs', 'scripts/twofactor-browser-test.mjs', '.github/workflows/social-auth.yml', 'wrangler.jsonc']
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,6 +51,9 @@ jobs:
           npx playwright install --with-deps chromium webkit
       - name: Social signup and approval on simulated providers only
         run: node scripts/social-browser-test.mjs
+        timeout-minutes: 5
+      - name: MFA protected login and recovery on Chromium / WebKit
+        run: node scripts/twofactor-browser-test.mjs
         timeout-minutes: 5
       - name: Existing menu regression on local D1
         run: node scripts/menu-icons-browser-test.mjs
