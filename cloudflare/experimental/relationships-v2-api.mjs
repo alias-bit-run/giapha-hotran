@@ -55,6 +55,23 @@ export async function listRelationshipV2(db,{page=1}={}){
   readOnlyLegacy:true};
 }
 
+/** All known v2 links involving exactly one member; independent of pagination. */
+export async function personRelationshipsV2(db,personId){
+ if(typeof personId!=='string'||!personId.trim()||personId.length>128)
+  throw Error('INVALID_PERSON');
+ const exists=await db.prepare('SELECT id FROM people WHERE id=?').bind(personId).first();
+ if(!exists)throw Error('NOT_FOUND');
+ const pairs=(await db.prepare(
+  'SELECT * FROM genealogy_v2_partnerships WHERE person_a=? OR person_b=? ORDER BY created_at DESC,id DESC LIMIT 201'
+ ).bind(personId,personId).all()).results;
+ const parents=(await db.prepare(
+  'SELECT * FROM genealogy_v2_parent_sets WHERE child_id=? OR parent_a=? OR parent_b=? ORDER BY created_at DESC,id DESC LIMIT 201'
+ ).bind(personId,personId,personId).all()).results;
+ return {personId,partnerships:pairs.slice(0,200).map(convertPartnership),
+  parentSets:parents.slice(0,200).map(convertParents),
+  truncated:pairs.length>200||parents.length>200};
+}
+
 /** Read-only preview of old relationships; no automatic guesses or DB writes. */
 export async function planStagingImport(db){
  const people=(await db.prepare('SELECT id,spouse_id,parent_ids FROM people ORDER BY id').all()).results;
