@@ -1,0 +1,46 @@
+name: Relationship v2 isolated storage verification
+on:
+  push:
+    branches: [main, feature/relationships-v2-local-storage]
+    paths:
+      - 'cloudflare/experimental/**'
+      - 'docs/RELATIONSHIPS-V2-STAGING.md'
+      - '.github/workflows/relationship-v2-storage.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cloudflare/experimental/**'
+      - 'docs/RELATIONSHIPS-V2-STAGING.md'
+      - '.github/workflows/relationship-v2-storage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-d1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify staged relationship tables on in-memory SQLite only
+        run: node --test cloudflare/experimental/relationships-v2.test.mjs
+      - name: Existing relationship preview and primary dataset policy
+        run: |
+          node --test cloudflare/relationships-preview.test.mjs
+          node --test cloudflare/data-policy.test.mjs
+      - run: npm ci
+      - name: Build existing production interface unchanged
+        run: npm run build
+      - name: Legacy API regression
+        run: node cloudflare/test.mjs cloudflare/demo-d1.sql
+      - name: Assert production entrypoint does not import experimental schema
+        run: |
+          if grep -nE "genealogy-v2-schema|relationships-v2-store" cloudflare/social-worker.mjs cloudflare/safety-worker.mjs cloudflare/worker.mjs; then
+            echo 'BLOCK: experimental schema must not be imported by the production Worker'
+            exit 1
+          fi
+          git diff --check
+          git diff --exit-code -- apps/web/src cloudflare package-lock.json wrangler.jsonc
