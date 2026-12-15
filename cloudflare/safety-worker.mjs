@@ -1,7 +1,7 @@
 /* Safety overlay: existing authentication, contact, posts and event routes remain intact. */
 import previous from './contact-worker.mjs';
 import { mapPerson } from './maps.mjs';
-import { stagingV2Enabled, relationshipSchemaReady, listRelationshipV2, planStagingImport, proposeStagingRelationshipV2, reviewRelationshipV2 } from './experimental/relationships-v2-api.mjs';
+import { stagingV2Enabled, relationshipSchemaReady, listRelationshipV2, planStagingImport, proposeStagingRelationshipV2, reviewRelationshipV2, personRelationshipsV2 } from './experimental/relationships-v2-api.mjs';
 // Bulk safety integration v1
 import { bulkPeople } from './safety-bulk.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
@@ -117,12 +117,17 @@ export default {async fetch(req,env,ctx){
    const rows=await rowsOf(db),events=(await db.prepare('SELECT id,kind,created_at,actor_name,details FROM safety_events ORDER BY created_at DESC,id DESC LIMIT 20').all()).results,points=(await db.prepare('SELECT * FROM safety_restore_points ORDER BY created_at DESC,id DESC LIMIT 3').all()).results;
    return json({ready:await monitoringReady(db),edition:'safety-v1',activePeople:rows.filter(r=>!r.is_trashed).length,archivedPeople:rows.filter(r=>r.is_trashed).length,events,restorePoints:points,automaticOffsiteBackup:false,externalStaging:false,twoFactorEnabled:false,relationshipV2Stage:stagingV2Enabled(env,url.origin),relationshipV2Ready:stagingV2Enabled(env,url.origin)&&await relationshipSchemaReady(db)&&await monitoringReady(db),archiveLimit:MAX_ARCHIVE,restorePreserves:PRESERVED});
   }
-  if(p==='/api/admin/safety/relationships'||p==='/api/admin/safety/relationships/preview'||p==='/api/admin/safety/relationships/review'){
+  const v2Person=p.match(/^\/api\/admin\/safety\/relationships\/person\/([^/]+)$/);
+  if(p==='/api/admin/safety/relationships'||p==='/api/admin/safety/relationships/preview'||p==='/api/admin/safety/relationships/review'||v2Person){
    // This endpoint must never accept production traffic, even if an attacker
    // guesses the path or experimental D1 tables were accidentally created.
    if(!stagingV2Enabled(env,url.origin))fail('Chức năng quan hệ v2 chỉ mở trên staging độc lập.',404);
    if(!await relationshipSchemaReady(db)||!await monitoringReady(db))
     fail('Staging chưa hoàn tất cấu trúc quan hệ và kiểm tra sao lưu.',503);
+   if(v2Person&&m==='GET'){
+    try{return json(await personRelationshipsV2(db,idOf(decodeURIComponent(v2Person[1]))));}
+    catch(e){if(e.message==='NOT_FOUND')fail('Không tìm thấy thành viên.',404);if(e.message==='INVALID_PERSON')fail('Mã thành viên không hợp lệ.',400);throw e;}
+   }
    if(p==='/api/admin/safety/relationships'&&m==='GET')
     return json(await listRelationshipV2(db,{page:url.searchParams.get('page')}));
    if(p==='/api/admin/safety/relationships/preview'&&m==='GET')
