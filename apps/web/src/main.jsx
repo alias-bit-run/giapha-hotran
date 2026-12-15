@@ -1910,7 +1910,7 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
     </header>
     <main className="public-content">
       {!preview && <SocialReturnNotice />}
-      {siteName.includes("Demo") && <div className="demo-label" role="note">BẢN MÔ PHỎNG · Không sử dụng thông tin người thật</div>}
+      {preview && siteName.includes("Demo") && <div className="demo-label" role="note">BẢN XEM TRƯỚC · Chỉ dùng để kiểm tra giao diện</div>}
       {error && <div className="public-form-message error" role="alert">{error}</div>}
       {notice && <div className="public-form-message success" role="status">{notice}</div>}
       {section === "Trang chủ" && <>
