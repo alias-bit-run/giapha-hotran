@@ -16,6 +16,13 @@ const knownDate=raw=>{
  if(year<1||d<1||d>days[month-1])return '';
  return m[3]+'-'+String(month).padStart(2,'0')+'-'+String(d).padStart(2,'0');
 };
+const validStoredDate=value=>{
+ if(value==='')return true;
+ if(/^\d{3,4}$/.test(value))return knownDate(value)===value;
+ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+ const months=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+ return !!m&&knownDate(Number(m[3])+' '+months[Number(m[2])-1]+' '+m[1])===value;
+};
 const id=ref=>/^@[A-Za-z0-9_-]{1,64}@$/.test(ref);
 const normalizedName=s=>String(s||'').replace(/@@/g,'@').replace(/\//g,' ').replace(/\s+/g,' ').trim();
 const canName=s=>!!s&&s.length<=200&& !/[\u0000-\u001f]/.test(s);
@@ -78,7 +85,7 @@ export function inspectGedcom(text,existing=[]){
    continue;
   }
   if(!current)continue;
-  if(level===1)event=tag;
+  if(level===1){event=tag;subevent=null;}
   if(current.kind==='person'){
    if(level===1&&tag==='NAME')current.name=normalizedName(raw);
    if(level===1&&tag==='SEX')current.gender=raw==='M'?'male':raw==='F'?'female':'';
@@ -129,8 +136,14 @@ export function inspectGedcom(text,existing=[]){
   }
  }
  for(const p of people.values()){
-  for(const f of p.famc)if(!families.has(f.family))throw Error('Mã cha mẹ FAMC '+f.family+' chưa có FAM.');
-  for(const ref of p.fams)if(!families.has(ref))throw Error('Mã phối ngẫu FAMS '+ref+' chưa có FAM.');
+  for(const f of p.famc){
+   if(!families.has(f.family))throw Error('Mã cha mẹ FAMC '+f.family+' chưa có FAM.');
+   if(!families.get(f.family).children.includes(p.ref))throw Error('Liên kết FAMC không khớp CHIL: '+p.ref+' / '+f.family);
+  }
+  for(const ref of p.fams){
+   if(!families.has(ref))throw Error('Mã phối ngẫu FAMS '+ref+' chưa có FAM.');
+   if(!families.get(ref).parents.includes(p.ref))throw Error('Liên kết FAMS không khớp nhóm gia đình: '+p.ref+' / '+ref);
+  }
  }
  // Cycle validation on biological/unspecified links. Adoptive relationships
  // may be in different generation; still reject loops of any parent type.
@@ -165,7 +178,8 @@ export function validateGedcomPlan(plan,existing=[]){
   if(!p||!id(p.ref)||refs.has(p.ref)||!canName(p.name)||!['male','female'].includes(p.gender)||
    !Number.isInteger(p.generation)||p.generation<1||p.generation>100||
    !['string'].every(t=>typeof p.birth===t&&typeof p.death===t)||
-   p.birth.length>25||p.death.length>25||p.name.length>200)
+   p.birth.length>25||p.death.length>25||p.name.length>200||
+   !validStoredDate(p.birth)||!(p.death==='Đã mất'||validStoredDate(p.death)))
    throw Error('Thông tin hồ sơ GEDCOM không hợp lệ.');
   refs.add(p.ref);
  }

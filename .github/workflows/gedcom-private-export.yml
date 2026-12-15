@@ -4,6 +4,9 @@ on:
     branches: [main, feature/gedcom-private-export]
     paths:
       - 'apps/web/src/gedcom-export*'
+      - 'apps/web/src/gedcom-import*'
+      - 'apps/web/src/GedcomImportPanel.jsx'
+      - 'cloudflare/gedcom-import.mjs'
       - 'apps/web/src/family-focus.mjs'
       - 'apps/web/src/focused-family-tree.css'
       - 'apps/web/src/main.jsx'
@@ -13,6 +16,9 @@ on:
     branches: [main]
     paths:
       - 'apps/web/src/gedcom-export*'
+      - 'apps/web/src/gedcom-import*'
+      - 'apps/web/src/GedcomImportPanel.jsx'
+      - 'cloudflare/gedcom-import.mjs'
       - 'apps/web/src/family-focus.mjs'
       - 'apps/web/src/focused-family-tree.css'
       - 'apps/web/src/main.jsx'
@@ -36,7 +42,7 @@ jobs:
           cache: npm
       - name: Privacy-first GEDCOM conformance and injection regression
         run: |
-          node --test apps/web/src/gedcom-export.test.mjs
+          node --test apps/web/src/gedcom-export.test.mjs apps/web/src/gedcom-import.test.mjs
           node --test apps/web/src/family-focus.test.mjs
       - name: Ensure the authenticated family endpoint remains protected
         run: |

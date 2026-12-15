@@ -116,3 +116,16 @@ test('impossible calendar dates are warned about instead of stored',()=>{
  }
  assert.equal(inspectGedcom(source.replace('2 MAY 1940','29 FEB 2000')).people[0].birth,'2000-02-29');
 });
+
+test('server plan validation rejects impossible and unrecognized dates',()=>{
+ for(const birth of ['1900-02-29','1940-04-31','0000','1940-13-01','unknown']){
+  const plan=inspectGedcom(source);plan.people[0].birth=birth;
+  assert.throws(()=>validateGedcomPlan(plan),/không hợp lệ/);
+ }
+ const plan=inspectGedcom(source);plan.people[0].death='Đã mất';
+ assert.doesNotThrow(()=>validateGedcomPlan(plan));
+});
+test('inconsistent reciprocal family pointers cannot silently lose a relationship',()=>{
+ assert.throws(()=>inspectGedcom(source.replace('1 CHIL @I3@','')),/FAMC/);
+ assert.throws(()=>inspectGedcom(source.replace('1 FAMC @F1@','1 FAMS @F1@')),/FAMS/);
+});
