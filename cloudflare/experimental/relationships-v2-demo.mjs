@@ -9,13 +9,13 @@ import {relationshipSchemaReady} from './relationships-v2-api.mjs';
 import {siteSnapshot,checkpointStatements,revisionGuard,monitoringReady,
  initializeSafety,audit,sha256} from '../safety-store.mjs';
 
+const DEMO_ORIGIN='https://giapha-hotran.hotran.workers.dev';
 export function demoV2Enabled(env,origin) {
  try {
   const url=new URL(origin),configured=new URL(env?.RELATIONSHIP_V2_DEMO_ORIGIN);
   return env?.APP_ENV==='demo' && env?.RELATIONSHIP_V2_DEMO_MODE==='enabled' &&
    url.protocol==='https:' && url.origin===configured.origin &&
-   origin===env.RELATIONSHIP_V2_DEMO_ORIGIN && url.hostname.endsWith('.workers.dev') &&
-   url.hostname.startsWith('giapha-hotran.');
+   origin===DEMO_ORIGIN && env.RELATIONSHIP_V2_DEMO_ORIGIN===DEMO_ORIGIN;
  }catch {return false;}
 }
 const sourcePeople=async db=>(await db.prepare('SELECT id,spouse_id,parent_ids FROM people ORDER BY id').all()).results;
