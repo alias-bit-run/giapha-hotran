@@ -45,12 +45,13 @@ test('safety platform integration',async t=>{
  });
  await t.test('guest, member and forced-password accounts cannot use privileged safety routes',async()=>{
   const member=await syntheticCookie('safety-member','member'),forced=await syntheticCookie('safety-forced','admin',true);
-  for(const [path,method,data] of [['/api/admin/safety/status','GET'],['/api/admin/safety/quality','GET'],['/api/admin/safety/history','GET'],['/api/admin/safety/trash','GET'],['/api/admin/safety/export','POST',{password}],['/api/admin/safety/restore','POST',{}],['/api/admin/restore','POST',{}],['/api/people','POST',{name:'No',gender:'male',generation:1}],['/api/people/import','POST',{people:[]}],['/api/people/bulk-province','POST',{}]]){
+  for(const [path,method,data] of [['/api/admin/safety/status','GET'],['/api/admin/safety/quality','GET'],['/api/admin/safety/history','GET'],['/api/admin/safety/trash','GET'],['/api/admin/safety/relationships','GET'],['/api/admin/safety/relationships','POST',{}],['/api/admin/safety/relationships/review','POST',{}],['/api/admin/safety/export','POST',{password}],['/api/admin/safety/restore','POST',{}],['/api/admin/restore','POST',{}],['/api/people','POST',{name:'No',gender:'male',generation:1}],['/api/people/import','POST',{people:[]}],['/api/people/bulk-province','POST',{}]]){
    assert.equal((await request(path,method,data,{cookie:''})).status,401,path);
    assert.equal((await request(path,method,data,{cookie:member})).status,403,path);
    assert.equal((await request(path,method,data,{cookie:forced})).status,403,path);
   }
   assert.equal((await request('/api/family','GET',undefined,{cookie:member})).status,200);
+   assert.equal((await request('/api/admin/safety/relationships','GET')).status,404,'production admin must not access staging-only v2 endpoints');
   assert.equal((await request('/api/admin/safety/export','POST',{password},{origin:'https://other.test'})).status,403);
   assert.equal((await request('/api/admin/safety/export','POST',{password},{contentType:'text/plain'})).status,415);
   assert.equal((await request('/api/admin/safety/export','POST',{})).status,428);
