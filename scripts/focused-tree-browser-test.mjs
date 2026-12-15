@@ -149,6 +149,18 @@ try{
        'duplicate must not be importable');
       await page.screenshot({path:evidence+'/gedcom-'+name+'-'+width+'.png',fullPage:true,animations:'disabled'});
       report.push({browser:name,width,gedcomImport:true,duplicateBlocked:true});
+      await adminMenu.getByRole('button',{name:/An toàn dữ liệu/}).click();
+      await page.getByRole('button',{name:'Hồ sơ nghi trùng'}).click();
+      await page.getByRole('heading',{name:'Đối chiếu hồ sơ nghi trùng'}).waitFor();
+      await page.getByText(/người đã kiểm tra/).waitFor();
+      const duplicateOverflow=await page.locator('.dupes-panel').evaluate(el=>({
+       width:el.clientWidth,scrollWidth:el.scrollWidth
+      }));
+      assert.ok(duplicateOverflow.scrollWidth<=duplicateOverflow.width+3,
+       'duplicate review panel horizontal overflow: '+JSON.stringify(duplicateOverflow));
+      await page.screenshot({path:evidence+'/duplicate-review-'+name+'.png',
+       fullPage:true,animations:'disabled'});
+      report.push({browser:name,duplicateReview:true,duplicateOverflow});
     }
     await context.close();
    }
