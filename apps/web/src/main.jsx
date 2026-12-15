@@ -13,6 +13,7 @@ import "./phase41.css";
 import "./phase42.css";
 import { KinshipPage } from "./KinshipPage.jsx";
 import { FocusedFamilyTree } from "./FocusedFamilyTree.jsx";
+import { WholeFamilyNetwork } from "./WholeFamilyNetwork.jsx";
 import { ProfileFamilyRelations } from "./ProfileFamilyRelations.jsx";
 import { buildGedcom } from "./gedcom-export.mjs";
 const foldSearch = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
@@ -221,6 +222,7 @@ function App() {
   const [treeView, setTreeView] = useState("lineage");
   const [treeFocusId, setTreeFocusId] = useState(initialPersonId || "");
   const treeViewportRef = useRef({left:0,top:0});
+  const wholeNetworkViewportRef = useRef({left:0,top:0});
   const [collapsed, setCollapsed] = useState({});
   const [importResult, setImportResult] = useState("");
   const [busy, setBusy] = useState(false);
@@ -893,7 +895,7 @@ function App() {
             </div>
             {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
-            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} canManage={isAdmin} />}
+            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} canManage={isAdmin} />}
             {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
             {active === "import" && isAdmin && <ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} />}
@@ -1078,7 +1080,7 @@ function TreeBranch({ branch, collapsed, setCollapsed, onSelect, hideSpouses }) 
   </li>;
 }
 
-function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, onSelect, onExport, onGedcom, canManage=false }) {
+function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, networkViewportRef, onSelect, onExport, onGedcom, canManage=false }) {
   const generations = [...new Set(people.map((person) => person.generation))].sort((a, b) => a - b);
   const view=treeView, setView=setTreeView;
   const [search, setSearch] = useState("");
@@ -1182,17 +1184,18 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
         </div>
       </div>
       <div className="tree-filters">
-        {view !== "focus" && <><label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
+        {view !== "focus" && view !== "network" && <><label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
         <label className="tree-select">Đời<select aria-label="Tìm theo đời" value={generationFilter} onChange={(event) => setGenerationFilter(event.target.value)}><option value="all">Tất cả</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label>
         <label className="tree-select">Hiển thị đến<select aria-label="Độ sâu hiển thị" value={maxGeneration} onChange={(event) => setMaxGeneration(event.target.value)}><option value="all">Tất cả thế hệ</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label></>}
         <div className="tree-view-switch" role="group" aria-label="Kiểu hiển thị">
+          <button type="button" className={view === "network" ? "selected" : ""} aria-pressed={view === "network"} onClick={() => setView("network")}>Toàn họ (v2)</button>
           <button type="button" className={view === "focus" ? "selected" : ""} aria-pressed={view === "focus"} onClick={() => setView("focus")}>Quanh một người</button>
           <button type="button" className={view === "lineage" ? "selected" : ""} aria-pressed={view === "lineage"} onClick={() => setView("lineage")}>Theo dòng dõi</button>
           <button type="button" className={view === "generation" ? "selected" : ""} aria-pressed={view === "generation"} onClick={() => setView("generation")}>Theo thế hệ</button>
           <button type="button" className={view === "list" ? "selected" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>Danh sách</button>
         </div>
       </div>
-      {view === "lineage" ? <>
+      {view === "network" ? <WholeFamilyNetwork people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect} viewportRef={networkViewportRef}/> : view === "lineage" ? <>
         <div className="tree-toolbar">
           <div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>＋</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); viewportRef.current={left:0,top:0}; if(canvasRef.current){canvasRef.current.scrollLeft=0;canvasRef.current.scrollTop=0;} }}>Đặt lại</button></div>
           <div className="tree-preferences">
@@ -1223,7 +1226,7 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
           {[...filteredPeople].sort((first, second) => first.generation - second.generation || first.name.localeCompare(second.name, "vi")).map((person) => <tr key={person.id}><td><button className="tree-directory-person" onClick={() => onSelect(person)}><PersonAvatar person={person} /><span><strong>{person.name}</strong><small>{person.relation || "Thành viên"}</small></span></button></td><td>Đời {person.generation}</td><td>{person.branch || "Chưa phân chi"}</td><td>{person.birth || "—"}</td><td>{person.death ? "Đã khuất" : "Còn sống / chưa rõ"}</td></tr>)}
         </tbody></table></div> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
       </div>}
-      <div className="tree-footnote"><span>ⓘ</span> {view === "lineage" ? "Dấu + mở rộng từng nhánh · Vuốt hoặc cuộn hai chiều · Dùng nút +/− để thu phóng · Chọn hồ sơ để xem chi tiết." : view === "focus" ? "Chọn người ở giữa, xem nhiều phối ngẫu và nhóm cha mẹ; liên kết cũ luôn được gắn nhãn chưa xác minh." : view === "generation" ? "Các thế hệ được sắp theo cột ngang; chọn một thành viên để mở hồ sơ và các mối quan hệ." : "Dữ liệu phả hệ được giữ nguyên; các bộ lọc chỉ thay đổi cách hiển thị."}</div>
+      <div className="tree-footnote"><span>ⓘ</span> {view === "network" ? "Mỗi người xuất hiện một lần trong mạng lưới · đường nối phân loại quan hệ ruột/nuôi/giám hộ, nhiều phối ngẫu và trạng thái xác minh." : view === "lineage" ? "Dấu + mở rộng từng nhánh · Vuốt hoặc cuộn hai chiều · Dùng nút +/− để thu phóng · Chọn hồ sơ để xem chi tiết." : view === "focus" ? "Chọn người ở giữa, xem nhiều phối ngẫu và nhóm cha mẹ; liên kết cũ luôn được gắn nhãn chưa xác minh." : view === "generation" ? "Các thế hệ được sắp theo cột ngang; chọn một thành viên để mở hồ sơ và các mối quan hệ." : "Dữ liệu phả hệ được giữ nguyên; các bộ lọc chỉ thay đổi cách hiển thị."}</div>
     </section>
   );
 }

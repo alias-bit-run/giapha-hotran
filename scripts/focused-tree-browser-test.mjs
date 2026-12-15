@@ -37,6 +37,34 @@ try{
     const sidebar=page.locator('#family-navigation');
     if(width<800){const menu=page.locator('.mobile-menu-toggle');if(await menu.isVisible())await menu.click();}
     await sidebar.getByRole('button',{name:/Phả đồ/}).click();
+    await page.getByRole('button',{name:'Toàn họ (v2)'}).click();
+    await page.getByRole('heading',{name:'Liên kết nhiều nhánh gia đình'}).waitFor();
+    await page.locator('.fnet-node').first().waitFor();
+    const initial=await page.locator('.fnet-board').evaluate(el=>{
+      const ids=[...el.querySelectorAll('.fnet-node')].map(node=>node.dataset.personId);
+      return {nodes:ids.length,unique:new Set(ids).size,paths:el.querySelectorAll('.fnet-edge').length};
+    });
+    assert.ok(initial.nodes>=3,'whole-family network lacks nodes');
+    assert.equal(initial.nodes,initial.unique,'one card per person despite multiple relationships');
+    assert.ok(initial.paths>0,'demo genealogy must contain relationship connectors');
+    const networkFamily=await page.evaluate(()=>fetch('/api/family').then(r=>r.json()));
+    assert.equal(initial.nodes,networkFamily.people.length,'all demo members should be present');
+    const networkTarget=networkFamily.people[1];
+    await page.getByRole('searchbox',{name:'Tìm thành viên trong toàn họ'}).fill(networkTarget.name);
+    await page.locator('.fnet-suggestions button').filter({hasText:networkTarget.name}).first().click();
+    assert.equal(await page.locator('.fnet-selected').getAttribute('data-person-id'),networkTarget.id);
+    await page.locator('.fnet-selected').getByRole('button',{name:'Xem hồ sơ '+networkTarget.name}).click();
+    await page.getByRole('button',{name:/Quay lại Phả đồ/}).click();
+    await page.getByRole('heading',{name:'Liên kết nhiều nhánh gia đình'}).waitFor();
+    assert.equal(await page.locator('.fnet-selected').getAttribute('data-person-id'),networkTarget.id,
+      'network focus must survive profile navigation');
+    const networkOverflow=await page.locator('.fnet-panel').evaluate(el=>({
+      scrollWidth:el.scrollWidth,clientWidth:el.clientWidth
+    }));
+    assert.ok(networkOverflow.scrollWidth<=networkOverflow.clientWidth+3,
+      'network mode must not overflow mobile viewport: '+JSON.stringify(networkOverflow));
+    await page.screenshot({path:evidence+'/network-'+name+'-'+width+'.png',fullPage:true,animations:'disabled'});
+    report.push({browser:name,width,network:initial,networkOverflow,focusRestored:true});
     await page.getByRole('button',{name:'Quanh một người'}).click();
     await page.getByRole('heading',{name:'Quanh một người'}).waitFor();
     await page.getByText('Cha mẹ và người giám hộ',{exact:true}).waitFor();

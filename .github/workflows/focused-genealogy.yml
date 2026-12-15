@@ -4,6 +4,9 @@ on:
     branches: [main, feature/focused-family-tree-v2]
     paths:
       - 'apps/web/src/family-focus*'
+      - 'apps/web/src/family-network*'
+      - 'apps/web/src/WholeFamilyNetwork.jsx'
+      - 'apps/web/src/whole-family-network.css'
       - 'apps/web/src/FocusedFamilyTree.jsx'
       - 'apps/web/src/ProfileFamilyRelations.jsx'
       - 'apps/web/src/focused-family-tree.css'
@@ -17,6 +20,9 @@ on:
     branches: [main]
     paths:
       - 'apps/web/src/family-focus*'
+      - 'apps/web/src/family-network*'
+      - 'apps/web/src/WholeFamilyNetwork.jsx'
+      - 'apps/web/src/whole-family-network.css'
       - 'apps/web/src/FocusedFamilyTree.jsx'
       - 'apps/web/src/ProfileFamilyRelations.jsx'
       - 'apps/web/src/focused-family-tree.css'
@@ -45,6 +51,7 @@ jobs:
       - name: Test verified parentage, multiple spouses and explanation paths
         run: |
           node --test apps/web/src/family-focus.test.mjs
+          node --test apps/web/src/family-network.test.mjs
           node --test cloudflare/experimental/relationships-v2-view.test.mjs
       - name: Test member permissions, archived people and regression
         run: |
