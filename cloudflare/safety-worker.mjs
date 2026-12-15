@@ -6,6 +6,7 @@ import { demoV2Enabled, demoV2Preview, upgradeDemoV2 } from './experimental/rela
 import { familyRelationsV2 } from './experimental/relationships-v2-view.mjs';
 // Bulk safety integration v1
 import { bulkPeople } from './safety-bulk.mjs';
+import { gedcomOperation } from './gedcom-import.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
 import { reviewGenealogy, parentIdsOf } from '../apps/web/src/data-quality.mjs';
 import { SafetyError, fail, sha256, ensureSafetyBase, initializeSafety, monitoringReady, siteSnapshot, validateArchive, restoreStatements, checkpointStatements, contextOps, endContext, audit, revisionGuard, personGuard, CONTENT, PRESERVED, MAX_ARCHIVE, columns, assertV2RestoreCompatibility } from './safety-store.mjs';
@@ -102,6 +103,12 @@ export default {async fetch(req,env,ctx){
   if((admin||personWrite||bulk)&&user.role!=='admin')fail('Chỉ quản trị viên được thực hiện thao tác này.',403);
   const db=env.DB;await ensureSafetyBase(db);
   const v2Demo=demoV2Enabled(env,url.origin),v2Stage=stagingV2Enabled(env,url.origin),v2Allowed=v2Demo||v2Stage;
+  if(p==='/api/admin/safety/gedcom/preview'||p==='/api/admin/safety/gedcom/import'){
+    if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);
+    return json(await gedcomOperation(db,user,await body(req,500000),{
+      preview:p.endsWith('/preview'),allowV2:v2Allowed
+    }),p.endsWith('/preview')?200:201);
+  }
   if(familyLinks)return json(await familyRelationsV2(db,{isAdmin:user.role==='admin'}));
   if(family){const original=await previous.fetch(req,env,ctx);if(!original.ok)return original;const data=await original.json(),rows=await rowsOf(db),meta=new Map(rows.map(r=>[r.id,r]));return json({...data,people:data.people.filter(p=>!meta.get(p.id)?.is_trashed).map(p=>({...p,recordVersion:meta.get(p.id)?.record_version||0})),archivedCount:rows.filter(r=>r.is_trashed).length});}
   if(province)return json((await db.prepare("SELECT address AS province,COUNT(*) memberCount FROM people p WHERE address<>'' AND NOT EXISTS(SELECT 1 FROM safety_trash t WHERE t.person_id=p.id) GROUP BY address ORDER BY memberCount DESC").all()).results);
