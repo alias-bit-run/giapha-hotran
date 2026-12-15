@@ -20,7 +20,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: offsite-d1-${ github.ref }
+  group: offsite-d1-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   crypto-unit-tests:
