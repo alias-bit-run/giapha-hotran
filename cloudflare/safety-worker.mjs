@@ -8,6 +8,7 @@ import { familyRelationsV2 } from './experimental/relationships-v2-view.mjs';
 import { bulkPeople } from './safety-bulk.mjs';
 import { gedcomOperation } from './gedcom-import.mjs';
 import { listDuplicateReviews, reviewDuplicatePair } from './duplicates-review.mjs';
+import { branchAccess,branchGrants,updateBranchGrant,assertBranchCanEdit,branchGrantGuard } from './branch-permissions.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
 import { reviewGenealogy, parentIdsOf } from '../apps/web/src/data-quality.mjs';
 import { SafetyError, fail, sha256, ensureSafetyBase, initializeSafety, monitoringReady, siteSnapshot, validateArchive, restoreStatements, checkpointStatements, contextOps, endContext, audit, revisionGuard, personGuard, CONTENT, PRESERVED, MAX_ARCHIVE, columns, assertV2RestoreCompatibility } from './safety-store.mjs';
@@ -41,7 +42,7 @@ const validPhoto=s=>{
  if(s==='')return true;const m=typeof s==='string'&&s.length<=700000&&/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(s);if(!m)return false;
  try{const b=Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0));return b.length>12&&(m[1]==='png'?[137,80,78,71,13,10,26,10].every((x,i)=>b[i]===x):m[1]==='jpeg'?b[0]===255&&b[1]===216&&b[2]===255:String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WEBP');}catch{return false;}
 };
-async function writePerson(db,user,id,b,creating=false){
+async function writePerson(db,user,id,b,creating=false,branchScope=null){
  const rows=await rowsOf(db),byId=new Map(rows.map(r=>[r.id,r])),old=byId.get(id);
  if(!creating&&(!old||old.is_trashed))fail('Hồ sơ không tồn tại hoặc đang ở thùng rác.',404);
  if(!creating&&(!Number.isSafeInteger(b.recordVersion)||b.recordVersion!==old.record_version))fail('Hồ sơ đã thay đổi hoặc trang đang dùng phiên bản cũ. Hãy tải lại hồ sơ trước khi lưu.',409);
@@ -65,12 +66,13 @@ async function writePerson(db,user,id,b,creating=false){
  f.spouse_id=spouse;
  const guardId=crypto.randomUUID(),expected=JSON.stringify(rows.map(r=>({id:r.id,version:r.record_version}))),keys=Object.keys(f);
  const guard=db.prepare("INSERT INTO safety_guards(id,ok) SELECT ?,CASE WHEN NOT EXISTS(SELECT 1 FROM json_each(?) e LEFT JOIN safety_person_versions v ON v.person_id=json_extract(e.value,'$.id') WHERE COALESCE(v.version,-1)<>json_extract(e.value,'$.version')) THEN 1 ELSE 0 END").bind(guardId,expected);
- const ops=[...contextOps(db,user),guard];
+ const permissionGuardId=branchScope?crypto.randomUUID():null;
+ const ops=[...contextOps(db,user),guard,...(branchScope?[branchGrantGuard(db,user,id,branchScope,permissionGuardId)]:[])];
  if(creating)ops.push(db.prepare('INSERT INTO people(id,'+keys.join(',')+') VALUES(?,'+keys.map(()=>'?').join(',')+')').bind(id,...Object.values(f)));
  else ops.push(db.prepare('UPDATE people SET '+keys.map(k=>k+'=?').join(',')+' WHERE id=?').bind(...Object.values(f),id));
  if(old?.spouse_id&&old.spouse_id!==spouse)ops.push(db.prepare("UPDATE people SET spouse_id='' WHERE id=? AND spouse_id=?").bind(old.spouse_id,id));
  if(spouse&&byId.get(spouse).spouse_id!==id)ops.push(db.prepare('UPDATE people SET spouse_id=? WHERE id=?').bind(id,spouse));
- ops.push(db.prepare('INSERT INTO activity_logs(id,actor,action,created_at) VALUES(?,?,?,?)').bind(crypto.randomUUID(),user.name,(creating?'Thêm hồ sơ ':'Cập nhật hồ sơ ')+id,new Date().toISOString()),db.prepare('DELETE FROM safety_guards WHERE id=?').bind(guardId),endContext(db));
+ ops.push(db.prepare('INSERT INTO activity_logs(id,actor,action,created_at) VALUES(?,?,?,?)').bind(crypto.randomUUID(),user.name,(creating?'Thêm hồ sơ ':'Cập nhật hồ sơ ')+id,new Date().toISOString()),db.prepare('DELETE FROM safety_guards WHERE id=?').bind(guardId),...(permissionGuardId?[db.prepare('DELETE FROM safety_guards WHERE id=?').bind(permissionGuardId)]:[]),endContext(db));
  try{await db.batch(ops);}catch(e){if(String(e.message).includes('safety_guards')||String(e.message).includes('CHECK'))fail('Dữ liệu đã thay đổi đồng thời. Chưa ghi đè; hãy tải lại hồ sơ.',409);throw e;}
  return mapped(await db.prepare('SELECT p.*,v.version record_version FROM people p JOIN safety_person_versions v ON v.person_id=p.id WHERE p.id=?').bind(id).first());
 }
@@ -92,18 +94,24 @@ async function restoreArchive(db,user,b,origin){
 }
 export default {async fetch(req,env,ctx){
  const url=new URL(req.url),p=url.pathname,m=req.method,personRoute=p.match(/^\/api\/people(?:\/([^/]+))?$/);
- const admin=p.startsWith('/api/admin/safety')||p==='/api/admin/restore',bulk=m==='POST'&&['/api/people/import','/api/people/bulk-province'].includes(p);
+ const admin=p.startsWith('/api/admin/safety')||p==='/api/admin/restore',branchAccessRoute=p==='/api/branch-editor/access'&&m==='GET',bulk=m==='POST'&&['/api/people/import','/api/people/bulk-province'].includes(p);
  const family=p==='/api/family'&&m==='GET',familyLinks=p==='/api/family/relationships'&&m==='GET',personWrite=personRoute&&['POST','PATCH','DELETE'].includes(m)&&!['import','bulk-province'].includes(personRoute[1]),province=p==='/api/stats/provinces'&&m==='GET';
  if(p==='/api/health'&&m==='GET'){const r=await previous.fetch(req,env,ctx);if(!r.ok)return r;return json({...await r.json(),safetyEdition:'safety-v1'});}
- if(!admin&&!family&&!familyLinks&&!personWrite&&!province&&!bulk)return previous.fetch(req,env,ctx);
+ if(!admin&&!branchAccessRoute&&!family&&!familyLinks&&!personWrite&&!province&&!bulk)return previous.fetch(req,env,ctx);
  try{
   if(!['GET','HEAD'].includes(m)&&req.headers.get('Origin')!==url.origin)fail('Yêu cầu khác nguồn.',403);
   const status=await previous.fetch(new Request(url.origin+'/api/auth/status',{headers:{Cookie:req.headers.get('Cookie')||''}}),env,ctx);
   if(!status.ok)fail('Không xác minh được phiên đăng nhập.',503);
   const user=(await status.json()).user;if(!user)fail('Vui lòng đăng nhập.',401);if(user.mustChangePassword)fail('Cần đổi mật khẩu trước khi tiếp tục.',403);
-  if((admin||personWrite||bulk)&&user.role!=='admin')fail('Chỉ quản trị viên được thực hiện thao tác này.',403);
+  if((admin||bulk||personWrite&&m!=='PATCH')&&user.role!=='admin')fail('Chỉ quản trị viên được thực hiện thao tác này.',403);
   const db=env.DB;await ensureSafetyBase(db);
   const v2Demo=demoV2Enabled(env,url.origin),v2Stage=stagingV2Enabled(env,url.origin),v2Allowed=v2Demo||v2Stage;
+   if(branchAccessRoute)return json(await branchAccess(db,user));
+   if(p==='/api/admin/safety/branch-editors'){
+    if(m==='GET')return json(await branchGrants(db));
+    if(m==='POST')return json(await updateBranchGrant(db,user,await body(req,2500)));
+    fail('Phương thức không hỗ trợ.',405);
+   }
   if(p==='/api/admin/safety/gedcom/preview'||p==='/api/admin/safety/gedcom/import'){
     if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);
     return json(await gedcomOperation(db,user,await body(req,500000),{
@@ -125,7 +133,10 @@ export default {async fetch(req,env,ctx){
   if(personWrite){
    const id=personRoute[1]?idOf(decodeURIComponent(personRoute[1])):crypto.randomUUID();if((m==='POST')===!!personRoute[1])fail('Đường dẫn không hợp lệ.');
    const b=await body(req,850000);
-   if(m!=='DELETE')return json(await writePerson(db,user,id,b,m==='POST'),m==='POST'?201:200);
+   if(m!=='DELETE'){
+     const scope=user.role==='admin'?null:await assertBranchCanEdit(db,user,id,b);
+     return json(await writePerson(db,user,id,b,m==='POST',scope),m==='POST'?201:200);
+    }
    const old=(await rowsOf(db)).find(r=>r.id===id);if(!old||old.is_trashed)fail('Không tìm thấy hồ sơ đang hoạt động.',404);
    if(!Number.isSafeInteger(b.recordVersion)||b.recordVersion!==old.record_version)fail('Hồ sơ đã thay đổi. Hãy tải lại trước khi chuyển vào thùng rác.',409);
    const key=crypto.randomUUID(),now=new Date().toISOString();
