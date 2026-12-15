@@ -74,3 +74,24 @@ html[data-contrast=true] :is(.public-nav,.sidebar) :is(button.selected,.nav-item
 @media (prefers-reduced-motion:reduce) {
   :is(.public-nav,.sidebar) .heritage-symbol[data-icon] {transition:none!important;transform:none!important;}
 }
+
+/* Compact, predictable five-item public mobile navigation. */
+.hm-short-caption {display:none;}
+@media screen and (max-width:800px) {
+  .public-site .public-nav nav.hm-public > .hm-primary {
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    gap:2px!important;padding:4px 0 0!important;
+  }
+  .public-site .public-nav nav.hm-public button.hm-item {
+    padding:7px 2px!important;gap:5px!important;
+    font-size:max(12px,.7rem)!important;line-height:1.35;
+    text-align:center!important;min-width:0!important;
+  }
+  .public-site .public-nav nav.hm-public .hm-primary .heritage-symbol.heritage-tile[data-icon] {
+    --hm-size:40px!important;border-radius:10px!important;
+  }
+  .public-site .public-nav .hm-full-caption {display:none;}
+  .public-site .public-nav .hm-short-caption {display:inline;overflow-wrap:anywhere;}
+  .public-site .public-nav nav.hm-public .hm-extra .hm-caption {text-align:left;}
+  .public-site .public-nav nav.hm-public .hm-extra button.hm-item {justify-content:flex-start;text-align:left!important;}
+}
