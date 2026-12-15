@@ -114,7 +114,6 @@
  .app-shell .sidebar.mobile-open .side-nav .nav-item{padding:6px 10px!important;min-height:48px!important;font-size:clamp(16px,.95rem,23px)!important;flex-shrink:0}
  .app-shell .topbar{padding:8px 10px!important;gap:6px!important;min-height:60px!important;display:flex!important;flex-flow:row nowrap!important}
  .app-shell .topbar .topbar-actions{gap:5px!important;flex:none!important;padding:0!important}
- .app-shell .topbar .topbar-actions .icon-button{display:none!important}
  .app-shell .topbar .display-tools,.app-shell .topbar .display-options{margin:0!important;width:44px!important;min-width:0!important;padding:0!important}
  .app-shell .topbar .display-options-panel{position:fixed!important;top:68px!important;right:10px!important;left:auto!important;width:min(360px,94vw)!important}
  .roster-search>div{width:min(92vw,420px)}
@@ -157,9 +156,7 @@ html body .modal-backdrop{z-index:1200!important}
 html body .app-shell:has(.modal-backdrop) .sidebar{z-index:0!important}
 @media(max-width:800px){
  html body .app-shell .sidebar{z-index:35!important}
- .app-shell .sidebar.mobile-open .mobile-public-link{display:flex!important}
 }
-.app-shell .sidebar .mobile-public-link{display:none!important}
 .app-shell .tree-card .tree-topline{flex-direction:row!important;height:auto!important;min-height:0!important;align-content:center}
 .app-shell .tree-card .tree-summary{min-height:0!important;flex-grow:1!important}
 .app-shell .tree-options{display:none}
@@ -191,4 +188,10 @@ html body .modal-backdrop .archive-modal-body :is(input,textarea,select){scroll-
 @media(min-width:801px) and (max-width:1150px){
  .app-shell .tree-card .tree-topline .tree-summary{flex-basis:100%!important}
  .app-shell .tree-card .tree-filters .search-field{flex-basis:100%;max-width:100%}
+}
+@media(max-width:800px){
+ .app-shell .topbar .topbar-actions .icon-button{display:inline-flex!important;width:44px!important;min-width:44px!important;height:44px!important;padding:0!important;align-items:center;justify-content:center}
+ .app-shell .topbar .topbar-actions .icon-button span:not(.icon){display:none!important}
+ .app-shell .roster-search input{padding:0 8px!important}
+ .app-shell .roster-search:focus-within{position:absolute;left:8px;right:8px;max-width:none;z-index:90}
 }

@@ -878,7 +878,6 @@ function App() {
         <div className="family-switcher"><span className="family-avatar">{family.name.replace(/^Dòng họ\s+/i, "").charAt(0)}</span><span><small>ĐANG QUẢN LÝ</small><strong>{family.name}</strong></span></div>
         <MemberQuickNavigation items={visibleNavigation} active={active === "personProfile" ? profileReturnPage : active} open={mobileMenu} onToggle={() => setMobileMenu(v => !v)} onClose={() => setMobileMenu(false)} onNavigate={id => { navigateToSection(id); setMobileMenu(false); }} panelId="family-navigation" />
         <nav id="family-navigation" className="side-nav" aria-label="Tất cả menu dòng họ">
-          <button className="nav-item mobile-public-link" onClick={()=>{setMobileMenu(false);showPublicSite()}}><Icon>external</Icon><span>Xem website công khai</span></button>
           {visibleNavigation.map((item) => (
             <React.Fragment key={item.id}>
               {item.group && <div className="nav-group">{item.group}</div>}
@@ -1468,9 +1467,9 @@ function RosterSearch({people,onSelect}){
   const [open,setOpen]=useState(false);
   const q=foldSearch(term);
   const results=q?people.filter(p=>foldSearch([p.name,p.branch,p.birth].join(" ")).includes(q)).slice(0,8):[];
-  return <div className="roster-search" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false)}} onKeyDown={e=>{if(e.key==="Escape")setOpen(false)}}>
+  return <div className="roster-search" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false)}} onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);e.target.blur()}}}>
     <input type="search" aria-label="Tìm nhanh thành viên" placeholder="Tìm người…" value={term} onFocus={()=>setOpen(true)} onChange={e=>{setTerm(e.target.value);setOpen(true)}}/>
-    {open&&q&&<div>{results.map(p=><button key={p.id} onMouseDown={e=>e.preventDefault()} onClick={()=>{setTerm("");setOpen(false);onSelect(p)}}><b>{p.name}</b><small>{['Đời '+p.generation,p.birth,p.branch].filter(Boolean).join(' · ')}</small></button>)}
+    {open&&q&&<div>{results.map(p=><button key={p.id} onMouseDown={e=>e.preventDefault()} onClick={()=>{document.activeElement?.blur();setTerm("");setOpen(false);onSelect(p)}}><b>{p.name}</b><small>{['Đời '+p.generation,p.birth,p.branch].filter(Boolean).join(' · ')}</small></button>)}
      {!results.length&&<p>Không tìm thấy thành viên.</p>}</div>}
   </div>
 }
