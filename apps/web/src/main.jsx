@@ -1867,7 +1867,9 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
   const [error, setError] = useState(loadError);
   const [notice, setNotice] = useState("");
   const preview = Boolean(onBack);
-  const siteName = siteNameOverride || publicData?.siteName || publicData?.name || "Gia phả dòng họ";
+  const configuredSiteName = siteNameOverride || publicData?.siteName || publicData?.name || "Gia phả dòng họ";
+  // The existing D1 records remain authoritative; remove only the legacy demo suffix from the public title.
+  const siteName = configuredSiteName.replace(/\\s*[-–—]\\s*Demo\\s*$/i, "").trim() || configuredSiteName;
   const siteIntro = siteIntroOverride || publicData?.siteIntro || publicData?.description || "Gìn giữ cội nguồn, kết nối con cháu và tiếp nối những giá trị tốt đẹp qua nhiều thế hệ.";
   const activeTheme = theme || publicData?.theme;
   const themeColor = themes.find((item) => item.id === activeTheme)?.color || "#2b1114";
@@ -1901,7 +1903,7 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
     <header className="public-nav">
       <button className="public-brand" onClick={() => setSection("Trang chủ")}><span className="seal">GP</span><span><strong>{siteName}</strong><small>GỐC TÍCH · PHẢ HỆ · TRUYỀN THỐNG</small></span></button>
       <PublicNavigation sections={sections} icons={publicNavigationIcons} section={section} onSelect={item => { setOpenPostId(""); setSection(item); }} />
-      <div className="public-auth-actions"><DisplaySettings />
+      <div className="public-auth-actions"><DisplaySettings compactOnMobile />
         {!preview && <button className="public-login" onClick={openLogin}>Đăng nhập</button>}
 {!preview && bootstrapRequired === true && <button className="public-login" onClick={() => setSection("Thiết lập quản trị")}>Thiết lập quản trị</button>}
         {!preview && <button className="button primary" onClick={openJoin}>Xin gia nhập</button>}
