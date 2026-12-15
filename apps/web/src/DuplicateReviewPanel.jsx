@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {findDuplicateProfiles} from './duplicates.mjs';
 import './duplicate-review.css';
 import {previewDuplicateImpact} from './duplicate-impact.mjs';
+import {DuplicateBackupPanel} from './DuplicateBackupPanel.jsx';
 
 const statusNames={not_duplicate:'Đã xác nhận là hai người khác nhau',needs_evidence:'Đang cần chứng cứ',reopen:'Chưa kết luận'};
 const graphWarnings={
@@ -94,6 +95,9 @@ function DuplicateActions({pair,review,onSaved,people}){
     {currentInventory.invalidParentRecords>0&&<p role="alert">Có {currentInventory.invalidParentRecords} hồ sơ có dữ liệu cha mẹ lỗi.</p>}
     <small>Ảnh chụp kiểm tra tại phiên bản dữ liệu {currentInventory.revision??'chưa rõ'}; hãy kiểm tra lại nếu dữ liệu thay đổi.</small>
    </div>}
+   {currentInventory&&Number.isSafeInteger(currentInventory.revision)&&<DuplicateBackupPanel
+    key={currentInventory.records.map(p=>p.id+':'+p.version).join('|')+':'+currentInventory.revision}
+    inventory={currentInventory} recordVersions={{[pair.first.id]:pair.first.recordVersion,[pair.second.id]:pair.second.recordVersion}}/>}
    <p className="dupes-warning">Bản xem trước chỉ kiểm kê các tham chiếu phả hệ và lịch sử đã biết. Chưa kiểm tra đầy đủ tài khoản, ảnh, tài liệu, quyền riêng tư và sao lưu. Không thể hợp nhất từ bản xem trước này.</p>
   </details>
   <label>Ghi chú căn cứ đối chiếu

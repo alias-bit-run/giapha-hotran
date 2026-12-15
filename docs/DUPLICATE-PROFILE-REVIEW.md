@@ -31,3 +31,7 @@ Nút **Kiểm tra tham chiếu trên máy chủ** dùng API POST `/api/admin/saf
 ### Kiểm tra xung đột đồ thị
 
 Kiểm tra chỉ đọc cả liên kết cũ và v2 (mọi trạng thái xác minh), phát hiện đường tổ tiên/hậu duệ trực tiếp hoặc gián tiếp, quan hệ phối ngẫu giữa hai hồ sơ, nhiều phối ngẫu cũ và nhóm cha mẹ khác nhau. Giới hạn 5.000 hồ sơ, 10.000 liên kết mỗi bảng v2; vượt giới hạn hoặc tham chiếu lỗi thì không coi đồ thị đã kiểm tra đầy đủ. Báo cờ khác chi và có ảnh đại diện, không đưa nội dung ảnh ra ngoài. Không suy luận danh tính hoặc tự lựa chọn dữ liệu. Chưa kiểm kê tài liệu/tài khoản và chưa có giao dịch gộp hay hoàn tác. Test: `node --test cloudflare/duplicate-merge-graph.test.mjs cloudflare/safety.test.mjs`.
+
+### Bản dự phòng trước hợp nhất (không ghi hồ sơ)
+
+Sau khi kiểm tra máy chủ, quản trị viên có thể chuẩn bị bản sao đầy đủ `.gpbackup` gắn với hai mã hồ sơ và phiên bản dữ liệu tại thời điểm kiểm tra. API POST `/api/admin/safety/duplicates/backup` yêu cầu mật khẩu quản trị, Origin đúng, phiên bản không đổi và xác nhận rõ ràng. Dùng snapshot hiện có, chạy bộ kiểm tra cấu trúc khôi phục, ghi nhật ký mã băm và phiên bản (không ghi mật khẩu). Trình duyệt mã hóa AES-GCM bằng mật khẩu riêng, giải mã thử và chỉ tải tệp mã hóa. Không lưu bản sao vào repository, không tạo checkpoint D1, không hợp nhất và không ghi đè nội dung. Việc chuẩn bị tệp không chứng minh rằng người dùng đã lưu tệp ngoài máy hoặc khôi phục thành công. Cần lưu độc lập và thử phục hồi trên môi trường tách biệt trước khi bật hợp nhất thật.

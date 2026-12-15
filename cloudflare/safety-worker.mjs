@@ -8,6 +8,7 @@ import { familyRelationsV2 } from './experimental/relationships-v2-view.mjs';
 import { bulkPeople } from './safety-bulk.mjs';
 import { gedcomOperation } from './gedcom-import.mjs';
 import { duplicateMergeImpact } from './duplicate-merge-impact.mjs';
+import { prepareDuplicateBackup } from './duplicate-merge-backup.mjs';
 import { listDuplicateReviews, reviewDuplicatePair } from './duplicates-review.mjs';
 import { branchAccess,branchGrants,updateBranchGrant,assertBranchCanEdit,branchGrantGuard } from './branch-permissions.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
@@ -118,6 +119,12 @@ export default {async fetch(req,env,ctx){
     return json(await gedcomOperation(db,user,await body(req,500000),{
       preview:p.endsWith('/preview'),allowV2:v2Allowed
     }),p.endsWith('/preview')?200:201);
+  }
+  if(p==='/api/admin/safety/duplicates/backup'){
+    if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);
+    const b=await body(req,4000);
+    await reauthenticate(db,user,b.password);
+    return json(await prepareDuplicateBackup(db,user,b,url.origin));
   }
   if(p==='/api/admin/safety/duplicates/impact'){
     if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);

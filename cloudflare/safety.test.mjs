@@ -101,6 +101,29 @@ test('safety platform integration',async t=>{
   backup=await exportNow();assert.equal(backup.format,'giapha-site-v1');assert.equal(backup.data.sessions,undefined);assert.equal(backup.data.rate_limits,undefined);assert.equal(backup.data.people.length,count('people'));assert.equal(backup.data.users.length,count('users'));assert.ok(backup.data.users.find(u=>u.id===adminId).password_hash.startsWith('pbkdf2:'));assert.equal(backup.data.contact_files.length,1);assert.ok(backup.data.safety_person_history.length>0);assert.equal(backup.data.media_payload.find(x=>x.id==='safety-photo').payload_hex,Buffer.from(png,'base64').toString('hex').toUpperCase());
   const full=structuredClone(backup);sqlite.exec('CREATE TABLE future_private_table(id TEXT PRIMARY KEY,secret TEXT)');assert.equal((await request('/api/admin/safety/export','POST',{password})).status,409);sqlite.exec('DROP TABLE future_private_table');backup=full;
  });
+ await t.test('duplicate backup is version bound, admin-only and preserves all content',async()=>{
+  const records=sqlite.prepare('SELECT p.id,v.version FROM people p JOIN safety_person_versions v ON p.id=v.person_id LEFT JOIN safety_trash t ON p.id=t.person_id WHERE t.person_id IS NULL ORDER BY p.id LIMIT 2').all();
+  const recordVersions=Object.fromEntries(records.map(x=>[x.id,x.version]));
+  const ids={keepId:records[0].id,otherId:records[1].id,recordVersions};
+  const impact=await okay(await request('/api/admin/safety/duplicates/impact','POST',ids));
+  const route='/api/admin/safety/duplicates/backup',payload={...ids,revision:impact.revision,password,confirm:'PREPARE DUPLICATE BACKUP'};
+  const member=await syntheticCookie('duplicate-backup-member','member');
+  assert.equal((await request(route,'POST',payload,{cookie:''})).status,401);
+  assert.equal((await request(route,'POST',payload,{cookie:member})).status,403);
+  assert.equal((await request(route,'POST',payload,{origin:'https://foreign.test'})).status,403);
+  assert.equal((await request(route,'POST',{...payload,password:''})).status,428);
+  assert.equal((await request(route,'POST',{...payload,revision:impact.revision+1})).status,409);
+  const before=rows('people'),users=rows('users'),media=rows('album_media'),points=count('safety_restore_points');
+  const result=await okay(await request(route,'POST',payload));
+  assert.equal(result.receipt.revision,impact.revision);assert.equal(result.receipt.canMerge,false);
+  assert.equal(result.receipt.downloadVerified,false);assert.equal(result.receipt.restorePreviewValidated,true);
+  assert.equal(result.receipt.sha256,result.backup.sha256);
+  assert.deepEqual(result.receipt.ids,[ids.keepId,ids.otherId]);
+  assert.ok(result.backup.data.users.length>0);assert.ok(result.backup.data.contact_files.length>0);
+  assert.deepEqual(rows('people'),before);assert.deepEqual(rows('users'),users);assert.deepEqual(rows('album_media'),media);
+  assert.equal(count('safety_restore_points'),points);assert.equal(count('safety_guards'),0);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM safety_events WHERE kind='duplicate-backup-prepared'").get().n,1);
+ });
  await t.test('encrypted files reject wrong passwords, tampering and dangerous KDF parameters',async()=>{
   const encrypted=await encryptArchive(backup,archivePassword),text=JSON.stringify(encrypted);assert.equal(text.includes('Safety Admin'),false);assert.equal(text.includes('pbkdf2:'),false);assert.deepEqual(await decryptArchive(encrypted,archivePassword),backup);
   await assert.rejects(()=>decryptArchive(encrypted,'wrong-password-12345'));
