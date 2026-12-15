@@ -185,7 +185,7 @@ try{
        buffer:readFileSync(await downloadedBackup.path())
       });
       await verify.locator('input[type=password]').fill(key);
-      await verify.getByRole('button').click();
+      await verify.getByRole('button',{name:'Kiểm tra tệp và thử hoàn tác',exact:true}).click();
       await verify.getByText(/Tệp khớp với bản đã tải/).waitFor();
       await verify.getByText(/Đã thử chuyển và hoàn tác 1 dòng/).waitFor();
       assert.deepEqual((await page.evaluate(()=>fetch('/api/family').then(r=>r.json()))).people,updated.people);
