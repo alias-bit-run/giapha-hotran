@@ -49,7 +49,7 @@ export function PublicNavigation({ sections, icons, section, onSelect }) {
   useEffect(() => { setOpen(false); }, [section]);
   const choose = item => { setOpen(false); onSelect(item); };
   const item = value => <button type="button" key={value} className={`hm-item ${section === value ? 'selected' : ''}`} aria-current={section === value ? 'page' : undefined} onClick={() => choose(value)}>
-    <Icon className="public-menu-icon">{icons[value]}</Icon><span className="hm-caption"><span className="hm-full-caption">{value}</span><span className="hm-short-caption">{value==='Về dòng họ'?'Dòng họ':value}</span></span>
+    <Icon className="public-menu-icon">{icons[value]}</Icon><span className="hm-caption">{value==='Về dòng họ' ? <><span className="hm-full-caption">Về dòng họ</span><span className="hm-short-caption">Dòng họ</span></> : value}</span>
   </button>;
   return <nav ref={root} className={`hm-public ${open ? 'hm-expanded' : ''}`} aria-label="Điều hướng website">
     <div className="hm-primary">{primary.map(item)}{extra.length > 0 && <button ref={trigger} type="button" className={`hm-item hm-more ${extraSelected ? 'hm-contains-current' : ''}`} aria-label={extraSelected ? `Khác, đang xem ${section}` : 'Khác'} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
