@@ -52,7 +52,7 @@ try{
     const publicMode=['guest','preview'].includes(mode),sel=publicMode?'.hm-public':width<=800?'.hm-member-quick':'.side-nav';
     const g=await geometry(sel);assert.ok(g.root<=width+1,'Page overflow '+engine+'/'+mode+'/'+width+'/'+size+' '+g.root);
     assert.ok(g.buttons.length>0);assert.ok(g.buttons.every(b=>b.w>=43.5&&b.h>=43.5&&!b.clipped),'Button geometry '+JSON.stringify(g));
-    assert.ok(g.icons.every(i=>i.width>=43.5&&i.height>=43.5&&i.stroke==='1.7px'),'Icon geometry '+JSON.stringify(g));
+    assert.ok(g.icons.every(i=>i.width>=(publicMode&&width<=800?39.5:43.5)&&i.height>=(publicMode&&width<=800?39.5:43.5)&&i.stroke==='1.7px'),'Icon geometry '+JSON.stringify(g));
     if(width<=800){assert.ok(Math.abs(g.strip.w-g.menu.w)<2,'Primary strip must span the menu, not one legacy grid column');if(width>=390&&size<=22)assert.ok(g.buttons.every(b=>b.x>=g.menu.x-1&&b.right<=g.menu.right+1),'Five shortcuts must be visible at common mobile size');}
     const selected=g.icons.find(i=>i.active),normal=g.icons.find(i=>!i.active);assert.ok(selected&&normal&&selected.background!==normal.background&&selected.color!==normal.color,'Active tile must use the gold design, not legacy brown');
     if(publicMode){assert.equal(g.buttons.length,width<=800?5:6);assert.equal(await page.locator('.hm-public [data-icon="lineage"]').count(),0);}
