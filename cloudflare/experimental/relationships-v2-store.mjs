@@ -10,8 +10,8 @@ const canonical=(a,b)=>a<b?[a,b]:[b,a];
 const nonblank=(value,max=200)=>typeof value==='string'&&value.length>0&&value.length<=max&&value.trim()===value&&!value.includes('\0');
 const text=(value,max=200)=>typeof value==='string'&&value.length<=max&&!value.includes('\0')?value:'';
 const guarded=options=>{
- if(options?.environment!=='isolated-staging'||!nonblank(options?.actorId,128))
-  throw Error('BLOCK: only a verified isolated staging environment with an accountable actor may write v2 relationships.');
+ if(!(options?.environment==='isolated-staging'||(options?.environment==='authorized-demo'&&options?.approvedTestData===true))||!nonblank(options?.actorId,128))
+  throw Error('BLOCK: only isolated staging or explicitly authorized demo data with an accountable actor may write v2 relationships.');
 };
 const requireSafetyContext=async db=>{
  const present=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='safety_context'").first();
