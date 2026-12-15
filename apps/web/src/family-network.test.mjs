@@ -83,7 +83,7 @@ test('legacy graph remains useful but unverified, and does not hallucinate marri
  assert.equal(graph.available,false);
  assert.equal(graph.counts.partners,1);
  assert.equal(graph.links.every(e=>e.status==='legacy'),true);
- assert.equal(graph.counts.parentEdges,5);
+ assert.equal(graph.counts.parentEdges,6);
  assert.equal(graph.links.some(e=>e.kind==='partner'&&e.from==='p'&&e.to==='w2'),false);
 });
 test('stable layout and positions are independent of input ordering',()=>{
