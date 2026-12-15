@@ -1,7 +1,7 @@
 name: Public mobile verification
 on:
   push:
-    branches: [main, fix/public-mobile-header-contrast]
+    branches: [main, fix/public-mobile-header-contrast, feature/di-san-viet-a]
     paths: ['apps/web/**', 'cloudflare/**', 'scripts/public-mobile-*.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/public-mobile.yml']
   workflow_dispatch:
 permissions:
