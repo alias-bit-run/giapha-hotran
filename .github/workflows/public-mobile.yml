@@ -29,22 +29,7 @@ jobs:
         run: |
           npm install --no-save --package-lock=false @playwright/test
           npx playwright install --with-deps chromium webkit
-      - name: Reproduce original mobile wrapping and low-contrast join button
-        timeout-minutes: 5
-        run: |
-          cp apps/web/src/toolbar-controls.css "$RUNNER_TEMP/toolbar-controls.css"
-          trap 'cp "$RUNNER_TEMP/toolbar-controls.css" apps/web/src/toolbar-controls.css' EXIT
-          node --input-type=module <<'JS'
-          import {readFileSync,writeFileSync} from 'node:fs';
-          const path='apps/web/src/toolbar-controls.css';
-          const css=readFileSync(path,'utf8');
-          const marker=css.indexOf('/* Public mobile header and join CTA.');
-          if(marker<0)throw Error('Missing mobile fix marker');
-          writeFileSync(path,css.slice(0,marker));
-          JS
-          npm run build
-          node scripts/public-mobile-browser-test.mjs --baseline
-      - name: Build corrected frontend
+      - name: Build compact public mobile header
         run: npm run build
       - name: Check mobile and desktop layouts and actions in Chromium and WebKit
         timeout-minutes: 6
@@ -84,8 +69,16 @@ jobs:
                 const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
                 await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
                 await page.goto(origin);await page.locator('.public-join-banner').waitFor();await page.evaluate(()=>document.fonts.ready);
-                const measure=await page.evaluate(()=>{const s=document.querySelector('.public-nav .reading-slider').getBoundingClientRect(),t=document.querySelector('.public-nav summary').getBoundingClientRect(),b=getComputedStyle(document.querySelector('.public-join-banner>.button'));return {sliderTop:s.y,settingsTop:t.y,pageWidth:document.documentElement.scrollWidth,color:b.color,background:b.backgroundColor};});
-                assert.ok(Math.abs(measure.sliderTop-measure.settingsTop)<3);assert.ok(measure.pageWidth<=391);assert.equal(measure.color,'rgb(255, 255, 255)');assert.equal(measure.background,'rgb(124, 45, 40)');
+                const measure=await page.evaluate(()=>{const t=document.querySelector('.public-nav summary').getBoundingClientRect(),a=document.querySelector('.public-auth-actions>.public-login').getBoundingClientRect(),j=document.querySelector('.public-auth-actions>.button.primary').getBoundingClientRect(),b=getComputedStyle(document.querySelector('.public-join-banner>.button'));return {settingsWidth:t.width,settingsHeight:t.height,settingsRight:t.right,loginTop:a.top,joinTop:j.top,pageWidth:document.documentElement.scrollWidth,color:b.color,background:b.backgroundColor};});
+                assert.ok(measure.settingsWidth>=43.5&&measure.settingsHeight>=43.5&&measure.settingsRight<=390);
+                assert.ok(Math.abs(measure.loginTop-measure.joinTop)<3,'Login and join must occupy one row');
+                assert.ok(measure.pageWidth<=391);assert.equal(measure.color,'rgb(255, 255, 255)');assert.equal(measure.background,'rgb(124, 45, 40)');
+                await page.locator('.public-nav .display-options > summary').tap();
+                const fontSize=page.getByRole('slider',{name:'Cỡ chữ',exact:true});
+                assert.ok(await fontSize.isVisible(),'Reading slider must be visible in settings popover');
+                const panel=await page.locator('.public-nav .display-options-panel').boundingBox();
+                assert.ok(panel.x>=0&&panel.x+panel.width<=390,'Settings popover must stay inside screen');
+                await page.keyboard.press('Escape');
                 await page.locator('.public-nav').screenshot({path:'public-mobile-artifacts/production-header-390.png'});
                 await page.locator('.public-join-banner').screenshot({path:'public-mobile-artifacts/production-join-390.png'});
                 await page.locator('.public-join-banner>.button').tap();await page.locator('.public-form-section h1').filter({hasText:'Yêu cầu gia nhập'}).waitFor();assert.deepEqual(errors,[]);
