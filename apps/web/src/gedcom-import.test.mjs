@@ -69,6 +69,15 @@ test('GEDCOM malformed, huge, missing parent, cyclic or ID conflicts all fail',(
   type:'parent_set',childId:'@I3@',parentA:'@I3@',parentB:null,kind:'biological'
  }]}),/không hợp lệ/);
 });
+test('a parent set with no known parent is not silently stored as a false relationship',()=>{
+ const bad=inspectGedcom(source);
+ bad.relationships=[{type:'parent_set',childId:'@I3@',parentA:null,parentB:null,kind:'unspecified'}];
+ assert.throws(()=>validateGedcomPlan(bad),/không hợp lệ/);
+ const unknown=source.replace('1 HUSB @I1@\r\n1 WIFE @I2@','');
+ const parsed=inspectGedcom(unknown);
+ assert.equal(parsed.summary.parentSets,0);
+ assert.ok(parsed.warnings.length);
+});
 test('GEDCOM injected controls, foreign refs or null pointer cannot slip through validation',()=>{
  const bad=inspectGedcom(source);
  bad.people[0].ref='";DROP TABLE people;--';
