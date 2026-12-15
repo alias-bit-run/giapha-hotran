@@ -115,6 +115,7 @@ export function inspectGedcom(text,existing=[]){
    relations.push({type:'partnership',ref:fam.ref,personA:parents[0],personB:parents[1]});
   }
   for(const child of new Set(fam.children)){
+   if(!parents.length){warnings.push('Nhóm '+fam.ref+' chưa có cha/mẹ được biết; quan hệ chưa thể nhập.');continue;}
    if(parents.includes(child))throw Error('Gia đình '+fam.ref+' chứa quan hệ cha/mẹ trùng chính người con.');
    const own=people.get(child);
    const reference=own.famc.find(x=>x.family===fam.ref);
@@ -176,7 +177,7 @@ export function validateGedcomPlan(plan,existing=[]){
    key='p:'+JSON.stringify([r.personA,r.personB].sort());
    spouses.get(r.personA).add(r.personB);spouses.get(r.personB).add(r.personA);
   }else{
-   if(!refs.has(r.childId)||r.parentA!==null&&!refs.has(r.parentA)||
+   if(!refs.has(r.childId)||!refs.has(r.parentA)||
     r.parentB!==null&&!refs.has(r.parentB)||!['biological','adoptive','guardian','unspecified'].includes(r.kind)||
     r.childId===r.parentA||r.childId===r.parentB||r.parentA===r.parentB&&r.parentA!==null)
     throw Error('Cha mẹ GEDCOM không hợp lệ.');
