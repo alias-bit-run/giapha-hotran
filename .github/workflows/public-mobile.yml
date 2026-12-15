@@ -3,6 +3,9 @@ on:
   push:
     branches: [main, fix/public-mobile-header-contrast, feature/di-san-viet-a]
     paths: ['apps/web/**', 'cloudflare/**', 'scripts/public-mobile-*.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/public-mobile.yml']
+  pull_request:
+    branches: [main]
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/public-mobile-*.mjs', 'scripts/contact-browser-test.mjs', 'scripts/toolbar-browser-test.mjs', 'package*.json', 'wrangler.jsonc', '.github/workflows/public-mobile.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -69,6 +72,10 @@ jobs:
                 const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
                 await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
                 await page.goto(origin);await page.locator('.public-join-banner').waitFor();await page.evaluate(()=>document.fonts.ready);
+                const heritageHeading=await page.locator('.public-hero-home h1').innerText();
+                assert.ok(heritageHeading.includes('Một cội nguồn')&&heritageHeading.includes('muôn thế hệ'),'Heritage hero must be deployed');
+                assert.equal(await page.locator('.public-explore-card').count(),6,'All six heritage shortcuts must be deployed');
+                assert.equal(await page.locator('.public-brand-mark img').getAttribute('src'),'/icons/family-app-icon.svg','Original emblem must remain');
                 const measure=await page.evaluate(()=>{const t=document.querySelector('.public-nav summary').getBoundingClientRect(),a=document.querySelector('.public-account-actions>.public-login').getBoundingClientRect(),j=document.querySelector('.public-account-actions>.button.primary').getBoundingClientRect(),b=getComputedStyle(document.querySelector('.public-join-banner>.button'));return {settingsWidth:t.width,settingsHeight:t.height,settingsRight:t.right,loginTop:a.top,joinTop:j.top,pageWidth:document.documentElement.scrollWidth,color:b.color,background:b.backgroundColor};});
                 assert.ok(measure.settingsWidth>=43.5&&measure.settingsHeight>=43.5&&measure.settingsRight<=390);
                 assert.ok(Math.abs(measure.loginTop-measure.joinTop)<3,'Login and join must occupy one row');
@@ -81,8 +88,10 @@ jobs:
                 await page.keyboard.press('Escape');
                 await page.locator('.public-nav').screenshot({path:'public-mobile-artifacts/production-header-390.png'});
                 await page.locator('.public-join-banner').screenshot({path:'public-mobile-artifacts/production-join-390.png'});
+                await page.locator('.public-explore-card').filter({hasText:'Cội nguồn'}).tap();await page.locator('.public-story-section h1').filter({hasText:'Về dòng họ'}).waitFor();
+                await page.locator('.public-brand').tap();await page.locator('.public-explore-card').first().waitFor();
                 await page.locator('.public-join-banner>.button').tap();await page.locator('.public-form-section h1').filter({hasText:'Yêu cầu gia nhập'}).waitFor();assert.deepEqual(errors,[]);
-                writeFileSync('public-mobile-artifacts/production-readonly.json',JSON.stringify({passed:true,commit:process.env.GITHUB_SHA,checkedAt:new Date().toISOString(),health:200,unauthenticatedInbox:401,measure,joinNavigation:true,productionWrites:false},null,2));
+                writeFileSync('public-mobile-artifacts/production-readonly.json',JSON.stringify({passed:true,commit:process.env.GITHUB_SHA,checkedAt:new Date().toISOString(),health:200,unauthenticatedInbox:401,measure,heritageHero:true,heritageShortcuts:6,originalEmblem:true,originNavigation:true,joinNavigation:true,productionWrites:false},null,2));
               }finally{await browser.close();}
               console.log('PASS: deployed mobile CSS, layout, contrast, join route and access guard; no production writes.');process.exit(0);
             }catch(e){last=String(e.message);await new Promise(r=>setTimeout(r,5000));}
