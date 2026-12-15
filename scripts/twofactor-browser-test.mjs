@@ -66,14 +66,19 @@ try{
     assert.equal(recoveryCodes.length,8);
    }
    // The current authenticated bootstrap session was verified by setup.
-   const login=await page.evaluate(async({pwd})=>{
-    const r=await fetch('/api/auth/login',{method:'POST',
-     headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({email:'mfa-browser@example.org',password:pwd})});
-    return {status:r.status,data:await r.json()};
-   },{pwd});
-   assert.equal(login.status,200);assert.equal(login.data.twoFactorRequired,true);
-   assert.equal(login.data.user,null);
+   // Simulate HTTPS Set-Cookie on the loopback HTTP test origin explicitly.
+   // Browser Secure cookies differ across engines for http://127.0.0.1;
+   // always replace the verified session with the new pending login cookie.
+   const login=await fetch(origin+'/api/auth/login',{method:'POST',
+    headers:{Origin:origin,'Content-Type':'application/json'},
+    body:JSON.stringify({email:'mfa-browser@example.org',password:pwd})});
+   const loginData=await login.json();
+   assert.equal(login.status,200);assert.equal(loginData.twoFactorRequired,true);
+   assert.equal(loginData.user,null);
+   const newSession=/family_session=([a-f0-9]{64})/.exec(login.headers.get('Set-Cookie'))?.[1];
+   assert.ok(newSession,'new pending session was not issued');
+   await context.addCookies([{name:'family_session',value:newSession,
+    domain:'127.0.0.1',path:'/',httpOnly:true,secure:false,sameSite:'Strict'}]);
    const blocked=await page.evaluate(async()=>fetch('/api/family').then(r=>r.status));
    assert.equal(blocked,428,'private API must be blocked before second factor');
    await page.reload();
