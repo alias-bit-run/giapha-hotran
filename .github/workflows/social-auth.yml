@@ -2,7 +2,10 @@ name: Social registration verification
 on:
   push:
     branches: [main, feature/google-apple-membership]
-    paths: ['apps/web/**', 'cloudflare/**', 'scripts/social-*.mjs', 'scripts/social-ready.json', '.github/workflows/social-auth.yml', 'wrangler.jsonc', 'package*.json']
+    paths: ['apps/web/**', 'cloudflare/**', 'scripts/social-*.mjs', 'scripts/google-oauth-config.test.mjs', 'scripts/social-ready.json', '.github/workflows/social-auth.yml', 'wrangler.jsonc', 'package*.json']
+  pull_request:
+    branches: [main]
+    paths: ['apps/web/**', 'cloudflare/social-worker.mjs', 'cloudflare/social-auth.test.mjs', 'scripts/google-oauth-config.test.mjs', '.github/workflows/social-auth.yml', 'wrangler.jsonc']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +35,7 @@ jobs:
           git rev-parse HEAD > social-artifacts/checked-source.txt
           sha256sum scripts/contact-browser-test.mjs scripts/toolbar-browser-test.mjs > social-artifacts/regression-source-hashes.txt
           node --test cloudflare/social-auth.test.mjs | tee social-artifacts/unit-tests.txt
+          node --test scripts/google-oauth-config.test.mjs | tee social-artifacts/google-oauth-config-tests.txt
           node --test cloudflare/safety*.test.mjs cloudflare/data-policy.test.mjs cloudflare/contact.test.mjs
           node cloudflare/test.mjs cloudflare/demo-d1.sql
           node --test scripts/menu-icons.test.mjs

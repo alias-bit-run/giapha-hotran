@@ -12,6 +12,35 @@ const post=(path,data)=>api(path,{method:'POST',body:JSON.stringify(data)});
 function saveFile(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function Notices({error,success}){return <>{error&&<p className="sc-error" role="alert">{error}</p>}{success&&<p className="sc-success" role="status">{success}</p>}</>;}
 function Counts({counts}){return <dl className="sc-counts">{Object.entries(counts||{}).map(([key,count])=><div key={key}><dt>{labels[key]||key}</dt><dd>{count}</dd></div>)}</dl>;}
+function GoogleOAuthPanel(){
+ const [status,setStatus]=useState(null),[error,setError]=useState(''),[reload,setReload]=useState(0);
+ useEffect(()=>{
+  const ctrl=new AbortController();setError('');
+  fetch('/api/admin/auth/providers/status',{credentials:'same-origin',cache:'no-store',signal:ctrl.signal})
+   .then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error||'Không kiểm tra được kết nối Google.');return data;})
+   .then(setStatus).catch(e=>{if(e.name!=='AbortError')setError(e.message);});
+  return()=>ctrl.abort();
+ },[reload]);
+ return <section className="sc-panel" aria-label="Trạng thái đăng ký bằng Google">
+  <h3>Đăng ký và đăng nhập bằng Google</h3>
+  <p>Trang công khai chỉ bật nút Google khi Worker có đủ cấu hình OAuth. Đây là thông tin kiểm tra dành riêng cho quản trị viên; không hiển thị mã ứng dụng hoặc khóa bí mật.</p>
+  {error&&<p role="alert" className="sc-error">{error}</p>}
+  {!status&&!error&&<p role="status">Đang kiểm tra cấu hình OAuth…</p>}
+  {status&&<>
+   <p role="status" className={status.google?.enabled?'sc-success':'sc-warning'}>
+    {status.google?.enabled?'Google OAuth đã sẵn sàng trên Worker.':'Google OAuth chưa đủ cấu hình trên Worker.'}
+   </p>
+   {status.google?.missing?.length>0&&<>
+    <p><strong>Các biến còn thiếu hoặc không khớp:</strong></p>
+    <ul>{status.google.missing.map(key=><li key={key}><code>{key}</code></li>)}</ul>
+   </>}
+   <p><strong>Địa chỉ chuyển hướng cần khai báo tại Google Cloud:</strong></p>
+   <p><code style={{overflowWrap:'anywhere'}}>{status.callbackUrl}</code></p>
+   <p className="sc-note">Báo cáo chỉ xác nhận biến môi trường. Để hoạt động thực tế, OAuth client trong Google Cloud phải cho phép chính xác URI trên. Chỉ lưu GOOGLE_CLIENT_SECRET bằng Cloudflare Secret, không đưa vào GitHub.</p>
+  </>}
+  <button type="button" className="button subtle" onClick={()=>setReload(n=>n+1)}>Kiểm tra lại Google OAuth</button>
+ </section>;
+}
 export function SafetyCenter({onFamilyChanged,onOpenPerson,people=[]}){
  const [tab,setTab]=useState('backup'),[status,setStatus]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[tick,setTick]=useState(0);
  const refresh=()=>setTick(n=>n+1);
@@ -22,11 +51,12 @@ export function SafetyCenter({onFamilyChanged,onOpenPerson,people=[]}){
   <header className="sc-heading"><div><span className="eyebrow">GÌN GIỮ TƯ LIỆU</span><h2>An toàn dữ liệu</h2><p>Sao lưu, khôi phục có kiểm soát và rà soát hồ sơ. Không tự sửa dữ liệu lịch sử.</p></div><button className="button subtle" onClick={refresh} disabled={loading}>Làm mới</button></header>
   <Notices error={error}/>{loading&&<p role="status">Đang kiểm tra cấu trúc và lớp bảo vệ dữ liệu…</p>}
   {status&&<><div className="sc-summary"><div><strong>{status.activePeople}</strong><span>Hồ sơ hoạt động</span></div><div><strong>{status.archivedPeople}</strong><span>Trong thùng rác</span></div><div><strong>{status.restorePoints.length}</strong><span>Bản dự phòng nội bộ</span></div></div>
-   <nav className="sc-tabs" aria-label="Các công cụ an toàn">{[...([['backup','Sao lưu & phục hồi'],['quality','Cần rà soát'],['trash','Thùng rác'],['history','Lịch sử hồ sơ']]),...(status.relationshipV2Stage?[['relationships',status.relationshipV2Mode==='demo'?'Quan hệ v2 (dữ liệu thử)':'Quan hệ v2 (staging)']]:[])].map(([key,label])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+   <nav className="sc-tabs" aria-label="Các công cụ an toàn">{[...([['backup','Sao lưu & phục hồi'],['quality','Cần rà soát'],['trash','Thùng rác'],['history','Lịch sử hồ sơ'],['google-auth','Đăng nhập Google']]),...(status.relationshipV2Stage?[['relationships',status.relationshipV2Mode==='demo'?'Quan hệ v2 (dữ liệu thử)':'Quan hệ v2 (staging)']]:[])].map(([key,label])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
    {tab==='backup'&&<ArchivePanel status={status} onChanged={changed}/>}
    {tab==='quality'&&<QualityPanel people={people} onOpen={open}/>}
    {tab==='trash'&&<TrashPanel onChanged={changed}/>}
    {tab==='history'&&<HistoryPanel people={people} onChanged={changed} onOpen={open}/>}
+    {tab==='google-auth'&&<GoogleOAuthPanel/>}
    {tab==='relationships'&&status.relationshipV2Stage&&<RelationshipManager ready={status.relationshipV2Ready} demoMode={status.relationshipV2Mode==='demo'} onUpgraded={changed} people={people} onOpenPerson={open}/>}
   </>}
  </section>;

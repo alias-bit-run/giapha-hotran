@@ -134,9 +134,37 @@ export function createSocialWorker(fetcher = (...args) => fetch(...args)) {
     const moderation = path.match(/^\/api\/admin\/membership-requests\/([^/]+)\/approve$/);
     const list = path === '/api/admin/membership-requests' && method === 'GET';
     const special = ['/api/auth/providers','/api/auth/social/pending','/api/auth/social/complete','/api/auth/social/cancel'].includes(path);
-    if (!route && !moderation && !list && !special) return previous.fetch(req,env,ctx);
+    const providerDiagnostics = path === '/api/admin/auth/providers/status';
+    if (!route && !moderation && !list && !special && !providerDiagnostics) return previous.fetch(req,env,ctx);
     const enabled = configuration(env,url.origin);
     if (path === '/api/auth/providers' && method === 'GET') return json({google:{enabled:enabled.google},apple:{enabled:enabled.apple}});
+    if (providerDiagnostics) {
+      // Never publish configuration diagnostics or OAuth credential values to
+      // anonymous visitors. Only authenticated administrators may view flags.
+      const auth = await previous.fetch(new Request(url.origin+'/api/auth/status',{
+        headers:{Cookie:req.headers.get('Cookie')||''}
+      }),env,ctx);
+      if (!auth.ok) fail('unavailable',503);
+      const user = (await auth.json()).user;
+      if (!user) fail('login_required',401);
+      if (user.role !== 'admin' || user.mustChangePassword) fail('permission_denied',403);
+      if (method !== 'GET') fail('method_not_allowed',405);
+      const has = key => typeof env[key] === 'string' && env[key].trim().length > 0;
+      const validOrigin = has('SOCIAL_AUTH_ORIGIN') && env.SOCIAL_AUTH_ORIGIN === url.origin &&
+        url.protocol === 'https:';
+      const missing = [
+        ...(!validOrigin ? ['SOCIAL_AUTH_ORIGIN'] : []),
+        ...(!has('GOOGLE_CLIENT_ID') ? ['GOOGLE_CLIENT_ID'] : []),
+        ...(!has('GOOGLE_CLIENT_SECRET') ? ['GOOGLE_CLIENT_SECRET'] : [])
+      ];
+      return json({
+        google:{enabled:enabled.google,missing},
+        callbackUrl:url.origin+'/api/auth/social/google/callback',
+        googleCloudOAuthVerified:false,
+        note:'Trạng thái này chỉ kiểm tra cấu hình Worker; không kiểm tra được OAuth client hoặc redirect URI trong Google Cloud.'
+      });
+    }
+
     const callback = route?.[2] === 'callback';
     if (!callback && !['GET','HEAD'].includes(method) && req.headers.get('Origin') !== url.origin) fail('cross_origin',403);
     if (moderation || list) {

@@ -77,6 +77,34 @@ test('social registration security and preservation',async t=>{
   const r=await api('/api/auth/bootstrap',{method:'POST',body:{name:'Isolated Admin',email:'social-admin@example.org',password:'isolated-admin-password-123',bootstrapToken:env.ADMIN_BOOTSTRAP_TOKEN}});await ok(r);adminCookie=namedCookie(r,'family_session');assert.ok(adminCookie);
   const data=await ok(await api('/api/auth/status',{cookie:adminCookie}));assert.equal(data.user.role,'admin');
  });
+ await t.test('admin-only diagnostics identify missing Google OAuth bindings without revealing secrets',async()=>{
+  assert.equal((await api('/api/admin/auth/providers/status')).status,401);
+  assert.equal((await api('/api/admin/auth/providers/status',{method:'POST',cookie:adminCookie,body:{}})).status,405);
+  const healthy=await ok(await api('/api/admin/auth/providers/status',{cookie:adminCookie}));
+  assert.equal(healthy.google.enabled,true);
+  assert.deepEqual(healthy.google.missing,[]);
+  assert.equal(healthy.callbackUrl,origin+'/api/auth/social/google/callback');
+  assert.equal(healthy.googleCloudOAuthVerified,false);
+  assert.ok(!JSON.stringify(healthy).includes(env.GOOGLE_CLIENT_ID));
+  assert.ok(!JSON.stringify(healthy).includes(env.GOOGLE_CLIENT_SECRET));
+  const unavailable=await ok(await api('/api/admin/auth/providers/status',{
+   cookie:adminCookie,environment:{...env,SOCIAL_AUTH_ORIGIN:undefined,GOOGLE_CLIENT_ID:undefined,GOOGLE_CLIENT_SECRET:undefined}
+  }));
+  assert.equal(unavailable.google.enabled,false);
+  assert.deepEqual(unavailable.google.missing,['SOCIAL_AUTH_ORIGIN','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET']);
+  const wrongHost=await ok(await api('/api/admin/auth/providers/status',{
+   cookie:adminCookie,environment:{...env,SOCIAL_AUTH_ORIGIN:'https://other.test'}
+  }));
+  assert.equal(wrongHost.google.enabled,false);
+  assert.deepEqual(wrongHost.google.missing,['SOCIAL_AUTH_ORIGIN']);
+  const noSecret=await ok(await api('/api/admin/auth/providers/status',{
+   cookie:adminCookie,environment:{...env,GOOGLE_CLIENT_SECRET:undefined}
+  }));
+  assert.deepEqual(noSecret.google.missing,['GOOGLE_CLIENT_SECRET']);
+  assert.deepEqual(await ok(await api('/api/auth/providers',{
+   environment:{...env,GOOGLE_CLIENT_SECRET:undefined}
+  })),{google:{enabled:false},apple:{enabled:true}});
+ });
  await t.test('starts require same-origin POST and valid JSON',async()=>{
   assert.equal((await api('/api/auth/social/google/start')).status,405);
   assert.equal((await api('/api/auth/social/google/start',{method:'POST',body:{},source:'https://evil.test'})).status,403);

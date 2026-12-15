@@ -56,9 +56,9 @@ export function SocialAuthButtons({intent='join',preview=false}) {
     <div className="social-providers">{['google','apple'].map(provider=><div className="social-provider" key={provider}>
       <button type="button" className={'social-button social-'+provider} disabled={preview||!!busy||!config?.[provider]?.enabled} aria-label={(intent==='join'?'Đăng ký':'Đăng nhập')+' với '+(provider==='google'?'Google':'Apple')} aria-describedby={'social-status-'+intent+'-'+provider} onClick={()=>start(provider)}>
         <ProviderLogo provider={provider}/><span>{busy===provider?'Đang kết nối...':(intent==='join'?'Đăng ký với ':'Đăng nhập với ')+(provider==='google'?'Google':'Apple')}</span>
-      </button><small id={'social-status-'+intent+'-'+provider} role="status">{preview?'Chế độ xem trước':!config?(error?'Không tải được trạng thái':'Đang kiểm tra...'):config[provider]?.enabled?'': 'Chưa kích hoạt'}</small>
+      </button><small id={'social-status-'+intent+'-'+provider} role="status">{preview?'Chế độ xem trước':!config?(error?'Không tải được trạng thái':'Đang kiểm tra...'):config[provider]?.enabled?'': 'Chưa kết nối OAuth trên máy chủ'}</small>
     </div>)}</div>
-    {config&&!config.google?.enabled&&!config.apple?.enabled&&<p className="social-help social-setup-hint" role="status">Đăng nhập Google/Apple chưa được kết nối với nhà cung cấp xác thực. {intent==='join'?'Bạn vẫn có thể gửi yêu cầu gia nhập bằng email bên dưới.':'Bạn vẫn có thể đăng nhập bằng email và mật khẩu bên dưới.'}</p>}
+    {config&&!config.google?.enabled&&!config.apple?.enabled&&<p className="social-help social-setup-hint" role="status">Google/Apple chưa sẵn sàng trên máy chủ. Ban quản trị có thể kiểm tra cấu hình OAuth tại mục An toàn dữ liệu → Đăng nhập Google. {intent==='join'?'Bạn vẫn có thể gửi yêu cầu gia nhập bằng email bên dưới.':'Bạn vẫn có thể đăng nhập bằng email và mật khẩu bên dưới.'}</p>}
     {error&&<p className="social-error" role="alert">{error}</p>}
     <p className="social-help">Website chỉ nhận thông tin xác thực, tên và email; không đọc hộp thư Gmail hay iCloud.</p>
     <div className="social-divider"><span>{intent==='join'?'Hoặc đăng ký bằng email':'Hoặc dùng email và mật khẩu'}</span></div>

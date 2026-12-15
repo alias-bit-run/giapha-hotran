@@ -19,6 +19,7 @@
   "vars": {
     "APP_ENV": "demo",
     "RELATIONSHIP_V2_DEMO_MODE": "enabled",
-    "RELATIONSHIP_V2_DEMO_ORIGIN": "https://giapha-hotran.hotran.workers.dev"
+    "RELATIONSHIP_V2_DEMO_ORIGIN": "https://giapha-hotran.hotran.workers.dev",
+    "SOCIAL_AUTH_ORIGIN": "https://giapha-hotran.hotran.workers.dev"
   }
 }
