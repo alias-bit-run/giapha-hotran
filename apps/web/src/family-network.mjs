@@ -5,7 +5,7 @@
  */
 import {projectFamilyLinks} from './family-focus.mjs';
 
-export const NETWORK_LAYOUT=Object.freeze({nodeWidth:184,nodeHeight:120,columnGap:36,rowHeight:244,left:112,top:78});
+export const NETWORK_LAYOUT=Object.freeze({nodeWidth:192,nodeHeight:148,columnGap:32,rowHeight:270,left:116,top:78});
 const cmp=(a,b)=>String(a??'').localeCompare(String(b??''),'vi');
 const int=value=>{const n=Number(value);return Number.isInteger(n)&&n>0&&n<=99?n:99;};
 const normal=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('vi');
