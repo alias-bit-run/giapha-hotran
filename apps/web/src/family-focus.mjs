@@ -185,3 +185,10 @@ export function relationshipPath(people,snapshot,fromId,toId,{maxDepth=8}={}) {
   }
   return {found:false,steps:[],reason:'no-path'};
 }
+
+
+/** Pure projection shared with export; callers must enforce data access. */
+export function projectFamilyLinks(people,snapshot={}) {
+  const {partners,parents}=buildRelationships(people,snapshot);
+  return {partners,parents};
+}
