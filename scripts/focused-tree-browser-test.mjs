@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdirSync,writeFileSync,createWriteStream} from 'node:fs';
+import {mkdirSync,writeFileSync,readFileSync,createWriteStream} from 'node:fs';
 import {spawn,execFileSync} from 'node:child_process';
 import {chromium,webkit} from '@playwright/test';
 
@@ -43,6 +43,18 @@ try{
     await page.getByText('Con theo từng nhóm cha mẹ',{exact:true}).waitFor();
     const family=await page.evaluate(()=>fetch('/api/family').then(r=>r.json()));
     assert.ok(family.people.length>=3,'fixture should have members');
+    if(width===1440&&family.people.some(p=>String(p.death||'').trim())){
+      const incoming=page.waitForEvent('download');
+      await page.getByRole('button',{name:/Xuất GEDCOM/}).click();
+      const downloaded=await incoming;
+      assert.match(downloaded.suggestedFilename(),/gia-pha-.*-rieng-tu\.ged$/);
+      const gedcom=readFileSync(await downloaded.path(),'utf8');
+      assert.ok(gedcom.includes('0 HEAD\r\n1 SOUR GIAPHA'));
+      assert.ok(gedcom.includes('0 TRLR\r\n'));
+      for(const person of family.people.filter(p=>!String(p.death||'').trim()))
+        assert.ok(!gedcom.includes('1 NAME '+person.name),'living/unknown person leaked into GEDCOM: '+person.id);
+      report.push({browser:name,width,gedcom:'deceased-only'});
+    }
     const target=family.people[1];
     await page.getByRole('combobox',{name:'Thành viên trung tâm'}).selectOption(target.id);
     const label=await page.locator('.fft-center strong').innerText();

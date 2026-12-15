@@ -1,0 +1,53 @@
+name: GEDCOM private export verification
+on:
+  push:
+    branches: [main, feature/gedcom-private-export]
+    paths:
+      - 'apps/web/src/gedcom-export*'
+      - 'apps/web/src/family-focus.mjs'
+      - 'apps/web/src/focused-family-tree.css'
+      - 'apps/web/src/main.jsx'
+      - 'scripts/focused-tree-browser-test.mjs'
+      - '.github/workflows/gedcom-private-export.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/src/gedcom-export*'
+      - 'apps/web/src/family-focus.mjs'
+      - 'apps/web/src/focused-family-tree.css'
+      - 'apps/web/src/main.jsx'
+      - 'scripts/focused-tree-browser-test.mjs'
+      - '.github/workflows/gedcom-private-export.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gedcom-export-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Privacy-first GEDCOM conformance and injection regression
+        run: |
+          node --test apps/web/src/gedcom-export.test.mjs
+          node --test apps/web/src/family-focus.test.mjs
+      - name: Ensure the authenticated family endpoint remains protected
+        run: |
+          node --test cloudflare/experimental/relationships-v2-view.test.mjs
+          node --test cloudflare/safety.test.mjs
+      - run: npm ci
+      - name: Production website build
+        run: |
+          node --test scripts/typography-contract.test.mjs
+          npm run build
+      - name: No fixtures or Wrangler changes
+        run: |
+          git diff --check
+          git diff --exit-code -- cloudflare wrangler.jsonc package-lock.json
