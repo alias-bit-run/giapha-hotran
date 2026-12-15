@@ -56,7 +56,7 @@ export function SafetyCenter({onFamilyChanged,onOpenPerson,people=[]}){
    <nav className="sc-tabs" aria-label="Các công cụ an toàn">{[...([['backup','Sao lưu & phục hồi'],['quality','Cần rà soát'],['duplicates','Hồ sơ nghi trùng'],['branches','Phân quyền chi họ'],['trash','Thùng rác'],['history','Lịch sử hồ sơ'],['google-auth','Đăng nhập Google']]),...(status.relationshipV2Stage?[['relationships',status.relationshipV2Mode==='demo'?'Quan hệ v2 (dữ liệu thử)':'Quan hệ v2 (staging)']]:[])].map(([key,label])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
    {tab==='backup'&&<ArchivePanel status={status} onChanged={changed}/>}
    {tab==='quality'&&<QualityPanel people={people} onOpen={open}/>}
-    {tab==='duplicates'&&<DuplicateReviewPanel people={people} onOpen={open}/>}
+    {tab==='duplicates'&&<DuplicateReviewPanel onChanged={changed} people={people} onOpen={open}/>}
     {tab==='branches'&&<BranchGrantPanel/>}
    {tab==='trash'&&<TrashPanel onChanged={changed}/>}
    {tab==='history'&&<HistoryPanel people={people} onChanged={changed} onOpen={open}/>}
@@ -113,7 +113,7 @@ function TrashPanel({onChanged}){
  const [rows,setRows]=useState([]),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState(false),[tick,setTick]=useState(0);
  useEffect(()=>{const ctrl=new AbortController();api('/trash',{signal:ctrl.signal}).then(setRows).catch(e=>{if(e.name!=='AbortError')setError(e.message);});return()=>ctrl.abort();},[tick]);
  async function restore(r){if(busy||!window.confirm('Khôi phục hồ sơ '+r.name+' cùng các liên kết đã giữ?'))return;setBusy(true);setError('');try{await post('/trash/'+encodeURIComponent(r.person_id)+'/restore',{recordVersion:r.recordVersion});setSuccess('Đã khôi phục hồ sơ '+r.name+'.');setTick(n=>n+1);await onChanged();}catch(e){setError(e.message);}finally{setBusy(false);}}
- return <div className="sc-panel"><h3>Thùng rác hồ sơ</h3><p>Hồ sơ chuyển vào đây được ẩn khỏi phả đồ, không xóa bản ghi hoặc liên kết gốc. Chưa bật xóa vĩnh viễn hay tự dọn thùng rác.</p><Notices error={error} success={success}/>{rows.map(r=><article className="sc-list-row" key={r.person_id}><div><strong>{r.name}</strong><small>{date(r.deleted_at)} · {r.actor_name}</small></div><button className="button subtle" disabled={busy} onClick={()=>restore(r)}>Khôi phục hồ sơ</button></article>)}{!rows.length&&!error&&<p>Thùng rác đang trống.</p>}</div>;
+ return <div className="sc-panel"><h3>Thùng rác hồ sơ</h3><p>Hồ sơ chuyển vào đây được ẩn khỏi phả đồ, không xóa bản ghi hoặc liên kết gốc. Chưa bật xóa vĩnh viễn hay tự dọn thùng rác.</p><Notices error={error} success={success}/>{rows.map(r=><article className="sc-list-row" key={r.person_id}><div><strong>{r.name}</strong><small>{date(r.deleted_at)} · {r.actor_name}</small></div>{r.reason?.startsWith('merge:')?<UndoMerge row={r} onChanged={async()=>{setSuccess('Đã hoàn tác hợp nhất và khôi phục liên kết.');setTick(n=>n+1);await onChanged();}}/>:<button className="button subtle" disabled={busy} onClick={()=>restore(r)}>Khôi phục hồ sơ</button>}</article>)}{!rows.length&&!error&&<p>Thùng rác đang trống.</p>}</div>;
 }
 function HistoryPanel({people,onChanged,onOpen}){
  const [data,setData]=useState({items:[],page:1}),[person,setPerson]=useState(''),[page,setPage]=useState(1),[tick,setTick]=useState(0),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState(false);
@@ -123,4 +123,25 @@ function HistoryPanel({people,onChanged,onOpen}){
   {data.items.map(r=><article className="sc-list-row" key={r.id}><div><strong>{r.name}</strong><small>{date(r.createdAt)} · {r.actor}</small><p>{({insert:'Thêm hồ sơ',update:'Sửa hồ sơ',delete:'Xóa bản ghi',trash:'Chuyển vào thùng rác'})[r.action]||r.action}: {r.fields.filter(k=>k!=='seq'&&k!=='id').map(k=>fields[k]||k).join(', ')||'Giữ nguyên nội dung gốc'}</p></div><div className="sc-actions"><button className="button subtle" onClick={()=>onOpen(r.personId)}>Mở hồ sơ</button>{r.action==='update'&&<button className="button subtle" disabled={busy} onClick={()=>undo(r)}>Hoàn tác lần sửa</button>}</div></article>)}
   {!data.items.length&&<p>Chưa có lịch sử ở trang này.</p>}<div className="sc-pagination"><button className="button subtle" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Trước</button><span>Trang {page}</span><button className="button subtle" disabled={data.items.length<25} onClick={()=>setPage(p=>p+1)}>Sau</button></div>
  </div>;
+}
+
+function UndoMerge({row,onChanged}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function undo(e){
+  e.preventDefault();const form=e.currentTarget;
+  if(busy||!window.confirm('Khôi phục hồ sơ '+row.name+' và trả lại các liên kết trước khi gộp?'))return;
+  const mergeId=row.reason.slice(6);
+  setBusy(true);setError('');
+  try{
+   await post('/duplicates/unmerge',{password:form.elements.admin.value,mergeId,confirm:'UNDO '+mergeId});
+   await onChanged();
+  }catch(e){setError(e.message);}finally{form.reset();setBusy(false);}
+ }
+ return <details><summary>Hoàn tác hợp nhất</summary>
+  <form onSubmit={undo}>
+   <label>Mật khẩu quản trị<input required type="password" name="admin" autoComplete="current-password" maxLength={200}/></label>
+   <button className="button subtle" type="submit" disabled={busy}>Khôi phục hồ sơ và liên kết</button>
+   <Notices error={error}/>
+  </form>
+ </details>;
 }

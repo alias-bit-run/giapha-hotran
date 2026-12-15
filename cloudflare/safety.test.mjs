@@ -101,6 +101,35 @@ test('safety platform integration',async t=>{
   backup=await exportNow();assert.equal(backup.format,'giapha-site-v1');assert.equal(backup.data.sessions,undefined);assert.equal(backup.data.rate_limits,undefined);assert.equal(backup.data.people.length,count('people'));assert.equal(backup.data.users.length,count('users'));assert.ok(backup.data.users.find(u=>u.id===adminId).password_hash.startsWith('pbkdf2:'));assert.equal(backup.data.contact_files.length,1);assert.ok(backup.data.safety_person_history.length>0);assert.equal(backup.data.media_payload.find(x=>x.id==='safety-photo').payload_hex,Buffer.from(png,'base64').toString('hex').toUpperCase());
   const full=structuredClone(backup);sqlite.exec('CREATE TABLE future_private_table(id TEXT PRIMARY KEY,secret TEXT)');assert.equal((await request('/api/admin/safety/export','POST',{password})).status,409);sqlite.exec('DROP TABLE future_private_table');backup=full;
  });
+ await t.test('duplicate backup is version bound, admin-only and preserves all content',async()=>{
+  const records=sqlite.prepare('SELECT p.id,v.version FROM people p JOIN safety_person_versions v ON p.id=v.person_id LEFT JOIN safety_trash t ON p.id=t.person_id WHERE t.person_id IS NULL ORDER BY p.id LIMIT 2').all();
+  const recordVersions=Object.fromEntries(records.map(x=>[x.id,x.version]));
+  const ids={keepId:records[0].id,otherId:records[1].id,recordVersions};
+  const impact=await okay(await request('/api/admin/safety/duplicates/impact','POST',ids));
+  const route='/api/admin/safety/duplicates/backup',payload={...ids,revision:impact.revision,password,confirm:'PREPARE DUPLICATE BACKUP'};
+  const member=await syntheticCookie('duplicate-backup-member','member');
+  assert.equal((await request(route,'POST',payload,{cookie:''})).status,401);
+  assert.equal((await request(route,'POST',payload,{cookie:member})).status,403);
+  assert.equal((await request(route,'POST',payload,{origin:'https://foreign.test'})).status,403);
+  assert.equal((await request(route,'POST',{...payload,password:''})).status,428);
+  assert.equal((await request(route,'POST',{...payload,revision:impact.revision+1})).status,409);
+  const before=rows('people'),users=rows('users'),media=rows('album_media'),points=count('safety_restore_points');
+  const result=await okay(await request(route,'POST',payload));
+  assert.equal(result.receipt.revision,impact.revision);assert.equal(result.receipt.canMerge,false);
+  const {checkSavedBackup,fileDigest}=await import('../apps/web/src/duplicate-impact-recovery.mjs');
+  const file=new Blob([JSON.stringify(await encryptArchive(result.backup,archivePassword))]);
+  const digest=await fileDigest(await file.arrayBuffer());
+  const checked=await checkSavedBackup(file,archivePassword,{...result.receipt,digest},impact.graph);
+  assert.equal(checked.records.length,2);
+  assert.equal(checked.canMerge,false);
+  assert.equal(result.receipt.downloadVerified,false);assert.equal(result.receipt.restorePreviewValidated,true);
+  assert.equal(result.receipt.sha256,result.backup.sha256);
+  assert.deepEqual(result.receipt.ids,[ids.keepId,ids.otherId]);
+  assert.ok(result.backup.data.users.length>0);assert.ok(result.backup.data.contact_files.length>0);
+  assert.deepEqual(rows('people'),before);assert.deepEqual(rows('users'),users);assert.deepEqual(rows('album_media'),media);
+  assert.equal(count('safety_restore_points'),points);assert.equal(count('safety_guards'),0);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM safety_events WHERE kind='duplicate-backup-prepared'").get().n,1);
+ });
  await t.test('encrypted files reject wrong passwords, tampering and dangerous KDF parameters',async()=>{
   const encrypted=await encryptArchive(backup,archivePassword),text=JSON.stringify(encrypted);assert.equal(text.includes('Safety Admin'),false);assert.equal(text.includes('pbkdf2:'),false);assert.deepEqual(await decryptArchive(encrypted,archivePassword),backup);
   await assert.rejects(()=>decryptArchive(encrypted,'wrong-password-12345'));
@@ -201,6 +230,24 @@ test('safety platform integration',async t=>{
   const records=sqlite.prepare("SELECT p.id,v.version FROM people p JOIN safety_person_versions v ON v.person_id=p.id LEFT JOIN safety_trash t ON t.person_id=p.id WHERE t.person_id IS NULL ORDER BY p.id LIMIT 2").all();
   assert.equal(records.length,2);
   const [first,second]=records;
+  const impactRoute='/api/admin/safety/duplicates/impact';
+  const impactBody={keepId:first.id,otherId:second.id,recordVersions:{
+   [first.id]:first.version,[second.id]:second.version
+  }};
+  assert.equal((await request(impactRoute,'POST',impactBody,{cookie:''})).status,401);
+  assert.equal((await request(impactRoute,'POST',impactBody,{cookie:member})).status,403);
+  assert.equal((await request(impactRoute,'POST',impactBody,{origin:'https://foreign.test'})).status,403);
+  const beforeImpact=rows('people'),beforeEvents=rows('safety_events');
+  const impact=await okay(await request(impactRoute,'POST',impactBody));
+  assert.equal(impact.canMerge,false);assert.equal(impact.complete,false);
+  assert.equal(typeof impact.graph.checked,'boolean');assert.ok(Array.isArray(impact.graph.issues));
+  assert.equal(typeof impact.records[0].hasPhoto,'boolean');
+  assert.deepEqual(impact.records.map(p=>p.id),[first.id,second.id]);
+  assert.equal(impact.records[1].spouseReferences,sqlite.prepare('SELECT COUNT(*) n FROM people WHERE spouse_id=?').get(second.id).n);
+  assert.equal(impact.records[1].parentReferences,sqlite.prepare('SELECT COUNT(*) n FROM people p WHERE EXISTS(SELECT 1 FROM json_each(p.parent_ids) j WHERE j.value=?)').get(second.id).n);
+  assert.deepEqual(rows('people'),beforeImpact);assert.deepEqual(rows('safety_events'),beforeEvents);
+  assert.equal((await request(impactRoute,'POST',{...impactBody,recordVersions:{...impactBody.recordVersions,[first.id]:first.version+1}})).status,409);
+
   const body={firstId:first.id,secondId:second.id,recordVersions:{
    [first.id]:first.version,[second.id]:second.version
   },decision:'needs_evidence',note:'Need to compare verified ancestor sources'};
@@ -281,6 +328,54 @@ test('safety platform integration',async t=>{
   assert.deepEqual(rows('users'),snapshot,'branch grants never change global account roles');
   assert.equal(count('safety_context'),0);assert.equal(count('safety_guards'),0);
  });
+ await t.test('merge and targeted undo bind admin, backup, direction, versions and atomic graph changes',async()=>{
+  sqlite.exec(`DELETE FROM rate_limits WHERE bucket='safety-reauth';
+   INSERT INTO people(id,name,generation,parent_ids) VALUES
+   ('test-target','Trần A',1,'[]'),('test-source','Trần A',1,'[]'),
+   ('test-kid','Trần B',2,'[ "test-source" ]');`);
+  const prefix='/api/admin/safety/duplicates/',keepId='test-target',otherId='test-source';
+  const member=await syntheticCookie('merge-member','member');
+  const prepare=async()=>{
+   const recordVersions=Object.fromEntries(sqlite.prepare('SELECT person_id,version FROM safety_person_versions WHERE person_id IN (?,?)').all(keepId,otherId).map(r=>[r.person_id,r.version]));
+   const ids={keepId,otherId,recordVersions};
+   const impact=await okay(await request(prefix+'impact','POST',ids));
+   const result=await okay(await request(prefix+'backup','POST',{...ids,revision:impact.revision,password,confirm:'PREPARE DUPLICATE BACKUP'}));
+   return {keepId,otherId,password,confirm:'MERGE test-source INTO test-target',independentCopy:true,receiptId:result.receipt.id,proof:result.backup.mergeProof};
+  };
+  const merge=(body,options)=>request(prefix+'merge','POST',body,options);
+  const b=await prepare();
+  assert.equal((await merge(b,{cookie:member})).status,403);
+  assert.equal((await merge(b,{origin:'https://foreign.test'})).status,403);
+  assert.equal((await merge({...b,proof:'wrong'})).status,409);
+  assert.equal((await merge({...b,independentCopy:false})).status,400);
+  assert.equal((await merge({...b,password:'wrong'})).status,401);
+  const before=rows('people'),users=rows('users');
+  sqlite.exec("CREATE TRIGGER fail_merge BEFORE INSERT ON safety_events WHEN NEW.kind='duplicate-merged' BEGIN SELECT RAISE(ABORT,'test'); END");
+  assert.equal((await merge(b)).status,409);
+  sqlite.exec('DROP TRIGGER fail_merge');
+  assert.deepEqual(rows('people'),before);
+  assert.equal(count('safety_guards'),0);
+  const result=await okay(await merge(b));
+  assert.equal(result.updated,1);
+  assert.equal((await person('test-kid')).parentIds[0],keepId);
+  assert.equal(await person(otherId),undefined);
+  assert.equal((await merge(b)).status,409);
+  const trash=(await okay(await request('/api/admin/safety/trash'))).find(t=>t.person_id===otherId);
+  assert.equal((await request('/api/admin/safety/trash/'+otherId+'/restore','POST',{recordVersion:trash.recordVersion})).status,409);
+  const undo=()=>request(prefix+'unmerge','POST',{password,mergeId:result.id,confirm:'UNDO '+result.id});
+  assert.equal((await okay(await undo())).undone,true);
+  assert.deepEqual(rows('people'),before);
+  assert.deepEqual(rows('users'),users);
+  assert.equal((await undo()).status,409);
+  const again=await prepare();
+  sqlite.exec("UPDATE people SET bio='new' WHERE id='test-kid'");
+  assert.equal((await merge(again)).status,409);
+  const next=await okay(await merge(await prepare()));
+  sqlite.exec("UPDATE people SET bio='edited' WHERE id='test-kid'");
+  assert.equal((await request(prefix+'unmerge','POST',{password,mergeId:next.id,confirm:'UNDO '+next.id})).status,409);
+  assert.equal((await person('test-kid')).bio,'edited');
+  sqlite.exec("DELETE FROM rate_limits WHERE bucket='safety-reauth'");
+ });
  await t.test('staging v2 routes keep admin, origin, audit and real records safe',async()=>{
   const original=rows('people'),stageOrigin='https://giapha-hotran-staging.example.test';
   const stageEnv={...env,APP_ENV:'staging',RELATIONSHIP_V2_STAGE:'enabled',RELATIONSHIP_V2_STAGING_ORIGIN:stageOrigin};
@@ -310,6 +405,11 @@ test('safety platform integration',async t=>{
   const proposal=await okay(await stage('/api/admin/safety/relationships','POST',
    {type:'parent_set',childId:ids[1],parentA:ids[0],kind:'biological',source:'Proposal not yet checked'}),201);
   assert.equal(proposal.verification,'proposed');
+  const versions=Object.fromEntries(sqlite.prepare('SELECT person_id,version FROM safety_person_versions WHERE person_id IN (?,?)').all(...ids).map(x=>[x.person_id,x.version]));
+  const impact=await okay(await stage('/api/admin/safety/duplicates/impact','POST',{keepId:ids[0],otherId:ids[1],recordVersions:versions}));
+  assert.ok(impact.graph.issues.includes('ancestor_descendant'));
+  assert.ok(impact.graph.issues.includes('pair_are_partners'));
+  assert.equal(impact.canMerge,false);
   const adminGraph=await okay(await stage('/api/family/relationships'));
   assert.equal(adminGraph.available,true);
   assert.equal(adminGraph.visibility,'admin-with-status');
@@ -365,4 +465,48 @@ test('safety platform integration',async t=>{
   assert.equal(forbidden.status,404);
  });
  console.log('Largest observed D1 request:',maxQueries,'queries; production writes: none');sqlite.close();
+});
+
+test('duplicate preview compares scoped editors and photos without returning personal data',async()=>{
+ const {duplicateMergeImpact}=await import('./duplicate-merge-impact.mjs');
+ const local=new DatabaseSync(':memory:');
+ try{
+  local.exec(`
+   CREATE TABLE people(id,branch,photo,parent_ids,spouse_id,name,gender,generation,relation,birth,death);
+   INSERT INTO people(id,branch,photo,parent_ids,spouse_id) VALUES ('a','A','private-one','[]',''),('b','B','private-two','[]','');
+   UPDATE people SET name='Trần A';
+   CREATE TABLE safety_person_versions(person_id,version);
+   INSERT INTO safety_person_versions VALUES ('a',1),('b',1);
+   CREATE TABLE safety_person_history(person_id);
+   CREATE TABLE safety_trash(person_id);
+   CREATE TABLE safety_control(id,revision);
+   INSERT INTO safety_control VALUES (1,10);
+   CREATE TABLE users(id,status,role);
+   INSERT INTO users VALUES ('private-a','active','member'),('private-b','active','member'),
+    ('private-c','active','member'),('private-off','disabled','member'),('private-admin','active','admin');
+  `);
+  for(const table of ['people','safety_trash'])for(const op of ['insert','update','delete'])
+   local.exec(`CREATE TRIGGER safety_rev_${table}_${op} AFTER ${op} ON ${table} BEGIN SELECT 1; END`);
+  function prepare(sql,args=[]){
+   assert.match(sql,/^SELECT\s/);
+   return {bind:(...values)=>prepare(sql,values),all:()=>({results:local.prepare(sql).all(...args)})};
+  }
+  const db={prepare,batch:ops=>ops.map(op=>op.all())};
+  const preview=(keepId='a',otherId='b')=>duplicateMergeImpact(db,{keepId,otherId,recordVersions:{a:1,b:1}});
+  assert.equal((await preview()).branchEditors,null);
+  local.exec(`CREATE TABLE safety_branch_editors(user_id,branch);
+   INSERT INTO safety_branch_editors VALUES ('private-a','A'),('private-b','A'),
+    ('private-c','A'),('private-c','B'),('private-off','B'),('private-admin','B');`);
+  const result=await preview();
+  assert.deepEqual({...result.branchEditors},{keepOnly:2,sourceOnly:0,shared:1});
+  assert.equal(result.photoConflict,true);
+  assert.doesNotMatch(JSON.stringify(result),/private-/);
+  assert.deepEqual({... (await preview('b','a')).branchEditors},{keepOnly:0,sourceOnly:2,shared:1});
+  local.exec("UPDATE people SET branch='A',photo='private-one' WHERE id='b'");
+  const same=await preview();
+  assert.equal(same.photoConflict,false);
+  assert.deepEqual({...same.branchEditors},{keepOnly:0,sourceOnly:0,shared:3});
+  local.exec("UPDATE people SET photo='' WHERE id='a'");
+  assert.equal((await preview()).photoConflict,null);
+ }finally{local.close();}
 });

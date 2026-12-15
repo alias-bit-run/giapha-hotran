@@ -7,6 +7,9 @@ import { familyRelationsV2 } from './experimental/relationships-v2-view.mjs';
 // Bulk safety integration v1
 import { bulkPeople } from './safety-bulk.mjs';
 import { gedcomOperation } from './gedcom-import.mjs';
+import {mergeDuplicate,undoDuplicate} from './duplicate-merge.mjs';
+import { duplicateMergeImpact } from './duplicate-merge-impact.mjs';
+import { prepareDuplicateBackup } from './duplicate-merge-backup.mjs';
 import { listDuplicateReviews, reviewDuplicatePair } from './duplicates-review.mjs';
 import { branchAccess,branchGrants,updateBranchGrant,assertBranchCanEdit,branchGrantGuard } from './branch-permissions.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
@@ -96,7 +99,7 @@ export default {async fetch(req,env,ctx){
  const url=new URL(req.url),p=url.pathname,m=req.method,personRoute=p.match(/^\/api\/people(?:\/([^/]+))?$/);
  const admin=p.startsWith('/api/admin/safety')||p==='/api/admin/restore',branchAccessRoute=p==='/api/branch-editor/access'&&m==='GET',bulk=m==='POST'&&['/api/people/import','/api/people/bulk-province'].includes(p);
  const family=p==='/api/family'&&m==='GET',familyLinks=p==='/api/family/relationships'&&m==='GET',personWrite=personRoute&&['POST','PATCH','DELETE'].includes(m)&&!['import','bulk-province'].includes(personRoute[1]),province=p==='/api/stats/provinces'&&m==='GET';
- if(p==='/api/health'&&m==='GET'){const r=await previous.fetch(req,env,ctx);if(!r.ok)return r;return json({...await r.json(),safetyEdition:'safety-v1'});}
+ if(p==='/api/health'&&m==='GET'){const r=await previous.fetch(req,env,ctx);if(!r.ok)return r;return json({...await r.json(),safetyEdition:'safety-v1',duplicateMergeEdition:'guarded-v1'});}
  if(!admin&&!branchAccessRoute&&!family&&!familyLinks&&!personWrite&&!province&&!bulk)return previous.fetch(req,env,ctx);
  try{
   if(!['GET','HEAD'].includes(m)&&req.headers.get('Origin')!==url.origin)fail('Yêu cầu khác nguồn.',403);
@@ -117,6 +120,22 @@ export default {async fetch(req,env,ctx){
     return json(await gedcomOperation(db,user,await body(req,500000),{
       preview:p.endsWith('/preview'),allowV2:v2Allowed
     }),p.endsWith('/preview')?200:201);
+  }
+  if(p==='/api/admin/safety/duplicates/merge'||p==='/api/admin/safety/duplicates/unmerge'){
+   if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);
+   const input=await body(req,4000);
+   await reauthenticate(db,user,input.password);
+   return json(await (p.endsWith('/unmerge')?undoDuplicate:mergeDuplicate)(db,user,input));
+  }
+  if(p==='/api/admin/safety/duplicates/backup'){
+    if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);
+    const b=await body(req,4000);
+    await reauthenticate(db,user,b.password);
+    return json(await prepareDuplicateBackup(db,user,b,url.origin));
+  }
+  if(p==='/api/admin/safety/duplicates/impact'){
+    if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);
+    return json(await duplicateMergeImpact(db,await body(req,2400)));
   }
   if(p==='/api/admin/safety/duplicates/reviews'){
     if(m!=='GET')fail('Chỉ hỗ trợ GET.',405);
@@ -212,6 +231,7 @@ export default {async fetch(req,env,ctx){
   const untrash=p.match(/^\/api\/admin\/safety\/trash\/([^/]+)\/restore$/);
   if(untrash&&m==='POST'){
    const id=idOf(decodeURIComponent(untrash[1])),b=await body(req),old=(await rowsOf(db)).find(r=>r.id===id);if(!old?.is_trashed)fail('Hồ sơ không ở thùng rác.',404);if(b.recordVersion!==old.record_version)fail('Hồ sơ đã thay đổi. Hãy tải lại.',409);
+   if(await db.prepare("SELECT 1 FROM safety_trash WHERE person_id=? AND reason LIKE 'merge:%'").bind(id).first())fail('Hãy dùng Hoàn tác hợp nhất để khôi phục cả liên kết.',409);
    const key=crypto.randomUUID();try{await db.batch([personGuard(db,id,b.recordVersion,key),db.prepare('DELETE FROM safety_trash WHERE person_id=?').bind(id),db.prepare('UPDATE safety_person_versions SET version=version+1 WHERE person_id=?').bind(id),audit(db,user,'person-restored',{id}),db.prepare('DELETE FROM safety_guards WHERE id=?').bind(key)]);}catch{fail('Dữ liệu đã thay đổi. Chưa khôi phục hồ sơ.',409);}return json({restored:true,id});
   }
   if(p==='/api/admin/safety/history'&&m==='GET'){
