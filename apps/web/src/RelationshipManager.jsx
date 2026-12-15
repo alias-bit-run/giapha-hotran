@@ -84,7 +84,48 @@ function Graph({people,onOpen,tick}){
   </div>
  </section>;
 }
-export function RelationshipManager({people=[],ready,onOpenPerson}){
+function DemoUpgrade({onUpgraded}){
+ const [preview,setPreview]=useState(null),[password,setPassword]=useState(''),
+  [confirmation,setConfirmation]=useState(''),[error,setError]=useState(''),
+  [busy,setBusy]=useState(false);
+ useEffect(()=>{
+  const ctrl=new AbortController();
+  request('/demo-setup',{signal:ctrl.signal}).then(setPreview)
+   .catch(e=>{if(e.name!=='AbortError')setError(e.message);});
+  return()=>ctrl.abort();
+ },[]);
+ const upgrade=async e=>{
+  e.preventDefault();if(!preview||busy)return;
+  setBusy(true);setError('');
+  try {
+   await post('/demo-setup',{confirm:confirmation,password,revision:preview.revision,fingerprint:preview.fingerprint});
+   setPassword('');setConfirmation('');
+   onUpgraded?.();
+  } catch(e) {
+   setError(e.message);
+   // Always force a fresh preview after any failed version/backup check.
+   try{setPreview(await request('/demo-setup'));}catch{}
+  } finally{setBusy(false);}
+ };
+ return <section className="rm-center" aria-label="Nâng cấp dữ liệu gia phả chạy thử">
+  <div className="rm-intro"><span className="rm-stage">ĐÃ CHO PHÉP NÂNG CẤP DỮ LIỆU THỬ</span>
+   <h3>Khởi tạo quan hệ gia phả v2</h3>
+   <p>Dữ liệu hiện tại được xác nhận là dữ liệu chạy thử. Khi nâng cấp, hệ thống lưu điểm khôi phục nội dung cũ trước khi tạo các bảng quan hệ mới. Hồ sơ, tài khoản và phiên đăng nhập không bị xóa.</p>
+   <p>Đây là bản sao dự phòng trong D1, <strong>chưa thay thế bản sao độc lập ngoài Cloudflare.</strong></p>
+  </div>
+  {error&&<p className="sc-error" role="alert">{error}</p>}
+  {!preview?<p role="status">Đang kiểm tra dữ liệu thử và khả năng sao lưu…</p>:
+   <><p>{preview.peopleCount} hồ sơ · {preview.summary.partnerships} cặp phối ngẫu · {preview.summary.parentSets} nhóm cha/mẹ dự kiến nhập · {preview.summary.reviewWarnings} cảnh báo cần xác minh.</p>
+    <form className="rm-review" onSubmit={upgrade}><fieldset disabled={busy}>
+     <p>Liên kết được nhập vào trạng thái <strong>Chờ xác minh</strong>. Hệ thống không tự xác định cha mẹ ruột/nuôi và không xóa hồ sơ cũ.</p>
+     <label>Mật khẩu quản trị<input type="password" autoComplete="current-password" value={password} required maxLength={200} onChange={e=>setPassword(e.target.value)}/></label>
+     <label>Gõ NANG CAP DU LIEU THU để xác nhận<input required autoComplete="off" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>
+     <button className="button primary" disabled={!password||confirmation!=='NANG CAP DU LIEU THU'||busy} type="submit">Tạo bản khôi phục và nâng cấp D1 chạy thử</button>
+    </fieldset></form>
+   </>}
+ </section>;
+}
+export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false,onUpgraded}){
  const [state,setState]=useState(null),[preview,setPreview]=useState(null),[page,setPage]=useState(1);
  const [form,setForm]=useState(empty),[busy,setBusy]=useState(false),[review,setReview]=useState(null);
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[tick,setTick]=useState(0);
@@ -106,7 +147,7 @@ export function RelationshipManager({people=[],ready,onOpenPerson}){
    if(form.type==='parent_set'&&(form.childId===form.parentA||form.childId===form.parentB||form.parentA===form.parentB&&!!form.parentB))
     throw Error('Không thể khai báo chính mình hoặc hai cha/mẹ trùng nhau.');
    await post('',form);
-   setNotice('Đã ghi đề xuất trên staging, chờ người quản trị xác minh nguồn. Dữ liệu chính thức không thay đổi.');
+   setNotice(demoMode?'Đã ghi đề xuất trên dữ liệu chạy thử, chờ xác minh nguồn.':'Đã ghi đề xuất trên staging, chờ xác minh nguồn.');
    setForm(empty);setTick(n=>n+1);
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
@@ -115,16 +156,17 @@ export function RelationshipManager({people=[],ready,onOpenPerson}){
   setBusy(true);setError('');setNotice('');
   try{
    await post('/review',review);
-   setNotice('Đã ghi kết quả xét duyệt và nhật ký trên staging.');
+   setNotice(demoMode?'Đã ghi kết quả xét duyệt trên dữ liệu chạy thử.':'Đã ghi kết quả xét duyệt và nhật ký trên staging.');
    setReview(null);setTick(n=>n+1);
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
  const all=useMemo(()=>[...(state?.partnerships||[]),...(state?.parentSets||[])], [state]);
+ if(!ready&&demoMode)return <DemoUpgrade onUpgraded={onUpgraded}/>;
  if(!ready)return <section className="rm-center"><h3>Quản lý quan hệ v2</h3>
   <p role="status" className="sc-warning">Môi trường staging chưa có đầy đủ bảng quan hệ và bộ kiểm tra sao lưu. Chức năng ghi đang khóa, không có thao tác nào trên dữ liệu chính thức.</p></section>;
  return <section className="rm-center" aria-label="Quản lý quan hệ v2 trên staging">
-  <div className="rm-intro"><span className="rm-stage">CHỈ DÀNH CHO STAGING</span>
-   <h3>Quan hệ gia phả thế hệ mới</h3><p className="rm-muted">Quản lý nhiều phối ngẫu, con chung/con riêng và cha mẹ ruột, nuôi, giám hộ. Chỉ lưu đề xuất trong D1 thử nghiệm; không thay đổi hồ sơ và phả đồ chính thức.</p></div>
+  <div className="rm-intro"><span className="rm-stage">{demoMode?"DỮ LIỆU CHẠY THỬ ĐƯỢC PHÉP CẬP NHẬT":"CHỈ DÀNH CHO STAGING"}</span>
+   <h3>Quan hệ gia phả thế hệ mới</h3><p className="rm-muted">Quản lý nhiều phối ngẫu, con chung/con riêng và cha mẹ ruột, nuôi, giám hộ. Chỉ lưu đề xuất vào bảng quan hệ v2; không xóa hồ sơ cũ hoặc cập nhật dữ liệu cha/mẹ chưa xác minh.</p></div>
   {error&&<p role="alert" className="sc-error">{error}</p>}{notice&&<p role="status" className="sc-success">{notice}</p>}
   {state&&<><dl className="rm-metrics">
    <div><dt>Cặp phối ngẫu</dt><dd>{state.summary.partnerships}</dd></div>
@@ -153,7 +195,7 @@ export function RelationshipManager({people=[],ready,onOpenPerson}){
      <label>Thời điểm bắt đầu (nếu biết)<input maxLength={120} value={form.began} onChange={e=>set('began',e.target.value)}/></label>
      <label>Thời điểm kết thúc (nếu biết)<input maxLength={120} value={form.ended} onChange={e=>set('ended',e.target.value)}/></label>
     </div>
-    <button className="button primary" type="submit">Lưu đề xuất trên staging</button>
+    <button className="button primary" type="submit">Lưu đề xuất quan hệ</button>
    </fieldset></form>
   </section>
   <Graph people={people} onOpen={openPerson} tick={tick}/>
@@ -180,13 +222,13 @@ export function RelationshipManager({people=[],ready,onOpenPerson}){
      </select></label>
     <label>Nguồn căn cứ cho quyết định<textarea rows={3} maxLength={1500} required value={review.reviewSource}
       onChange={e=>setReview(v=>({...v,reviewSource:e.target.value}))}/></label>
-    <div className="sc-actions"><button className="button primary" type="submit" disabled={busy}>Ghi quyết định trên staging</button>
+    <div className="sc-actions"><button className="button primary" type="submit" disabled={busy}>Ghi quyết định</button>
       <button className="button subtle" type="button" disabled={busy} onClick={()=>setReview(null)}>Hủy</button></div>
    </form>}
   </section>
   <section className="rm-section"><h3>Đối chiếu dữ liệu cũ (chỉ đọc)</h3>
    {preview?<p>Đang có {preview.summary.partnerships} cặp phối ngẫu và {preview.summary.parentSets} nhóm cha/mẹ hợp lệ có thể đưa sang trạng thái đề xuất. {preview.summary.reviewWarnings} cảnh báo cần đối chiếu. Không tự suy diễn cha mẹ ruột, nuôi hoặc giám hộ.</p>:<p>Chưa lấy được báo cáo dữ liệu cũ.</p>}
-   <p className="rm-muted">Việc chuyển hàng loạt phải đi qua quy trình sao lưu và đối chiếu D1 staging riêng; màn hình này không tự chạy migration.</p>
+   <p className="rm-muted">Việc chuyển hàng loạt phải đi qua quy trình sao lưu và đối chiếu D1 staging riêng; sau khi được xác nhận, dữ liệu thử có thể được nhập vào v2 từ bản sao phục hồi.</p>
   </section>
   </>}
  </section>;
