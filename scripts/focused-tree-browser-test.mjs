@@ -82,6 +82,19 @@ try{
       for(const person of family.people.filter(p=>!String(p.death||'').trim()))
         assert.ok(!gedcom.includes('1 NAME '+person.name),'living/unknown person leaked into GEDCOM: '+person.id);
       report.push({browser:name,width,gedcom:'deceased-only'});
+      const bookDownload=page.waitForEvent('download');
+      await page.getByRole('button',{name:/Tải sách gia phả/}).click();
+      const bookFile=await bookDownload;
+      assert.match(bookFile.suggestedFilename(),/sach-gia-pha-.*-rieng-tu\.html$/);
+      const bookHtml=readFileSync(await bookFile.path(),'utf8');
+      assert.ok(bookHtml.startsWith('<!doctype html><html lang="vi">'));
+      assert.ok(bookHtml.includes('@page{size:A4'));
+      assert.ok(bookHtml.includes('Mục lục'));
+      assert.equal(bookHtml.includes('<script'),false);
+      for(const person of family.people.filter(p=>!String(p.death||'').trim()))
+        assert.ok(!bookHtml.includes('<h3>'+person.name+'</h3>'),
+          'living/unknown person leaked into printable book: '+person.id);
+      report.push({browser:name,width,book:'A4 deceased-only offline HTML'});
     }
     const target=family.people[1];
     await page.getByRole('combobox',{name:'Thành viên trung tâm'}).selectOption(target.id);

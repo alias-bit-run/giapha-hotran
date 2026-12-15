@@ -5,6 +5,7 @@ on:
     paths:
       - 'apps/web/src/family-focus*'
       - 'apps/web/src/family-network*'
+      - 'apps/web/src/family-book*'
       - 'apps/web/src/WholeFamilyNetwork.jsx'
       - 'apps/web/src/whole-family-network.css'
       - 'apps/web/src/FocusedFamilyTree.jsx'
@@ -21,6 +22,7 @@ on:
     paths:
       - 'apps/web/src/family-focus*'
       - 'apps/web/src/family-network*'
+      - 'apps/web/src/family-book*'
       - 'apps/web/src/WholeFamilyNetwork.jsx'
       - 'apps/web/src/whole-family-network.css'
       - 'apps/web/src/FocusedFamilyTree.jsx'
@@ -52,6 +54,7 @@ jobs:
         run: |
           node --test apps/web/src/family-focus.test.mjs
           node --test apps/web/src/family-network.test.mjs
+          node --test apps/web/src/family-book.test.mjs
           node --test cloudflare/experimental/relationships-v2-view.test.mjs
       - name: Test member permissions, archived people and regression
         run: |
