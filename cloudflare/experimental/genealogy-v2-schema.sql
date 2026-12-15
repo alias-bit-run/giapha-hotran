@@ -66,6 +66,7 @@ CREATE INDEX IF NOT EXISTS genealogy_v2_changes_entity
 -- create false "created" events for rows already present.
 CREATE TRIGGER IF NOT EXISTS genealogy_v2_audit_partnership_insert
 AFTER INSERT ON genealogy_v2_partnerships
+WHEN COALESCE((SELECT mode FROM safety_context WHERE id=1),'')<>'restore'
 BEGIN
   INSERT INTO genealogy_v2_change_log(id,entity_kind,entity_id,action,actor_id,created_at,before_json,after_json)
   VALUES(lower(hex(randomblob(16))),'partnership',NEW.id,'propose',NEW.created_by,
@@ -76,6 +77,7 @@ BEGIN
 END;
 CREATE TRIGGER IF NOT EXISTS genealogy_v2_audit_parent_set_insert
 AFTER INSERT ON genealogy_v2_parent_sets
+WHEN COALESCE((SELECT mode FROM safety_context WHERE id=1),'')<>'restore'
 BEGIN
   INSERT INTO genealogy_v2_change_log(id,entity_kind,entity_id,action,actor_id,created_at,before_json,after_json)
   VALUES(lower(hex(randomblob(16))),'parent_set',NEW.id,'propose',NEW.created_by,
