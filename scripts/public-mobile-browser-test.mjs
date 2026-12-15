@@ -87,6 +87,9 @@ try{
      }
     }
     await page.setViewportSize({width:390,height:844});await open(page,preview,22);
+    assert.match(await page.locator('.public-hero-home h1').innerText(),/Một cội nguồn,[\\s\\S]*muôn thế hệ/,'Heritage hero title must be visible');
+    assert.equal(await page.locator('.public-explore-card').count(),6,'Six public discovery shortcuts must be present');
+    assert.equal(await page.locator('.public-brand-mark img').getAttribute('src'),'/icons/family-app-icon.svg','Only the original site emblem should be used');
     await page.locator('.public-nav .display-options > summary').click();await page.locator('.public-nav .display-options-panel').waitFor();
     const slider=page.getByRole('slider',{name:'Cỡ chữ',exact:true});const bounds=await slider.boundingBox();
     assert.ok(bounds&&bounds.width>=30,'Mobile reading slider should be visible inside settings');
@@ -98,6 +101,9 @@ try{
     const panel=await page.locator('.public-nav .display-options-panel').boundingBox();assert.ok(panel.x>=0&&panel.x+panel.width<=390&&panel.y+panel.height<=845,'Settings popup clipped');
     await page.getByLabel('Tương phản cao',{exact:true}).check();await tick(page);const contrast=await geometry(page);assert.ok(contrast.opaque&&contrast.contrast>=4.5);
     await page.keyboard.press('Escape');assert.equal(await page.locator('.public-nav .display-options').evaluate(e=>e.open),false);
+    await page.locator('.public-explore-card').filter({hasText:'Cội nguồn'}).click();
+    await page.locator('.public-story-section h1').filter({hasText:'Về dòng họ'}).waitFor();
+    await page.locator('.public-brand').click();await page.locator('.public-explore-card').first().waitFor();
     await page.locator('.public-join-banner > .button').click();await page.locator('.public-form-section h1').filter({hasText:'Yêu cầu gia nhập'}).waitFor();
     if(preview){await page.locator('.public-nav .public-return').click();await page.locator('.topbar').waitFor();}
     checks.push({engine,preview,actions:'drag, step, settings, contrast, Escape, join routing and preview return passed'});
