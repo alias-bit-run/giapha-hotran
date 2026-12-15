@@ -161,6 +161,12 @@ try{
       await page.screenshot({path:evidence+'/duplicate-review-'+name+'.png',
        fullPage:true,animations:'disabled'});
       report.push({browser:name,duplicateReview:true,duplicateOverflow});
+      await page.getByRole('button',{name:'Phân quyền chi họ'}).click();
+      await page.getByRole('heading',{name:'Ủy quyền cập nhật theo chi họ'}).waitFor();
+      await page.getByText(/chưa phải phân quyền bảo mật xem dữ liệu/).waitFor();
+      const branchWidth=await page.locator('.branch-admin').evaluate(el=>({inner:el.clientWidth,scroll:el.scrollWidth}));
+      assert.ok(branchWidth.scroll<=branchWidth.inner+3,'branch grant center overflows: '+JSON.stringify(branchWidth));
+      report.push({browser:name,branchGrants:true,branchWidth});
     }
     await context.close();
    }

@@ -19,6 +19,7 @@ export const columns = Object.fromEntries(Object.entries({
  contact_meta:'message_id phone category status note version updated_at', contact_files:'id message_id name mime size data sha256', contact_directory:'id name email phone address hours version',
  users:'id name email password_hash role status created_at must_change_password last_login_at', membership_requests:'id name email password_hash reason status created_at',
  auth_identities:'id provider subject user_id created_at', auth_membership_links:'id provider subject request_id created_at',
+ safety_branch_editors:'id user_id branch granted_by created_at',
  activity_logs:'seq id actor action created_at',
  safety_trash:'person_id deleted_at actor_id actor_name reason',
  safety_person_history:'id person_id actor_id actor_name action before_json after_json created_at',
@@ -30,7 +31,7 @@ export const columns = Object.fromEntries(Object.entries({
 export const V2_CONTENT = Object.freeze(['genealogy_v2_partnerships','genealogy_v2_parent_sets']);
 export const V2_TABLES = Object.freeze([...V2_CONTENT,'genealogy_v2_change_log']);
 export const CONTENT = ['family_settings','people','events','posts','albums','album_media','media_payload','discussions','discussion_replies','contributions','public_messages','contact_meta','contact_files','contact_directory','safety_trash',...V2_CONTENT];
-export const PRESERVED = ['auth_identities','auth_membership_links','users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events','genealogy_v2_change_log'];
+export const PRESERVED = ['safety_branch_editors','auth_identities','auth_membership_links','users','membership_requests','sessions','rate_limits','activity_logs','safety_person_history','safety_events','genealogy_v2_change_log'];
 const INTERNAL = new Set(['auth_flows','auth_join_grants','sessions','rate_limits','contact_revision','contact_restore_points','safety_control','safety_context','safety_guards','safety_person_versions','safety_restore_points','safety_restore_chunks','d1_migrations']);
 const numeric = new Set('seq generation lunar reminder is_public lunar_leap count size read version revision must_change_password'.split(' '));
 export const q = s => '"' + s.replaceAll('"','""') + '"';
