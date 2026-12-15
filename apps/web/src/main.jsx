@@ -16,6 +16,7 @@ import { FocusedFamilyTree } from "./FocusedFamilyTree.jsx";
 import { WholeFamilyNetwork } from "./WholeFamilyNetwork.jsx";
 import { ProfileFamilyRelations } from "./ProfileFamilyRelations.jsx";
 import { buildGedcom } from "./gedcom-export.mjs";
+import { buildFamilyBook } from "./family-book.mjs";
 const foldSearch = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 import { Icon } from "./HeritageIcon.jsx";
 import { DisplayProvider, DisplaySettings } from "./DisplaySettings.jsx";
@@ -441,6 +442,31 @@ function App() {
       setNotice('Đã xuất GEDCOM: '+result.summary.individuals+' người, '+result.summary.families+
         ' nhóm gia đình. '+result.summary.omittedPrivacy+' hồ sơ được ẩn theo quyền riêng tư.');
     }catch(e){setError('Không thể xuất GEDCOM: '+e.message);}
+  }
+
+  async function exportBookSafely({includeLiving=false,includeBiography=false}={}){
+    if(auth.user?.role!=='admin'){setError('Chỉ quản trị viên được xuất sách gia phả.');return;}
+    if(includeLiving&&!window.confirm(
+      'Bản sách sẽ bao gồm tên và quan hệ của người còn sống hoặc chưa rõ tình trạng. '+
+      'Chỉ lưu trữ trên thiết bị tin cậy, không đăng công khai. Bạn xác nhận?'
+    ))return;
+    if(includeBiography&&!window.confirm(
+      'Tiểu sử có thể nhắc tới thông tin riêng tư của người khác. '+
+      'Bạn đã kiểm tra nội dung và thực sự muốn đưa tiểu sử vào bản sách?'
+    ))return;
+    try{
+      const response=await fetch('/api/family/relationships',{credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)throw Error('Không xác minh được quyền truy cập quan hệ gia phả.');
+      const relations=await response.json();
+      const result=buildFamilyBook(family?.people||[],relations,
+        {familyName:family?.name,includeLiving,includeBiography});
+      const file='sach-gia-pha-'+new Date().toISOString().slice(0,10)+
+        (includeLiving?'-day-du':'-rieng-tu')+'.html';
+      downloadBlob(new Blob([result.html],{type:'text/html;charset=utf-8'}),file);
+      setNotice('Đã tạo sách gia phả: '+result.summary.people+' người, '+
+        result.summary.generations+' thế hệ. '+result.summary.omittedPrivacy+
+        ' hồ sơ được ẩn; mở tệp HTML và chọn In để lưu PDF.');
+    }catch(e){setError('Không xuất được sách gia phả: '+e.message);}
   }
 
   async function refreshFamilySafely() {
@@ -895,7 +921,7 @@ function App() {
             </div>
             {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
-            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} canManage={isAdmin} />}
+            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
             {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
             {active === "import" && isAdmin && <ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} />}
@@ -1080,7 +1106,7 @@ function TreeBranch({ branch, collapsed, setCollapsed, onSelect, hideSpouses }) 
   </li>;
 }
 
-function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, networkViewportRef, onSelect, onExport, onGedcom, canManage=false }) {
+function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, networkViewportRef, onSelect, onExport, onGedcom, onBook, canManage=false }) {
   const generations = [...new Set(people.map((person) => person.generation))].sort((a, b) => a - b);
   const view=treeView, setView=setTreeView;
   const [search, setSearch] = useState("");
@@ -1088,6 +1114,7 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
   const [maxGeneration, setMaxGeneration] = useState("all");
   const [hideSpouses, setHideSpouses] = useState(false);
   const [gedcomIncludeLiving, setGedcomIncludeLiving] = useState(false);
+  const [bookIncludeBiography, setBookIncludeBiography] = useState(false);
   const [showConnectors, setShowConnectors] = useState(true);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const panStart = useRef(null);
@@ -1180,6 +1207,8 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
           {canManage&&<div className="gedcom-actions">
             <label><input type="checkbox" checked={gedcomIncludeLiving} onChange={event=>setGedcomIncludeLiving(event.target.checked)}/> Bao gồm người còn sống/chưa rõ (cần xác nhận)</label>
             <button className="button subtle" type="button" onClick={()=>onGedcom({includeLiving:gedcomIncludeLiving})}>⇩ Xuất GEDCOM</button>
+            <label><input type="checkbox" checked={bookIncludeBiography} onChange={event=>setBookIncludeBiography(event.target.checked)}/> Bao gồm tiểu sử (cần kiểm tra riêng tư)</label>
+            <button className="button subtle" type="button" onClick={()=>onBook({includeLiving:gedcomIncludeLiving,includeBiography:bookIncludeBiography})}>⇩ Tải sách gia phả</button>
           </div>}
         </div>
       </div>
