@@ -47,6 +47,7 @@ import { SocialRegistration, SocialAuthButtons, SocialReturnNotice, socialInitia
 // Design direction A: Di san Viet. Last import intentionally wins over legacy public/profile styles.
 import "./di-san-viet.css";
 import "./family-layout.css";
+import "./tree-mobile.css";
 
 const navigation = [
   { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
@@ -902,6 +903,7 @@ function App() {
         <input ref={fileInput} className="file-input" type="file" accept=".csv,text/csv" onChange={handleImport} />
         <header className="topbar">
           <button className="nav-size" aria-pressed={narrow} title={narrow?"Mở rộng menu":"Thu gọn menu"} aria-label={narrow?"Mở rộng menu":"Thu gọn menu"} onClick={()=>setNarrow(!narrow)}><Icon small>menu</Icon></button>
+          {active==="tree"&&<div className="tm-title"><h1>Phả đồ</h1><small>{family.people.length} người · {new Set(family.people.map(p=>p.generation)).size} đời</small></div>}
           <RosterSearch people={family.people} onSelect={openPersonProfile}/>
           <div className="breadcrumb"><span>Không gian dòng họ</span><b>/</b><strong>{currentPageTitle}</strong></div>
           <div className="topbar-actions"><DisplaySettings />
@@ -938,7 +940,7 @@ function App() {
             </div>
             {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
-            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
+            {active === "tree" && <TreePage onAdd={()=>setModal({type:"person"})} people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
             {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "members" && !isAdmin && <BranchMemberPanel people={family.people} onChanged={refreshFamilySafely} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
@@ -1126,15 +1128,23 @@ function TreeBranch({ branch, collapsed, setCollapsed, onSelect, hideSpouses }) 
   </li>;
 }
 
-function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, networkViewportRef, onSelect, onExport, onGedcom, onBook, canManage=false }) {
+function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, networkViewportRef, onSelect, onExport, onGedcom, onBook, canManage=false }) {
   const generations = [...new Set(people.map((person) => person.generation))].sort((a, b) => a - b);
   const view=treeView, setView=setTreeView;
   const [wide,setWide]=useState(false);
   const [filtersOpen,toggleFilters]=useState(false);
   const wideButton=useRef(null);
+  const sheet=useRef(null);
+  const [mobile,setMobile]=useState(()=>window.matchMedia("(max-width:800px), (max-width:1024px) and (max-height:540px)").matches);
+  useEffect(()=>{
+    const mq=window.matchMedia("(max-width:800px), (max-width:1024px) and (max-height:540px)");
+    const resize=()=>{sheet.current?.close();setMobile(mq.matches)};
+    mq.addEventListener("change",resize);
+    return ()=>mq.removeEventListener("change",resize);
+  },[]);
   useEffect(()=>{
     if(!wide)return;
-    const key=e=>{if(e.key==="Escape")setWide(false)};
+    const key=e=>{if(e.key==="Escape"&&!sheet.current?.open)setWide(false)};
     const old=document.body.style.overflow;
     document.body.style.overflow="hidden";
     document.addEventListener("keydown",key);
@@ -1150,9 +1160,17 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const panStart = useRef(null);
   const canvasRef = useRef(null);
+  const [searchCollapsed,setSearchCollapsed]=useState({});
   const normalizedSearch = foldSearch(search);
   const branches = useMemo(() => buildFamilyTree(people), [people]);
   const branchIds = useMemo(() => getTreeBranchIds(branches), [branches]);
+  useEffect(()=>{
+    if(mobile&&canvasRef.current){
+      setSearchCollapsed({});
+      viewportRef.current={left:0,top:0};
+      canvasRef.current.scrollTo(0,0);
+    }
+  },[normalizedSearch,generationFilter,maxGeneration]);
   const visibleBranches = useMemo(() => {
     function prune(branch) {
       if (maxGeneration !== "all" && branch.generation > Number(maxGeneration)) return null;
@@ -1196,7 +1214,7 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [collapsed, view, zoom]);
+  }, [collapsed, view, zoom, visibleBranches, wide, mobile]);
 
   useEffect(() => {
     const labels = canvasRef.current?.querySelectorAll(".tree-generation");
@@ -1226,8 +1244,62 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
     setZoom((current) => Math.min(150, Math.max(50, current + (event.deltaY < 0 ? 10 : -10))));
   }
 
+  const simpleView=view!=="network"&&view!=="focus";
+  const filtered=simpleView&&(generationFilter!=="all"||maxGeneration!=="all"||!!search);
+  const fields=<><label className="tree-select">Đời<select aria-label="Tìm theo đời" value={generationFilter} onChange={(event) => setGenerationFilter(event.target.value)}><option value="all">Tất cả</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label>
+        <label className="tree-select">Hiển thị đến<select aria-label="Độ sâu hiển thị" value={maxGeneration} onChange={(event) => setMaxGeneration(event.target.value)}><option value="all">Tất cả thế hệ</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label></>;
+  const branchTools=<><div className="tree-preferences">
+            <label><input type="checkbox" checked={hideSpouses} onChange={(event) => setHideSpouses(event.target.checked)} /> Ẩn hôn phối</label>
+            <label><input type="checkbox" checked={showConnectors} onChange={(event) => setShowConnectors(event.target.checked)} /> Hiện đường nối</label>
+          </div>
+          <div className="tree-branch-actions"><button className="button subtle" onClick={() => (mobile&&normalizedSearch?setSearchCollapsed:setCollapsed)(Object.fromEntries(branchIds.map((id) => [id, true])))}>Thu gọn tất cả</button><button className="button subtle" onClick={() => (mobile&&normalizedSearch?setSearchCollapsed:setCollapsed)({})}>Mở tất cả nhánh</button></div></>;
+  const exportsPanel=<div className="tree-actions"><button className="button subtle" onClick={onExport}>⇩ Xuất Excel</button><button className="button subtle" onClick={() => window.print()}>▣ In phả đồ</button>
+          {canManage&&<div className="gedcom-actions">
+            <label><input type="checkbox" checked={gedcomIncludeLiving} onChange={event=>setGedcomIncludeLiving(event.target.checked)}/> Bao gồm người còn sống/chưa rõ (cần xác nhận)</label>
+            <button className="button subtle" type="button" onClick={()=>onGedcom({includeLiving:gedcomIncludeLiving})}>⇩ Xuất GEDCOM</button>
+            <label><input type="checkbox" checked={bookIncludeBiography} onChange={event=>setBookIncludeBiography(event.target.checked)}/> Bao gồm tiểu sử (cần kiểm tra riêng tư)</label>
+            <button className="button subtle" type="button" onClick={()=>onBook({includeLiving:gedcomIncludeLiving,includeBiography:bookIncludeBiography})}>⇩ Tải sách gia phả</button>
+          </div>}
+        </div>;
+  const zoomTools=<div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>＋</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); viewportRef.current={left:0,top:0}; if(canvasRef.current){canvasRef.current.scrollLeft=0;canvasRef.current.scrollTop=0;} }}>Đặt lại</button></div>;
   return (
     <section className="card tree-card" data-wide={wide} data-options={filtersOpen} data-mode={view}>
+      {mobile ? <div className="tm-controls">
+        <div className="tm-bar">
+          {!wide&&<select aria-label="Kiểu hiển thị" value={view} onChange={e=>setView(e.target.value)}>
+            <option value="lineage">Theo dòng dõi</option><option value="focus">Quanh một người</option>
+            <option value="network">Toàn họ</option><option value="generation">Theo thế hệ</option>
+            <option value="list">Danh sách</option>
+          </select>}
+          {wide&&<strong>Phả đồ</strong>}
+          {!wide&&<button className="tm-tools" aria-haspopup="dialog" onClick={()=>sheet.current.showModal()}>
+            <Icon small>settings</Icon>Công cụ{filtered?" •":""}
+          </button>}
+          <button ref={wideButton} aria-label={wide?"Thoát toàn màn hình":"Toàn màn hình"} aria-pressed={wide} onClick={()=>setWide(!wide)}>
+            {wide?"Thoát":<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>}
+          </button>
+        </div>
+        {simpleView&&!wide&&<div className="tm-find">
+          <label><Icon small>search</Icon><input type="search" aria-label="Tìm thành viên trong phả đồ" placeholder="Tìm theo tên" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+          {view==="lineage"&&<div className="tm-zoom">
+            <button aria-label="Thu nhỏ phả đồ" disabled={zoom<=50} onClick={()=>setZoom(z=>Math.max(50,z-10))}>−</button>
+            <button aria-label="Đặt lại thu phóng" onClick={()=>setZoom(100)}>{zoom}%</button>
+            <button aria-label="Phóng to phả đồ" disabled={zoom>=150} onClick={()=>setZoom(z=>Math.min(150,z+10))}>+</button>
+          </div>}
+        </div>}
+        {wide&&view==="lineage"&&<div className="tm-wide">{zoomTools}</div>}
+        <dialog ref={sheet} className="tm-sheet" aria-labelledby="tm-heading" onClick={e=>{if(e.target===sheet.current)sheet.current.close()}}>
+          <div>
+            <header><h2 id="tm-heading">Công cụ phả đồ</h2><button onClick={()=>sheet.current.close()}>Xong</button></header>
+            {canManage&&<button className="button primary" onClick={()=>{sheet.current.close();onAdd()}}>＋ Thêm thành viên</button>}
+            {simpleView&&<section><h3>Bộ lọc</h3><div className="tm-fields">{fields}</div>
+              {filtered&&<button onClick={()=>{setGenerationFilter("all");setMaxGeneration("all");setSearch("")}}>Xóa bộ lọc</button>}
+            </section>}
+            {view==="lineage"&&<section><h3>Nhánh gia đình</h3>{branchTools}</section>}
+            <details><summary>In và xuất</summary>{exportsPanel}</details>
+          </div>
+        </dialog>
+      </div> : <>
       <div className="tree-topline">
         <div className="tree-summary" aria-label="Thống kê thành viên">
           <span><i className="legend-dot living" /> Còn sống / chưa rõ</span>
@@ -1237,19 +1309,11 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
         {view!=="focus"&&view!=="network"&&<button className="tree-options" aria-expanded={filtersOpen} onClick={()=>toggleFilters(!filtersOpen)}>{filtersOpen?"Đóng lọc":"Bộ lọc"}</button>}
         <button className="tree-expand" ref={wideButton} aria-pressed={wide} onClick={()=>setWide(!wide)}>{wide?"Thoát":"Toàn màn hình"}</button>
         <details className="export-box"><summary>In và xuất</summary>
-        <div className="tree-actions"><button className="button subtle" onClick={onExport}>⇩ Xuất Excel</button><button className="button subtle" onClick={() => window.print()}>▣ In phả đồ</button>
-          {canManage&&<div className="gedcom-actions">
-            <label><input type="checkbox" checked={gedcomIncludeLiving} onChange={event=>setGedcomIncludeLiving(event.target.checked)}/> Bao gồm người còn sống/chưa rõ (cần xác nhận)</label>
-            <button className="button subtle" type="button" onClick={()=>onGedcom({includeLiving:gedcomIncludeLiving})}>⇩ Xuất GEDCOM</button>
-            <label><input type="checkbox" checked={bookIncludeBiography} onChange={event=>setBookIncludeBiography(event.target.checked)}/> Bao gồm tiểu sử (cần kiểm tra riêng tư)</label>
-            <button className="button subtle" type="button" onClick={()=>onBook({includeLiving:gedcomIncludeLiving,includeBiography:bookIncludeBiography})}>⇩ Tải sách gia phả</button>
-          </div>}
-        </div></details>
+        {exportsPanel}</details>
       </div>
       <div className="tree-filters">
         {view !== "focus" && view !== "network" && <><label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
-        <label className="tree-select">Đời<select aria-label="Tìm theo đời" value={generationFilter} onChange={(event) => setGenerationFilter(event.target.value)}><option value="all">Tất cả</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label>
-        <label className="tree-select">Hiển thị đến<select aria-label="Độ sâu hiển thị" value={maxGeneration} onChange={(event) => setMaxGeneration(event.target.value)}><option value="all">Tất cả thế hệ</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label></>}
+        {fields}</>}
         <div className="tree-view-switch" role="group" aria-label="Kiểu hiển thị">
           <button type="button" className={view === "network" ? "selected" : ""} aria-pressed={view === "network"} onClick={() => setView("network")}>Toàn họ (v2)</button>
           <button type="button" className={view === "focus" ? "selected" : ""} aria-pressed={view === "focus"} onClick={() => setView("focus")}>Quanh một người</button>
@@ -1258,18 +1322,12 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, se
           <button type="button" className={view === "list" ? "selected" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>Danh sách</button>
         </div>
       </div>
+      </>}
       {view === "network" ? <WholeFamilyNetwork people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect} viewportRef={networkViewportRef}/> : view === "lineage" ? <>
-        <div className="tree-toolbar">
-          <div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>＋</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); viewportRef.current={left:0,top:0}; if(canvasRef.current){canvasRef.current.scrollLeft=0;canvasRef.current.scrollTop=0;} }}>Đặt lại</button></div>
-          <div className="tree-preferences">
-            <label><input type="checkbox" checked={hideSpouses} onChange={(event) => setHideSpouses(event.target.checked)} /> Ẩn hôn phối</label>
-            <label><input type="checkbox" checked={showConnectors} onChange={(event) => setShowConnectors(event.target.checked)} /> Hiện đường nối</label>
-          </div>
-          <div className="tree-branch-actions"><button className="button subtle" onClick={() => setCollapsed(Object.fromEntries(branchIds.map((id) => [id, true])))}>Thu gọn tất cả</button><button className="button subtle" onClick={() => setCollapsed({})}>Mở tất cả nhánh</button></div>
-        </div>
+        {!mobile&&<div className="tree-toolbar">{zoomTools}{branchTools}</div>}
         <div ref={canvasRef} className={`tree-canvas ${showConnectors ? "" : "no-connectors"}`} role="region" aria-label="Phả đồ tương tác" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onScroll={event=>{viewportRef.current={left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};}}>
           <div className="tree-inner" style={{ zoom: zoom / 100 }}>
-            {visibleBranches.length ? <ul className="genealogy-tree">{visibleBranches.map((branch) => <TreeBranch key={branch.id} branch={branch} collapsed={collapsed} setCollapsed={setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
+            {visibleBranches.length ? <ul className="genealogy-tree">{visibleBranches.map((branch) => <TreeBranch key={branch.id} branch={branch} collapsed={mobile&&normalizedSearch?searchCollapsed:collapsed} setCollapsed={mobile&&normalizedSearch?setSearchCollapsed:setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
           </div>
         </div>
       </> : view === "focus" ? <FocusedFamilyTree people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect}/> : view === "generation" ? <div className="generation-columns" aria-label="Thành viên theo thế hệ">
