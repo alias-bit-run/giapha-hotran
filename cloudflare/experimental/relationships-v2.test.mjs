@@ -168,10 +168,10 @@ test('real demo D1 fixture transfers without touching any existing people rows',
  f.close();
 });
 
-test('current full backup fails closed if v2 tables exist, so schema must NOT reach production',async()=>{
+test('minimal staging fixture cannot masquerade as a complete site backup',async()=>{
  const f=fixture();put(f,'a');put(f,'b');
  await proposeV2(f.db,{type:'partnership',personA:'a',personB:'b',source:'Synthetic test proof'},actor);
- await assert.rejects(()=>siteSnapshot(f.db,{origin:'https://staging.invalid'}),/bảng dữ liệu chưa được hỗ trợ/);
+ await assert.rejects(()=>siteSnapshot(f.db,{origin:'https://staging.invalid'}),/Cấu trúc bảng people/);
  assert.equal(f.count('genealogy_v2_partnerships'),1);
  assert.equal(f.count('genealogy_v2_change_log'),1);
  f.close();
