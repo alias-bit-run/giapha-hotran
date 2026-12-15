@@ -54,11 +54,11 @@ export function SocialAuthButtons({intent='join',preview=false}) {
   }
   return <div className="social-auth">
     <div className="social-providers">{['google','apple'].map(provider=><div className="social-provider" key={provider}>
-      <button type="button" className={'social-button social-'+provider} disabled={preview||!!busy||!config?.[provider]?.enabled} onClick={()=>start(provider)}>
-        <ProviderLogo provider={provider}/><span>{busy===provider?'Đang chuyển đến ': 'Tiếp tục với '}{provider==='google'?'Google':'Apple'}</span>
-      </button><small>{preview?'Chế độ xem trước':!config?(error?'Không tải được trạng thái':'Đang kiểm tra...'):config[provider]?.enabled?(provider==='google'?'Tài khoản Google / Gmail':'Tài khoản Apple'):'Chưa kích hoạt'}</small>
+      <button type="button" className={'social-button social-'+provider} disabled={preview||!!busy||!config?.[provider]?.enabled} aria-label={(intent==='join'?'Đăng ký':'Đăng nhập')+' với '+(provider==='google'?'Google':'Apple')} aria-describedby={'social-status-'+intent+'-'+provider} onClick={()=>start(provider)}>
+        <ProviderLogo provider={provider}/><span>{busy===provider?'Đang kết nối...':(intent==='join'?'Đăng ký với ':'Đăng nhập với ')+(provider==='google'?'Google':'Apple')}</span>
+      </button><small id={'social-status-'+intent+'-'+provider} role="status">{preview?'Chế độ xem trước':!config?(error?'Không tải được trạng thái':'Đang kiểm tra...'):config[provider]?.enabled?'': 'Chưa kích hoạt'}</small>
     </div>)}</div>
-    {config&&(!config.google?.enabled||!config.apple?.enabled)&&<p className="social-help">Lựa chọn chưa kích hoạt cần Ban quản trị cấu hình. Bạn vẫn có thể dùng email bên dưới.</p>}
+    {config&&!config.google?.enabled&&!config.apple?.enabled&&<p className="social-help social-setup-hint">Google và Apple đang chờ cấu hình. Bạn vẫn có thể đăng ký bằng email bên dưới.</p>}
     {error&&<p className="social-error" role="alert">{error}</p>}
     <p className="social-help">Website chỉ nhận thông tin xác thực, tên và email; không đọc hộp thư Gmail hay iCloud.</p>
     <div className="social-divider"><span>{intent==='join'?'Hoặc đăng ký bằng email':'Hoặc dùng email và mật khẩu'}</span></div>
