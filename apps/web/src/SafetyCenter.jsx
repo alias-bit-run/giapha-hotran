@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { previewLegacyRelationships } from './relationships-preview.mjs';
 import { encryptArchive, decryptArchive, ENCRYPTED_FORMAT } from './backup-crypto.mjs';
 import './safety-center.css';
 const BASE='/api/admin/safety';
@@ -22,7 +23,7 @@ export function SafetyCenter({onFamilyChanged,onOpenPerson,people=[]}){
   {status&&<><div className="sc-summary"><div><strong>{status.activePeople}</strong><span>Hồ sơ hoạt động</span></div><div><strong>{status.archivedPeople}</strong><span>Trong thùng rác</span></div><div><strong>{status.restorePoints.length}</strong><span>Bản dự phòng nội bộ</span></div></div>
    <nav className="sc-tabs" aria-label="Các công cụ an toàn">{[['backup','Sao lưu & phục hồi'],['quality','Cần rà soát'],['trash','Thùng rác'],['history','Lịch sử hồ sơ']].map(([key,label])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
    {tab==='backup'&&<ArchivePanel status={status} onChanged={changed}/>}
-   {tab==='quality'&&<QualityPanel onOpen={open}/>}
+   {tab==='quality'&&<QualityPanel people={people} onOpen={open}/>}
    {tab==='trash'&&<TrashPanel onChanged={changed}/>}
    {tab==='history'&&<HistoryPanel people={people} onChanged={changed} onOpen={open}/>}
   </>}
@@ -61,11 +62,12 @@ function ArchivePanel({status,onChanged}){
   <p className="sc-muted">Giới hạn bản sao trình duyệt: 8 MB dữ liệu gốc. Dữ liệu lớn hơn cần quy trình D1 SQL; hệ thống không xuất một tệp thiếu dữ liệu. Bản dự phòng nội bộ chỉ gồm nội dung, không có tài khoản.</p>
  </div>;
 }
-function QualityPanel({onOpen}){
+function QualityPanel({people,onOpen}){
+ const relationships=useMemo(()=>previewLegacyRelationships(people),[people]);
  const [report,setReport]=useState(null),[error,setError]=useState(''),[filter,setFilter]=useState('all'),[search,setSearch]=useState(''),[tick,setTick]=useState(0);
  useEffect(()=>{const ctrl=new AbortController();api('/quality',{signal:ctrl.signal}).then(setReport).catch(e=>{if(e.name!=='AbortError')setError(e.message);});return()=>ctrl.abort();},[tick]);
  return <div className="sc-panel"><div className="sc-heading"><div><h3>Cần rà soát</h3><p>Chỉ đưa ra gợi ý; không tự gộp hồ sơ, sửa năm hoặc thay đổi cha mẹ.</p></div><button className="button subtle" onClick={()=>setTick(n=>n+1)}>Rà soát lại</button></div><Notices error={error}/>
-  {report?<><p>{report.people} hồ sơ đã kiểm tra · <strong>{report.totals.error} lỗi cấu trúc</strong> · {report.totals.warning} cảnh báo · {report.totals.info} thông tin. Có {report.missingBirth} hồ sơ chưa ghi năm sinh.</p><div className="sc-filters"><label>Mức độ<select aria-label="Mức độ" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tất cả</option><option value="error">Lỗi cấu trúc</option><option value="warning">Cần xác minh</option><option value="info">Thông tin</option></select></label><label>Tìm hồ sơ<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Họ tên hoặc nội dung cảnh báo"/></label></div>
+  {report?<><p>{report.people} hồ sơ đã kiểm tra · <strong>{report.totals.error} lỗi cấu trúc</strong> · {report.totals.warning} cảnh báo · {report.totals.info} thông tin. Có {report.missingBirth} hồ sơ chưa ghi năm sinh.</p><section className="sc-warning" aria-label="Xem trước các quan hệ gia phả"><h4>Quan hệ gia phả — xem trước chỉ đọc</h4><p>Đang ghi nhận {relationships.summary.spousePairs} cặp phối ngẫu và {relationships.summary.parentLinks} liên kết cha/mẹ trong dữ liệu cũ. Tất cả liên kết cha/mẹ chưa được phân loại là ruột, nuôi hay giám hộ. Có {relationships.summary.warnings} cảnh báo cần xác minh; không tự thêm người, sửa quan hệ hoặc thay đổi cơ sở dữ liệu.</p>{relationships.warnings.slice(0,8).map((warning,index)=><div key={warning.code+index} className="sc-review sc-warning"><strong>{warning.message}</strong><div className="sc-actions">{warning.ids.filter(id=>people.some(person=>person.id===id)).map(id=><button key={id} className="button subtle" onClick={()=>onOpen(id)}>Mở hồ sơ {people.find(person=>person.id===id)?.name||id}</button>)}</div></div>)}{relationships.warnings.length>8&&<p>Hiển thị 8 cảnh báo quan hệ đầu tiên; {relationships.warnings.length-8} cảnh báo khác vẫn được giữ trong kết quả rà soát.</p>}</section><div className="sc-filters"><label>Mức độ<select aria-label="Mức độ" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tất cả</option><option value="error">Lỗi cấu trúc</option><option value="warning">Cần xác minh</option><option value="info">Thông tin</option></select></label><label>Tìm hồ sơ<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Họ tên hoặc nội dung cảnh báo"/></label></div>
    {report.issues.filter(x=>(filter==='all'||x.severity===filter)&&[...x.names,x.message].join(' ').toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi'))).map(x=><article className={'sc-review sc-'+x.severity} key={x.key}><strong>{x.names.join(' · ')}</strong><p>{x.message}</p><div className="sc-actions">{x.ids.map((id,i)=><button className="button subtle" key={id} onClick={()=>onOpen(id)}>Mở {x.names[i]}</button>)}</div></article>)}
    {!report.total&&<p className="sc-success">Chưa phát hiện lỗi trong các quy tắc đang kiểm tra. Kết quả này không thay thế việc đối chiếu gia phả gốc.</p>}{report.truncated&&<p>Hiển thị 500 mục đầu. Tổng số vấn đề: {report.total}.</p>}
   </>:!error&&<p role="status">Đang rà soát…</p>}
