@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {planLegacyV2,stageLegacyV2,proposeV2} from './relationships-v2-store.mjs';
+import {siteSnapshot} from '../safety-store.mjs';
 
 const schema=readFileSync(new URL('./genealogy-v2-schema.sql',import.meta.url),'utf8');
 const actor={environment:'isolated-staging',actorId:'ci:isolated-admin'};
@@ -162,5 +163,14 @@ test('real demo D1 fixture transfers without touching any existing people rows',
  const result2=await stageLegacyV2(f.db,people,actor);
  assert.equal(result2.stagedRows,0);
  assert.equal(f.count('genealogy_v2_change_log'),result.stagedRows);
+ f.close();
+});
+
+test('current full backup fails closed if v2 tables exist, so schema must NOT reach production',async()=>{
+ const f=fixture();put(f,'a');put(f,'b');
+ await proposeV2(f.db,{type:'partnership',personA:'a',personB:'b',source:'Synthetic test proof'},actor);
+ await assert.rejects(()=>siteSnapshot(f.db,{origin:'https://staging.invalid'}),/bảng dữ liệu chưa được hỗ trợ/);
+ assert.equal(f.count('genealogy_v2_partnerships'),1);
+ assert.equal(f.count('genealogy_v2_change_log'),1);
  f.close();
 });
