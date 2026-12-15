@@ -128,3 +128,93 @@
   .public-site .public-footer {flex-direction:column;align-items:flex-start;gap:12px;}
   .public-site .public-footer > button {min-height:44px;max-width:100%;text-align:left;white-space:normal;}
 }
+
+/* Mobile public header: one identity row, one action row, then navigation.
+   Controls remain available without consuming an always-visible slider row. */
+.display-settings-gear,.reading-controls .mobile-reading-slider {display:none;}
+@media screen and (max-width:800px) {
+  .public-site .public-nav {position:relative;overflow:visible;gap:10px;padding:12px 14px 14px!important;}
+  .public-site .public-nav > .public-brand {
+    padding:0 52px 0 0!important;width:100%;min-width:0;min-height:44px;
+    text-align:left;justify-content:flex-start;align-items:center;
+  }
+  .public-site .public-nav > .public-brand > span:not(.seal) {min-width:0;}
+  .public-site .public-nav > .public-brand strong {
+    font-size:max(15px,.9rem);line-height:1.3;overflow-wrap:anywhere;
+  }
+  .public-site .public-nav > .public-brand small {font-size:11px;letter-spacing:.025em;line-height:1.35;}
+  .public-site .public-nav > .public-auth-actions {
+    position:static;order:2;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:stretch;gap:8px!important;width:100%;min-width:0;margin:0;
+  }
+  .public-site .public-nav .public-auth-actions > :is(.public-login,.button.primary) {
+    width:100%;max-width:none!important;min-width:0;min-height:46px;
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    padding:10px 8px;box-sizing:border-box;line-height:1.35;
+    font-size:max(14px,.88rem);font-weight:600;text-align:center;
+    white-space:normal;overflow-wrap:anywhere;border-radius:10px;
+  }
+  .public-site .public-nav .public-auth-actions > .public-login {
+    background:#40221f;color:#f8e4be;border:1px solid #b28b55;
+  }
+  .public-site .public-nav .public-auth-actions > .button.primary {
+    background:#dfba75;color:#301910;border:1px solid #e7c98f;
+  }
+  .public-site .public-nav .public-auth-actions > .public-login[aria-current="page"] {outline:2px solid #f0d19c;outline-offset:1px;}
+  .public-site .public-nav .public-auth-actions > .public-return,
+  .public-site .public-nav .public-auth-actions > button:not(.public-login):not(.primary) {
+    grid-column:1/-1;margin:0;min-height:44px;
+  }
+  .public-site .public-nav .public-auth-actions > .public-display-settings.reading-controls {
+    display:block!important;position:absolute;top:12px;right:14px;z-index:45;
+    width:44px!important;max-width:44px!important;min-width:44px!important;flex:none;margin:0;
+  }
+  .public-site .public-nav .public-display-settings .desktop-reading-slider {display:none!important;}
+  .public-site .public-nav .public-display-settings .display-options {width:44px;position:relative;margin:0;}
+  .public-site .public-nav .public-display-settings .display-options > summary {
+    width:44px;height:44px;min-height:44px;padding:10px!important;
+    display:grid;place-items:center;list-style:none;border-radius:10px;
+    border:1px solid #b28b55;background:#4b2826;color:#f4d59b;
+    font-size:0;cursor:pointer;
+  }
+  .public-site .public-nav .public-display-settings .display-options > summary::-webkit-details-marker {display:none;}
+  .public-site .public-nav .public-display-settings .display-options > summary > span {display:none;}
+  .public-site .public-nav .public-display-settings .display-settings-gear {display:block;width:24px;height:24px;}
+  .public-site .public-nav .public-display-settings .display-options[open] > summary {
+    background:#65422e;outline:2px solid #e7c98f;outline-offset:1px;
+  }
+  .public-site .public-nav .public-display-settings .display-options-panel {
+    position:absolute!important;top:calc(100% + 10px)!important;right:0!important;left:auto!important;
+    display:flex;flex-direction:column;gap:12px;z-index:100;
+    width:min(330px,calc(100vw - 28px));max-width:calc(100vw - 28px);
+    max-height:min(70dvh,500px);overflow:auto;overscroll-behavior:contain;
+    box-sizing:border-box;padding:16px;border:1px solid #c5a16d;border-radius:14px;
+    box-shadow:0 14px 35px #1c0c0c55;background:#fffaf1;color:#33261e;
+    font:400 16px/1.5 var(--app-font-family);
+  }
+  .public-site .public-nav .public-display-settings .mobile-reading-slider {
+    display:flex!important;flex-direction:column;align-items:stretch;gap:6px;
+  }
+  .public-site .public-nav .public-display-settings .mobile-reading-slider > strong {
+    font-size:14px;font-weight:600;
+  }
+  .public-site .public-nav .public-display-settings .mobile-reading-slider .reading-slider {
+    display:grid;grid-template-columns:44px minmax(0,1fr) 44px 40px;
+    gap:4px;width:100%;max-width:100%;height:auto;min-height:44px;
+  }
+  .public-site .public-nav .public-display-settings .mobile-reading-slider input[type=range] {
+    width:100%!important;min-width:0!important;max-width:100%!important;
+    flex:1 1 auto;box-sizing:border-box;
+  }
+  .public-site .public-nav .public-display-settings .mobile-reading-slider output {
+    width:40px;min-width:40px;flex:none;
+  }
+  .public-site .public-nav .public-display-settings .display-options-panel > label {
+    display:flex;gap:8px;align-items:center;font-size:14px;
+  }
+  .public-site .public-nav .public-display-settings .display-options-panel > label input {flex:none;}
+  .public-site .public-nav .public-display-settings .display-options-panel > button {
+    min-height:44px;border:1px solid #bf9a62;border-radius:8px;background:#fff;color:#503424;
+  }
+  .public-site .public-nav > nav.hm-public {order:3;margin:0;width:100%;min-width:0;}
+}

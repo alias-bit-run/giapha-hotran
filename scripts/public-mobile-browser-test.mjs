@@ -19,14 +19,15 @@ async function shot(page,name){await page.screenshot({path:`${directory}/${mode}
 async function geometry(page){return page.evaluate(()=>{
  const rect=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
  const controls=document.querySelector('.public-auth-actions .reading-controls');
- const slider=controls.querySelector('.reading-slider'),summary=controls.querySelector('summary');
+ const slider=innerWidth<=800 ? controls.querySelector('.mobile-reading-slider .reading-slider') || controls.querySelector('.reading-slider') : controls.querySelector('.desktop-reading-slider .reading-slider') || controls.querySelector('.reading-slider');
+ const summary=controls.querySelector('summary'), login=document.querySelector('.public-auth-actions > .public-login'), join=document.querySelector('.public-auth-actions > .button.primary');
  const button=document.querySelector('.public-join-banner > .button');
  const banner=button.parentElement,style=getComputedStyle(button);
  const rgb=v=>(v.match(/[\d.]+/g)||[]).map(Number);
  const lum=a=>a.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
  const fg=rgb(style.color),bg=rgb(style.backgroundColor);
  const a=lum(fg),b=lum(bg);
- return {viewport:innerWidth,rootWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,controls:rect(controls),slider:rect(slider),summary:rect(summary),summaryOverflow:summary.scrollWidth>summary.clientWidth+1,track:rect(slider.querySelector('input')),steps:[...slider.querySelectorAll('button')].map(rect),button:rect(button),banner:rect(banner),foreground:style.color,background:style.backgroundColor,backgroundImage:style.backgroundImage,opaque:bg.length<4||bg[3]===1,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),buttonOverflow:button.scrollWidth>button.clientWidth+1,readingSize:getComputedStyle(document.documentElement).getPropertyValue('--reading-size').trim()};
+ return {viewport:innerWidth,rootWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,controls:rect(controls),slider:rect(slider),summary:rect(summary),summaryOverflow:summary.scrollWidth>summary.clientWidth+1,track:rect(slider.querySelector('input')),steps:[...slider.querySelectorAll('button')].map(rect),login:login?rect(login):null,join:join?rect(join):null,button:rect(button),banner:rect(banner),foreground:style.color,background:style.backgroundColor,backgroundImage:style.backgroundImage,opaque:bg.length<4||bg[3]===1,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),buttonOverflow:button.scrollWidth>button.clientWidth+1,readingSize:getComputedStyle(document.documentElement).getPropertyValue('--reading-size').trim()};
  });}
 async function open(page,preview,size,contrast=false){
  // Seed on the NEW document: pagehide deliberately persists the old page's
@@ -70,8 +71,13 @@ try{
       await open(page,preview,size);await page.mouse.move(0,0);const g=await geometry(page);checks.push({engine,preview,size,width,...g});
       const tag=`${engine} preview=${preview} width=${width} font=${size}`;
       assert.ok(g.rootWidth<=width+1&&g.bodyWidth<=width+1,'Horizontal page overflow: '+tag);
-      if(width<=800){assert.ok(g.controls.height<=48,'Controls wrap: '+tag);assert.ok(Math.abs(g.slider.y-g.summary.y)<=3,'Controls not aligned: '+tag);assert.ok(g.track.width>=30,'Range track too narrow: '+tag);assert.ok(g.summary.right<=width-8,'Settings leave viewport: '+tag);assert.ok(!g.summaryOverflow,'Settings caption clipped: '+tag);}
-      assert.ok(g.steps.every(r=>r.width>=43.5&&r.height>=43.5),'Touch targets shrunk: '+tag);
+      if(width<=800){
+        assert.ok(g.controls.height>=43&&g.controls.height<=48,'Settings icon target must be 44px: '+tag);
+        assert.ok(g.summary.width>=43.5&&g.summary.height>=43.5,'Settings touch target shrunk: '+tag);
+        assert.ok(g.summary.right<=width-8,'Settings leave viewport: '+tag);
+        assert.ok(!g.summaryOverflow,'Settings icon clipped: '+tag);
+        if(!preview){assert.ok(g.login&&g.join&&Math.abs(g.login.y-g.join.y)<=3,'Sign in and join should share a row: '+tag);}
+      } else assert.ok(g.steps.every(r=>r.width>=43.5&&r.height>=43.5),'Desktop touch targets shrunk: '+tag);
       assert.ok(g.opaque&&g.contrast>=4.5,'Join text contrast: '+tag+JSON.stringify(g));
       assert.ok(!g.buttonOverflow&&g.button.height>=47.5&&g.button.right<=g.banner.right+1,'Join button clipped: '+tag);
       if(width===390&&[22,32].includes(size)&&engine==='chromium'){
@@ -81,13 +87,14 @@ try{
      }
     }
     await page.setViewportSize({width:390,height:844});await open(page,preview,22);
+    await page.locator('.public-nav .display-options > summary').click();await page.locator('.public-nav .display-options-panel').waitFor();
     const slider=page.getByRole('slider',{name:'Cỡ chữ',exact:true});const bounds=await slider.boundingBox();
+    assert.ok(bounds&&bounds.width>=30,'Mobile reading slider should be visible inside settings');
     await page.mouse.move(bounds.x+5,bounds.y+bounds.height/2);await page.mouse.down();
     await page.mouse.move(bounds.x+bounds.width-5,bounds.y+bounds.height/2,{steps:24});
     assert.equal((await geometry(page)).readingSize,'22px','Page must not reflow during dragging');
     await page.mouse.up();await tick(page);assert.notEqual((await geometry(page)).readingSize,'22px');
     await page.getByRole('button',{name:'Giảm cỡ chữ',exact:true}).click();
-    await page.locator('.public-nav .display-options > summary').click();await page.locator('.public-nav .display-options-panel').waitFor();
     const panel=await page.locator('.public-nav .display-options-panel').boundingBox();assert.ok(panel.x>=0&&panel.x+panel.width<=390&&panel.y+panel.height<=845,'Settings popup clipped');
     await page.getByLabel('Tương phản cao',{exact:true}).check();await tick(page);const contrast=await geometry(page);assert.ok(contrast.opaque&&contrast.contrast>=4.5);
     await page.keyboard.press('Escape');assert.equal(await page.locator('.public-nav .display-options').evaluate(e=>e.open),false);
@@ -99,8 +106,8 @@ try{
   }
   if(!baseline){
    const touch=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const p=await touch.newPage();lastPage=p;p.setDefaultTimeout(12000);p.on('pageerror',e=>errors.push(e.message));await p.goto(origin);await p.locator('.public-nav').waitFor();
-   await p.getByRole('button',{name:'Tăng cỡ chữ',exact:true}).tap();await tick(p);assert.equal((await geometry(p)).readingSize,'19px');
-   await p.locator('.display-options > summary').tap();await p.getByLabel('Giao diện dễ đọc',{exact:true}).check();await p.locator('.public-brand').tap();await p.locator('.public-join-banner > .button').tap();await p.locator('.public-form-section h1').filter({hasText:'Yêu cầu gia nhập'}).waitFor();
+   await p.locator('.public-nav .display-options > summary').tap();
+   await p.getByRole('button',{name:'Tăng cỡ chữ',exact:true}).tap();await tick(p);assert.equal((await geometry(p)).readingSize,'19px');await p.getByLabel('Giao diện dễ đọc',{exact:true}).check();await p.locator('.public-brand').tap();await p.locator('.public-join-banner > .button').tap();await p.locator('.public-form-section h1').filter({hasText:'Yêu cầu gia nhập'}).waitFor();
    checks.push({engine,touch:'mobile tap, senior mode and join action passed'});await touch.close();
   }
   await browser.close();browser=null;
