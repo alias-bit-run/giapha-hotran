@@ -188,6 +188,14 @@ export async function validateArchive(backup) {
  if(legacy)restoreData.safety_trash=[];
  return {legacy,data:restoreData,counts:Object.fromEntries(Object.entries(restoreData).map(([t,r])=>[t,r.length])),warnings:report.totals.warning,preserved:PRESERVED,fingerprint:await sha256(JSON.stringify(backup))};
 }
+export function assertV2RestoreCompatibility(incoming,current) {
+ const sourceV2=V2_CONTENT.every(t=>Array.isArray(incoming?.[t]));
+ const destinationV2=V2_CONTENT.every(t=>Array.isArray(current?.[t]));
+ if(sourceV2&&!destinationV2)fail('Bản sao có quan hệ v2 nhưng cơ sở dữ liệu chưa được chuẩn bị an toàn. Chưa có dữ liệu nào thay đổi.',409);
+ if(destinationV2&&!sourceV2&&V2_CONTENT.some(t=>current[t].length))
+  fail('Bản sao cũ thiếu quan hệ v2 đang được lưu. Không được khôi phục thiếu liên kết; hãy sử dụng bản sao tương thích.',409);
+ return {sourceV2,destinationV2};
+}
 export function restoreStatements(db,data) {
  const names=CONTENT.filter(t=>Object.hasOwn(data,t)),ops=names.slice().reverse().map(t=>db.prepare('DELETE FROM '+q(t)));
  for(const t of names){let chunk=[],size=2;const flush=()=>{if(!chunk.length)return;const cols=columns[t];ops.push(db.prepare('INSERT INTO '+q(t)+'('+cols.map(c=>q(c==='payload_hex'?'payload':c)).join(',')+') SELECT '+cols.map(c=>c==='payload_hex'?"unhex(json_extract(value,'$.payload_hex'))":"json_extract(value,'$."+c+"')").join(',')+' FROM json_each(?)').bind('['+chunk.join(',')+']'));chunk=[];size=2;};
