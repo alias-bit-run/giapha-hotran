@@ -1,0 +1,39 @@
+import {fail,monitoringReady} from './safety-store.mjs';
+
+// Read-only inventory of known relationship and history references. Counts are
+// informational, not permission to merge. Never changes identities or records.
+export async function duplicateMergeImpact(db,input){
+ const ids=[input?.keepId,input?.otherId],versions=input?.recordVersions;
+ if(ids.some(id=>typeof id!=='string'||!id||id.length>128)||ids[0]===ids[1])
+  fail('Cặp hồ sơ không hợp lệ.',400);
+ if(!versions||ids.some(id=>!Object.hasOwn(versions,id)||!Number.isSafeInteger(versions[id])||versions[id]<0))
+  fail('Thiếu phiên bản hồ sơ.',409);
+ if(!await monitoringReady(db))fail('Cần khởi tạo An toàn dữ liệu trước khi kiểm tra.',503);
+ const tables=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('genealogy_v2_partnerships','genealogy_v2_parent_sets')").all()).results.map(r=>r.name));
+ const safeParents="CASE WHEN json_valid(q.parent_ids) THEN CASE WHEN json_type(q.parent_ids)='array' THEN q.parent_ids ELSE '[]' END ELSE '[]' END";
+ const stmt=[
+  db.prepare("SELECT p.id,v.version,(t.person_id IS NOT NULL) archived,"+
+   "(SELECT COUNT(*) FROM people q WHERE q.spouse_id=p.id) spouseReferences,"+
+   "(SELECT COUNT(*) FROM people q WHERE EXISTS(SELECT 1 FROM json_each("+safeParents+") j WHERE j.value=p.id)) parentReferences,"+
+   "(SELECT COUNT(*) FROM safety_person_history h WHERE h.person_id=p.id) historyEntries "+
+   "FROM people p LEFT JOIN safety_person_versions v ON v.person_id=p.id "+
+   "LEFT JOIN safety_trash t ON t.person_id=p.id WHERE p.id IN (?,?)").bind(...ids),
+  db.prepare("SELECT revision FROM safety_control WHERE id=1"),
+  db.prepare("SELECT COUNT(*) n FROM people WHERE CASE WHEN json_valid(parent_ids) THEN json_type(parent_ids)<>'array' ELSE 1 END")
+ ];
+ const hasPartners=tables.has('genealogy_v2_partnerships'),hasParents=tables.has('genealogy_v2_parent_sets');
+ if(hasPartners)stmt.push(db.prepare("SELECT id,(SELECT COUNT(*) FROM genealogy_v2_partnerships v WHERE v.person_a=p.id OR v.person_b=p.id) n FROM people p WHERE p.id IN (?,?)").bind(...ids));
+ if(hasParents)stmt.push(db.prepare("SELECT id,(SELECT COUNT(*) FROM genealogy_v2_parent_sets v WHERE v.child_id=p.id OR v.parent_a=p.id OR v.parent_b=p.id) n FROM people p WHERE p.id IN (?,?)").bind(...ids));
+ const result=await db.batch(stmt),rows=result[0].results;
+ if(rows.length!==2)fail('Không tìm thấy đủ hai hồ sơ.',404);
+ if(rows.some(p=>p.archived||p.version!==versions[p.id]))fail('Hồ sơ đã thay đổi hoặc đang lưu trữ; hãy tải lại.',409);
+ let offset=3;
+ const partners=hasPartners?new Map(result[offset++].results.map(p=>[p.id,p.n])):null;
+ const parents=hasParents?new Map(result[offset++].results.map(p=>[p.id,p.n])):null;
+ return {records:ids.map(id=>{
+  const row=rows.find(p=>p.id===id);
+  return {id,version:row.version,spouseReferences:row.spouseReferences,parentReferences:row.parentReferences,
+   historyEntries:row.historyEntries,v2Partnerships:partners?.get(id)??null,v2ParentSets:parents?.get(id)??null};
+ }),revision:result[1].results[0]?.revision??null,invalidParentRecords:result[2].results[0].n,
+  complete:false,canMerge:false};
+}

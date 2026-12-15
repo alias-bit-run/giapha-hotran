@@ -14,6 +14,22 @@ const safeCsv=v=>{
 };
 function DuplicateActions({pair,review,onSaved,people}){
  const [keepId,setKeepId]=useState(pair.first.id);
+ const [inventory,setInventory]=useState(null),[checking,setChecking]=useState(false),[inventoryError,setInventoryError]=useState('');
+ async function checkInventory(){
+  setChecking(true);setInventory(null);setInventoryError('');
+  try{
+   const response=await fetch('/api/admin/safety/duplicates/impact',{
+    method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({keepId,otherId:keepId===pair.first.id?pair.second.id:pair.first.id,
+     recordVersions:{[pair.first.id]:pair.first.recordVersion,[pair.second.id]:pair.second.recordVersion}})
+   });
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'Không kiểm tra được dữ liệu máy chủ.');
+   setInventory(data);
+  }catch(e){setInventoryError(e.message);}finally{setChecking(false);}
+ }
+ const currentInventory=inventory?.records?.[0]?.id===keepId&&inventory.records.every(row=>
+  row.version===(row.id===pair.first.id?pair.first.recordVersion:pair.second.recordVersion))?inventory:null;
  const impact=useMemo(()=>previewDuplicateImpact(people,keepId,keepId===pair.first.id?pair.second.id:pair.first.id),[people,keepId,pair]);
  const [note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const stale=review&&review.decision!=='reopen'&&
@@ -41,7 +57,7 @@ function DuplicateActions({pair,review,onSaved,people}){
    {review.note?' · '+review.note:''}{stale&&' · Hồ sơ đã thay đổi sau lần rà soát, cần kiểm tra lại.'}
   </p>}
   <details><summary>Xem trước ảnh hưởng nếu hợp nhất (chỉ đọc)</summary>
-   <label>Hồ sơ dự kiến giữ lại<select value={keepId} onChange={e=>setKeepId(e.target.value)}>
+   <label>Hồ sơ dự kiến giữ lại<select value={keepId} disabled={checking} onChange={e=>{setKeepId(e.target.value);setInventory(null);setInventoryError('');}}>
     {[pair.first,pair.second].map(p=><option key={p.id} value={p.id}>{p.name} · {p.id}</option>)}
    </select></label>
    <p>{impact.differences.length} trường thông tin khác nhau; {impact.refs.length} hồ sơ có liên kết cũ liên quan.</p>
@@ -49,7 +65,18 @@ function DuplicateActions({pair,review,onSaved,people}){
    {impact.refs.slice(0,30).map(p=><p key={p.id}>{p.name} · {p.links.join(", ")}</p>)}
    {impact.refs.length>30&&<p>Chỉ hiển thị 30 liên kết đầu.</p>}
    {impact.invalidParents>0&&<p role="alert">Có dữ liệu cha mẹ không đọc được.</p>}
-   <p className="dupes-warning">Chỉ kiểm tra danh sách đã tải và liên kết cũ. Chưa kiểm tra đầy đủ quan hệ v2, tài khoản, ảnh, tài liệu, quyền riêng tư và sao lưu. Không thể hợp nhất từ bản xem trước này.</p>
+   <button type="button" className="button subtle" disabled={checking} onClick={checkInventory}>{checking?'Đang kiểm tra…':'Kiểm tra tham chiếu trên máy chủ'}</button>
+   {inventoryError&&<p role="alert" className="dupes-error">{inventoryError}</p>}
+   {currentInventory&&<div role="status">
+    {currentInventory.records.map((row,i)=><div key={row.id}>
+     <strong>{i===0?'Hồ sơ giữ lại':'Hồ sơ nguồn'}</strong>
+     <p>Tham chiếu phối ngẫu: {row.spouseReferences}; tham chiếu cha/mẹ: {row.parentReferences}; mục lịch sử: {row.historyEntries}.</p>
+     <p>Phối ngẫu v2: {row.v2Partnerships??'Chưa có bảng'}; nhóm cha/mẹ v2: {row.v2ParentSets??'Chưa có bảng'}.</p>
+    </div>)}
+    {currentInventory.invalidParentRecords>0&&<p role="alert">Có {currentInventory.invalidParentRecords} hồ sơ có dữ liệu cha mẹ lỗi.</p>}
+    <small>Ảnh chụp kiểm tra tại phiên bản dữ liệu {currentInventory.revision??'chưa rõ'}; hãy kiểm tra lại nếu dữ liệu thay đổi.</small>
+   </div>}
+   <p className="dupes-warning">Bản xem trước chỉ kiểm kê các tham chiếu phả hệ và lịch sử đã biết. Chưa kiểm tra đầy đủ tài khoản, ảnh, tài liệu, quyền riêng tư và sao lưu. Không thể hợp nhất từ bản xem trước này.</p>
   </details>
   <label>Ghi chú căn cứ đối chiếu
    <textarea rows={2} maxLength={800} value={note}

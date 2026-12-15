@@ -201,6 +201,22 @@ test('safety platform integration',async t=>{
   const records=sqlite.prepare("SELECT p.id,v.version FROM people p JOIN safety_person_versions v ON v.person_id=p.id LEFT JOIN safety_trash t ON t.person_id=p.id WHERE t.person_id IS NULL ORDER BY p.id LIMIT 2").all();
   assert.equal(records.length,2);
   const [first,second]=records;
+  const impactRoute='/api/admin/safety/duplicates/impact';
+  const impactBody={keepId:first.id,otherId:second.id,recordVersions:{
+   [first.id]:first.version,[second.id]:second.version
+  }};
+  assert.equal((await request(impactRoute,'POST',impactBody,{cookie:''})).status,401);
+  assert.equal((await request(impactRoute,'POST',impactBody,{cookie:member})).status,403);
+  assert.equal((await request(impactRoute,'POST',impactBody,{origin:'https://foreign.test'})).status,403);
+  const beforeImpact=rows('people'),beforeEvents=rows('safety_events');
+  const impact=await okay(await request(impactRoute,'POST',impactBody));
+  assert.equal(impact.canMerge,false);assert.equal(impact.complete,false);
+  assert.deepEqual(impact.records.map(p=>p.id),[first.id,second.id]);
+  assert.equal(impact.records[1].spouseReferences,sqlite.prepare('SELECT COUNT(*) n FROM people WHERE spouse_id=?').get(second.id).n);
+  assert.equal(impact.records[1].parentReferences,sqlite.prepare('SELECT COUNT(*) n FROM people p WHERE EXISTS(SELECT 1 FROM json_each(p.parent_ids) j WHERE j.value=?)').get(second.id).n);
+  assert.deepEqual(rows('people'),beforeImpact);assert.deepEqual(rows('safety_events'),beforeEvents);
+  assert.equal((await request(impactRoute,'POST',{...impactBody,recordVersions:{...impactBody.recordVersions,[first.id]:first.version+1}})).status,409);
+
   const body={firstId:first.id,secondId:second.id,recordVersions:{
    [first.id]:first.version,[second.id]:second.version
   },decision:'needs_evidence',note:'Need to compare verified ancestor sources'};
