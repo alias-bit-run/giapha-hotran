@@ -16,6 +16,7 @@ import { FocusedFamilyTree } from "./FocusedFamilyTree.jsx";
 import { WholeFamilyNetwork } from "./WholeFamilyNetwork.jsx";
 import { ProfileFamilyRelations } from "./ProfileFamilyRelations.jsx";
 import { buildGedcom } from "./gedcom-export.mjs";
+import { GedcomImportPanel } from "./GedcomImportPanel.jsx";
 import { buildFamilyBook } from "./family-book.mjs";
 const foldSearch = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 import { Icon } from "./HeritageIcon.jsx";
@@ -924,7 +925,7 @@ function App() {
             {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
             {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
-            {active === "import" && isAdmin && <ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} />}
+            {active === "import" && isAdmin && <><ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} /><GedcomImportPanel existingPeople={family.people} onImported={async result=>{await refreshFamilySafely();setNotice(`Đã nhập ${result.imported} hồ sơ từ GEDCOM, dữ liệu cũ được giữ nguyên.`);}} /></>}
             {active === "events" && <EventsPage events={family.events} onDetails={(event) => setModal({ type: "eventDetail", event, canManage: isAdmin })} />}
             {active === "timeline" && <TimelinePage events={family.events} posts={posts} />}
             {active === "posts" && <PostsPage posts={posts} setPosts={setPosts} onLog={log} onNotice={setNotice} canManage={isAdmin} />}
