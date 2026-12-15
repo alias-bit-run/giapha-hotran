@@ -12,6 +12,8 @@ import "./phase343.css";
 import "./phase41.css";
 import "./phase42.css";
 import { KinshipPage } from "./KinshipPage.jsx";
+import { FocusedFamilyTree } from "./FocusedFamilyTree.jsx";
+import { ProfileFamilyRelations } from "./ProfileFamilyRelations.jsx";
 const foldSearch = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 import { Icon } from "./HeritageIcon.jsx";
 import { DisplayProvider, DisplaySettings } from "./DisplaySettings.jsx";
@@ -215,6 +217,9 @@ function App() {
   const [websitePreview, setWebsitePreview] = useState(false);
   const [memberFilter, setMemberFilter] = useState({ generation: "all", gender: "all", status: "all", branch: "all", location: "all" });
   const [zoom, setZoom] = useState(100);
+  const [treeView, setTreeView] = useState("lineage");
+  const [treeFocusId, setTreeFocusId] = useState(initialPersonId || "");
+  const treeViewportRef = useRef({left:0,top:0});
   const [collapsed, setCollapsed] = useState({});
   const [importResult, setImportResult] = useState("");
   const [busy, setBusy] = useState(false);
@@ -345,6 +350,7 @@ function App() {
       const memberId = new URLSearchParams(window.location.search).get("member");
       const person = family?.people.find((member) => String(member.id) === memberId);
       if (person) {
+        setTreeFocusId(person.id);
         setSelected(person);
         setActive("personProfile");
       } else if (active === "personProfile") {
@@ -387,6 +393,7 @@ function App() {
   const log = () => refreshActivity();
 
   function openPersonProfile(person) {
+    setTreeFocusId(person.id);
     if (active !== "personProfile") setProfileReturnPage(active);
     setSelected(person);
     setActive("personProfile");
@@ -864,7 +871,7 @@ function App() {
             </div>
             {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
-            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} />}
+            {active === "tree" && <TreePage people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} />}
             {active === "members" && <MembersPage people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
             {active === "import" && isAdmin && <ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} />}
@@ -1049,9 +1056,9 @@ function TreeBranch({ branch, collapsed, setCollapsed, onSelect, hideSpouses }) 
   </li>;
 }
 
-function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, onSelect, onExport }) {
+function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, onSelect, onExport }) {
   const generations = [...new Set(people.map((person) => person.generation))].sort((a, b) => a - b);
-  const [view, setView] = useState("lineage");
+  const view=treeView, setView=setTreeView;
   const [search, setSearch] = useState("");
   const [generationFilter, setGenerationFilter] = useState("all");
   const [maxGeneration, setMaxGeneration] = useState("all");
@@ -1088,6 +1095,11 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, onSelect, on
     if (view !== "lineage") return undefined;
     const frame = window.requestAnimationFrame(() => {
       const canvas = canvasRef.current;
+      if (canvas && (viewportRef.current.left || viewportRef.current.top)) {
+        canvas.scrollLeft=viewportRef.current.left;
+        canvas.scrollTop=viewportRef.current.top;
+        return;
+      }
       const rootCouple = canvas?.querySelector(".genealogy-tree > .tree-family > .tree-couple");
       const rootNodes = rootCouple?.querySelectorAll(":scope > .tree-node");
       if (!canvas || !rootNodes?.length) return;
@@ -1142,10 +1154,11 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, onSelect, on
         <div className="tree-actions"><button className="button subtle" onClick={onExport}>⇩ Xuất Excel</button><button className="button subtle" onClick={() => window.print()}>▣ In phả đồ</button></div>
       </div>
       <div className="tree-filters">
-        <label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
+        {view !== "focus" && <><label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
         <label className="tree-select">Đời<select aria-label="Tìm theo đời" value={generationFilter} onChange={(event) => setGenerationFilter(event.target.value)}><option value="all">Tất cả</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label>
-        <label className="tree-select">Hiển thị đến<select aria-label="Độ sâu hiển thị" value={maxGeneration} onChange={(event) => setMaxGeneration(event.target.value)}><option value="all">Tất cả thế hệ</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label>
+        <label className="tree-select">Hiển thị đến<select aria-label="Độ sâu hiển thị" value={maxGeneration} onChange={(event) => setMaxGeneration(event.target.value)}><option value="all">Tất cả thế hệ</option>{generations.map((generation) => <option key={generation} value={generation}>Đời {generation}</option>)}</select></label></>}
         <div className="tree-view-switch" role="group" aria-label="Kiểu hiển thị">
+          <button type="button" className={view === "focus" ? "selected" : ""} aria-pressed={view === "focus"} onClick={() => setView("focus")}>Quanh một người</button>
           <button type="button" className={view === "lineage" ? "selected" : ""} aria-pressed={view === "lineage"} onClick={() => setView("lineage")}>Theo dòng dõi</button>
           <button type="button" className={view === "generation" ? "selected" : ""} aria-pressed={view === "generation"} onClick={() => setView("generation")}>Theo thế hệ</button>
           <button type="button" className={view === "list" ? "selected" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>Danh sách</button>
@@ -1153,19 +1166,19 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, onSelect, on
       </div>
       {view === "lineage" ? <>
         <div className="tree-toolbar">
-          <div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>＋</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); }}>Đặt lại</button></div>
+          <div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>＋</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); viewportRef.current={left:0,top:0}; if(canvasRef.current){canvasRef.current.scrollLeft=0;canvasRef.current.scrollTop=0;} }}>Đặt lại</button></div>
           <div className="tree-preferences">
             <label><input type="checkbox" checked={hideSpouses} onChange={(event) => setHideSpouses(event.target.checked)} /> Ẩn hôn phối</label>
             <label><input type="checkbox" checked={showConnectors} onChange={(event) => setShowConnectors(event.target.checked)} /> Hiện đường nối</label>
           </div>
           <div className="tree-branch-actions"><button className="button subtle" onClick={() => setCollapsed(Object.fromEntries(branchIds.map((id) => [id, true])))}>Thu gọn tất cả</button><button className="button subtle" onClick={() => setCollapsed({})}>Mở tất cả nhánh</button></div>
         </div>
-        <div ref={canvasRef} className={`tree-canvas ${showConnectors ? "" : "no-connectors"}`} role="region" aria-label="Phả đồ tương tác" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel}>
+        <div ref={canvasRef} className={`tree-canvas ${showConnectors ? "" : "no-connectors"}`} role="region" aria-label="Phả đồ tương tác" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onScroll={event=>{viewportRef.current={left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};}}>
           <div className="tree-inner" style={{ zoom: zoom / 100 }}>
             {visibleBranches.length ? <ul className="genealogy-tree">{visibleBranches.map((branch) => <TreeBranch key={branch.id} branch={branch} collapsed={collapsed} setCollapsed={setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
           </div>
         </div>
-      </> : view === "generation" ? <div className="generation-columns" aria-label="Thành viên theo thế hệ">
+      </> : view === "focus" ? <FocusedFamilyTree people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect}/> : view === "generation" ? <div className="generation-columns" aria-label="Thành viên theo thế hệ">
         {generations.map((generation) => {
           const members = filteredPeople.filter((person) => person.generation === generation);
           if (!members.length) return null;
@@ -1182,7 +1195,7 @@ function TreePage({ people, zoom, setZoom, collapsed, setCollapsed, onSelect, on
           {[...filteredPeople].sort((first, second) => first.generation - second.generation || first.name.localeCompare(second.name, "vi")).map((person) => <tr key={person.id}><td><button className="tree-directory-person" onClick={() => onSelect(person)}><PersonAvatar person={person} /><span><strong>{person.name}</strong><small>{person.relation || "Thành viên"}</small></span></button></td><td>Đời {person.generation}</td><td>{person.branch || "Chưa phân chi"}</td><td>{person.birth || "—"}</td><td>{person.death ? "Đã khuất" : "Còn sống / chưa rõ"}</td></tr>)}
         </tbody></table></div> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
       </div>}
-      <div className="tree-footnote"><span>ⓘ</span> {view === "lineage" ? "Dấu + mở rộng từng nhánh · Vuốt hoặc cuộn hai chiều · Dùng nút +/− để thu phóng · Chọn hồ sơ để xem chi tiết." : view === "generation" ? "Các thế hệ được sắp theo cột ngang; chọn một thành viên để mở hồ sơ và các mối quan hệ." : "Dữ liệu phả hệ được giữ nguyên; các bộ lọc chỉ thay đổi cách hiển thị."}</div>
+      <div className="tree-footnote"><span>ⓘ</span> {view === "lineage" ? "Dấu + mở rộng từng nhánh · Vuốt hoặc cuộn hai chiều · Dùng nút +/− để thu phóng · Chọn hồ sơ để xem chi tiết." : view === "focus" ? "Chọn người ở giữa, xem nhiều phối ngẫu và nhóm cha mẹ; liên kết cũ luôn được gắn nhãn chưa xác minh." : view === "generation" ? "Các thế hệ được sắp theo cột ngang; chọn một thành viên để mở hồ sơ và các mối quan hệ." : "Dữ liệu phả hệ được giữ nguyên; các bộ lọc chỉ thay đổi cách hiển thị."}</div>
     </section>
   );
 }
@@ -1716,14 +1729,6 @@ function PersonRelationCard({ label, person, onSelect }) {
 
 function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEdit, onNotice, onDelete, canManage, onAddRelative }) {
   const parentIdsOf = (item) => { const value = item?.parentIds; if (Array.isArray(value)) return value; if (typeof value === "string") { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; } catch { return []; } } return []; };
-  const parents = people.filter((item) => parentIdsOf(person).includes(item.id));
-  const father = parents.find((item) => item.gender === "male");
-  const mother = parents.find((item) => item.gender === "female");
-  const spouse = people.find((item) => item.id === person.spouseId) || people.find((item) => item.spouseId === person.id);
-  const children = people
-    .filter((item) => parentIdsOf(item).includes(person.id))
-    .sort((first, second) => first.generation - second.generation || first.name.localeCompare(second.name, "vi"));
-  const siblings = people.filter((item) => item.id !== person.id && parentIdsOf(item).some((id) => parentIdsOf(person).includes(id)));
   const addChild = () => onAddRelative({ parentIds: [person.id], generation: person.generation + 1, branch: person.branch || "" });
   const addSibling = () => onAddRelative({ parentIds: [...parentIdsOf(person)], generation: person.generation, branch: person.branch || "" });
   const shareProfile = () => {
@@ -1793,47 +1798,7 @@ function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEd
           </section>
         </div>
         <aside className="person-profile-side">
-          <section id="profile-family" className="card person-profile-section">
-            <div className="person-profile-section-heading"><div><span className="eyebrow">PHẢ HỆ</span><h2>Các mối quan hệ</h2></div></div>
-            <div className="person-relations-grid">
-              <PersonRelationCard label="Vợ / chồng" person={spouse} onSelect={onSelect} />
-              <div className="person-relation-card">
-                <span className="person-relation-label">Cha</span>
-                {father ? (
-                  <button className="person-relation-link" onClick={() => onSelect(father)}>
-                    {father.name}
-                    <b aria-hidden="true">↗</b>
-                  </button>
-                ) : (
-                  <button className="person-relation-link" onClick={onEdit} style={{ cursor: "pointer" }}>
-                    Chưa cập nhật
-                    <b aria-hidden="true">→</b>
-                  </button>
-                )}
-              </div>
-              <div className="person-relation-card">
-                <span className="person-relation-label">Mẹ</span>
-                {mother ? (
-                  <button className="person-relation-link" onClick={() => onSelect(mother)}>
-                    {mother.name}
-                    <b aria-hidden="true">↗</b>
-                  </button>
-                ) : (
-                  <button className="person-relation-link" onClick={onEdit} style={{ cursor: "pointer" }}>
-                    Chưa cập nhật
-                    <b aria-hidden="true">→</b>
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="person-children-heading"><h3>Con</h3><span>{children.length}</span></div>
-             {canManage && <button type="button" className="button subtle" onClick={addChild}>＋ Thêm con</button>}
-            {children.length ? <div className="person-children-list">{children.map((child) => <PersonRelationCard key={child.id} label={child.gender === "female" ? "Con gái" : "Con trai"} person={child} onSelect={onSelect} />)}</div> : <p className="person-relation-empty">Chưa cập nhật thông tin con.</p>}
-             <div className="person-children-heading"><h3>Anh / chị / em</h3><span>{siblings.length}</span></div>
-             {canManage && <button type="button" className="button subtle" onClick={addSibling}>＋ Thêm anh / chị / em</button>}
-             <div className="person-children-list">{siblings.map((item) => <PersonRelationCard key={item.id} label={parentIdsOf(item).length === 2 && parentIdsOf(person).length === 2 && parentIdsOf(item).every((id) => parentIdsOf(person).includes(id)) ? "Cùng cha mẹ" : "Có chung cha hoặc mẹ"} person={item} onSelect={onSelect} />)}</div>
-             {canManage && <button type="button" className="button subtle" onClick={onEdit}>Chỉnh sửa cha / mẹ và hôn phối</button>}
-          </section>
+          <ProfileFamilyRelations person={person} people={people} onSelect={onSelect} canManage={canManage} onEdit={onEdit} onAddChild={addChild} onAddSibling={addSibling}/>
         </aside>
       </div>
     </div>

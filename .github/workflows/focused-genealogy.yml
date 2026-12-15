@@ -1,0 +1,77 @@
+name: Focused genealogy v2 and mobile verification
+on:
+  push:
+    branches: [main, feature/focused-family-tree-v2]
+    paths:
+      - 'apps/web/src/family-focus*'
+      - 'apps/web/src/FocusedFamilyTree.jsx'
+      - 'apps/web/src/ProfileFamilyRelations.jsx'
+      - 'apps/web/src/focused-family-tree.css'
+      - 'apps/web/src/main.jsx'
+      - 'cloudflare/experimental/relationships-v2-view*'
+      - 'cloudflare/safety-worker.mjs'
+      - 'cloudflare/safety.test.mjs'
+      - 'scripts/focused-tree-browser-test.mjs'
+      - '.github/workflows/focused-genealogy.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/src/family-focus*'
+      - 'apps/web/src/FocusedFamilyTree.jsx'
+      - 'apps/web/src/ProfileFamilyRelations.jsx'
+      - 'apps/web/src/focused-family-tree.css'
+      - 'apps/web/src/main.jsx'
+      - 'cloudflare/experimental/relationships-v2-view*'
+      - 'cloudflare/safety-worker.mjs'
+      - 'cloudflare/safety.test.mjs'
+      - 'scripts/focused-tree-browser-test.mjs'
+      - '.github/workflows/focused-genealogy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: focused-genealogy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Test verified parentage, multiple spouses and explanation paths
+        run: |
+          node --test apps/web/src/family-focus.test.mjs
+          node --test cloudflare/experimental/relationships-v2-view.test.mjs
+      - name: Test member permissions, archived people and regression
+        run: |
+          node --test cloudflare/safety.test.mjs
+          node --test cloudflare/experimental/relationships-v2-backup.test.mjs
+          node cloudflare/test.mjs cloudflare/demo-d1.sql
+      - run: npm ci
+      - name: Build website and keep Vietnamese font settings
+        run: |
+          node --test scripts/typography-contract.test.mjs
+          npm run build
+      - name: Install Chromium and WebKit
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium webkit
+      - name: Browser-test pedigree, profile focus persistence and mobile overflow
+        timeout-minutes: 6
+        run: node scripts/focused-tree-browser-test.mjs
+      - name: Verify tests did not mutate tracked source
+        run: |
+          git diff --check
+          git diff --exit-code -- apps/web/src cloudflare wrangler.jsonc package-lock.json
+      - name: Upload focused genealogy screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: focused-genealogy-artifacts
+          path: focused-tree-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7

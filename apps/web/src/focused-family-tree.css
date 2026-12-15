@@ -1,0 +1,92 @@
+/* Family-focused graph: scoped to avoid disturbing the legacy tree and typography. */
+.fft-panel{min-width:0;max-width:100%;font-family:var(--app-font-family,"Noto Sans",Arial,sans-serif);color:inherit}
+.fft-panel *{box-sizing:border-box}
+.fft-intro{padding:18px 20px;border:1px solid #dbc9ae;background:#faf5ec;border-radius:14px;margin-bottom:16px}
+.fft-kicker{color:#85502c;font-weight:800;letter-spacing:.08em;font-size:.71rem}
+.fft-intro h2{font-size:1.36rem;margin:6px 0 8px;line-height:1.35}
+.fft-intro p{margin:0;font-size:.91rem;line-height:1.65;max-width:74ch}
+.fft-info,.fft-warning{border-radius:9px;padding:11px 13px;margin:12px 0;font-size:.88rem;line-height:1.6}
+.fft-info{border:1px solid #9abfce;background:#eef8fc;color:#244553}
+.fft-warning{border:1px solid #cea673;background:#fff5e0;color:#673d22}
+.fft-toolbar{display:flex;gap:14px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.fft-picker{min-width:240px;max-width:100%;flex:1 1 250px;display:grid;gap:7px}
+.fft-picker label{display:grid;gap:7px;font-size:.87rem;font-weight:650}
+.fft-picker input,.fft-picker select{display:block;max-width:100%;min-width:0;width:100%;min-height:43px;border:1px solid #a99073;border-radius:9px;padding:9px 10px;background:#fff;color:#31281f;font-family:inherit;font-size:.92rem}
+.fft-picker input:focus-visible,.fft-picker select:focus-visible,.fft-node-actions button:focus-visible,.fft-path button:focus-visible{outline:3px solid #946834;outline-offset:2px}
+.fft-picker small{font-size:.78rem;color:#6d6151}
+.fft-legend{display:flex;flex-wrap:wrap;gap:6px;max-width:440px}
+.fft-status{font-size:.74rem;font-weight:700;white-space:normal;line-height:1.5;display:inline-flex;border-radius:100px;padding:3px 9px;border:1px solid #aca299;background:#f7f5f1;color:#4c443c}
+.fft-status-confirmed{color:#285743;background:#e7f3ec;border-color:#83a893}
+.fft-status-proposed{color:#734a0e;background:#fff5dd;border-color:#d7b078}
+.fft-status-disputed{color:#923729;background:#fff0e9;border-color:#d29b8b}
+.fft-status-legacy{color:#5a4b3d;background:#f1ece3;border-color:#b9afa0}
+.fft-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:15px;align-items:start}
+.fft-group{border:1px solid #d6c6af;border-radius:12px;background:#fffdfa;min-width:0;padding:15px}
+.fft-group h3,.fft-explain h3{font-size:1rem;margin:0 0 14px;line-height:1.35;color:#4d3426}
+.fft-ancestors{grid-column:1 / -1}
+.fft-middle{display:grid;gap:14px;min-width:0}
+.fft-center{background:#f6f0e5;border-color:#bda07e}
+.fft-counts{font-size:.8rem;color:#644e39;margin-top:10px}
+.fft-descendants{min-height:100%}
+.fft-family-group{border-top:1px dashed #d1bfa6;padding:12px 0}
+.fft-family-group:first-of-type{border-top:0;padding-top:0}
+.fft-group-caption{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:.87rem}
+.fft-group-caption>div{display:flex;flex-direction:column;gap:3px}
+.fft-group-caption>div span{font-size:.8rem;color:#6f5845}
+.fft-people-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+.fft-person{border:1px solid #d9c7b2;border-radius:10px;background:white;padding:12px;min-width:0;overflow-wrap:anywhere}
+.fft-person.is-focus{border:2px solid #96653a;background:#fffaf2}
+.fft-person-meta{display:flex;gap:10px;min-width:0;align-items:start}
+.fft-person-meta>div{min-width:0;display:grid;gap:4px;line-height:1.5}
+.fft-person-meta strong{font-size:.96rem;line-height:1.4}
+.fft-person-meta small{color:#695949;font-size:.77rem}
+.fft-monogram{display:flex;align-items:center;justify-content:center;flex:none;border-radius:50%;height:36px;width:36px;background:#ecdfce;color:#65402c;font-weight:700}
+.fft-person>.fft-status{margin-top:9px}
+.fft-node-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.fft-node-actions button,.fft-path button{border:1px solid #a98e6c;border-radius:7px;background:#fff9ef;color:#4d3020;font-family:inherit;font-weight:700;font-size:.79rem;padding:8px 10px;cursor:pointer;min-height:40px;white-space:normal}
+.fft-node-actions button:hover,.fft-path button:hover{background:#f4e7d3}
+.fft-source{display:block;font-size:.79rem;color:#574e43;margin:7px 0;overflow-wrap:anywhere}
+.fft-empty{font-size:.85rem;color:#776957;margin:0}
+.fft-explain{border:1px solid #d6c6af;border-radius:12px;background:#fffdfa;padding:18px;margin-top:18px}
+.fft-explain p{max-width:75ch;line-height:1.6;font-size:.85rem}
+.fft-explain .fft-picker{max-width:460px}
+.fft-path{list-style:decimal;margin:15px 0 0 20px;padding:0;display:grid;gap:12px}
+.fft-path li{padding-left:7px;font-size:.88rem}
+.fft-hop{display:block;font-size:.78rem;color:#77583a;margin-bottom:5px}
+.fft-footnote{font-size:.82rem;line-height:1.6;color:#665646;margin:15px 0 5px}
+@media(max-width:780px){
+ .fft-layout{grid-template-columns:minmax(0,1fr)}
+ .fft-ancestors{grid-column:auto}
+ .fft-toolbar{align-items:stretch}
+ .fft-legend{max-width:none}
+ .fft-intro,.fft-group,.fft-explain{padding:12px}
+ .fft-node-actions button{min-height:44px}
+ .fft-picker{flex-basis:100%}
+}
+@media print{
+ .fft-picker,.fft-node-actions,.fft-explain,.fft-info,.fft-warning{display:none!important}
+ .fft-panel,.fft-group,.fft-person{break-inside:avoid}
+ .fft-layout{display:block}
+ .fft-group{margin-bottom:10px}
+}
+
+/* Profile relationship details reuse the same status vocabulary and one font. */
+.fft-profile{min-width:0}
+.fft-profile-section{padding-top:15px;border-top:1px solid #dfd2be;margin-top:14px}
+.fft-profile-section:first-of-type{border-top:0}
+.fft-profile-section h3{font-size:.97rem;margin:0 0 12px;color:#533a28}
+.fft-profile-relation{display:flex;flex-direction:column;align-items:start;gap:8px;padding:10px 0;border-bottom:1px dashed #dbcbb7;min-width:0}
+.fft-profile-relation:last-child{border-bottom:0}
+.fft-profile-relation-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.85rem;line-height:1.5;overflow-wrap:anywhere}
+.fft-profile-link{display:flex;flex-direction:column;gap:3px;background:#fffcf7;border:1px solid #d3bda0;border-radius:8px;padding:9px 11px;text-align:left;cursor:pointer;min-height:44px;max-width:100%;font-family:inherit;color:#503520;overflow-wrap:anywhere}
+.fft-profile-link strong{font-size:.89rem;line-height:1.4}
+.fft-profile-link small{font-size:.74rem;font-weight:400;color:#615344}
+.fft-profile-link:hover{background:#f5ebda}
+.fft-profile-link:focus-visible{outline:3px solid #946834;outline-offset:2px}
+.fft-profile .button{min-height:44px;max-width:100%;white-space:normal;text-align:left}
+
+/* Four modes must remain usable at 320–390px without horizontal overflow. */
+@media(max-width:620px){
+ .tree-card .tree-view-switch{width:100%;min-width:0;margin-left:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ .tree-card .tree-view-switch button{height:auto;min-height:44px;white-space:normal;padding:7px 8px;line-height:1.4}
+}

@@ -3,6 +3,7 @@ import previous from './contact-worker.mjs';
 import { mapPerson } from './maps.mjs';
 import { stagingV2Enabled, relationshipSchemaReady, listRelationshipV2, planStagingImport, proposeStagingRelationshipV2, reviewRelationshipV2, personRelationshipsV2 } from './experimental/relationships-v2-api.mjs';
 import { demoV2Enabled, demoV2Preview, upgradeDemoV2 } from './experimental/relationships-v2-demo.mjs';
+import { familyRelationsV2 } from './experimental/relationships-v2-view.mjs';
 // Bulk safety integration v1
 import { bulkPeople } from './safety-bulk.mjs';
 import { isProvinceKey } from '../apps/api/src/provinces.js';
@@ -90,9 +91,9 @@ async function restoreArchive(db,user,b,origin){
 export default {async fetch(req,env,ctx){
  const url=new URL(req.url),p=url.pathname,m=req.method,personRoute=p.match(/^\/api\/people(?:\/([^/]+))?$/);
  const admin=p.startsWith('/api/admin/safety')||p==='/api/admin/restore',bulk=m==='POST'&&['/api/people/import','/api/people/bulk-province'].includes(p);
- const family=p==='/api/family'&&m==='GET',personWrite=personRoute&&['POST','PATCH','DELETE'].includes(m)&&!['import','bulk-province'].includes(personRoute[1]),province=p==='/api/stats/provinces'&&m==='GET';
+ const family=p==='/api/family'&&m==='GET',familyLinks=p==='/api/family/relationships'&&m==='GET',personWrite=personRoute&&['POST','PATCH','DELETE'].includes(m)&&!['import','bulk-province'].includes(personRoute[1]),province=p==='/api/stats/provinces'&&m==='GET';
  if(p==='/api/health'&&m==='GET'){const r=await previous.fetch(req,env,ctx);if(!r.ok)return r;return json({...await r.json(),safetyEdition:'safety-v1'});}
- if(!admin&&!family&&!personWrite&&!province&&!bulk)return previous.fetch(req,env,ctx);
+ if(!admin&&!family&&!familyLinks&&!personWrite&&!province&&!bulk)return previous.fetch(req,env,ctx);
  try{
   if(!['GET','HEAD'].includes(m)&&req.headers.get('Origin')!==url.origin)fail('Yêu cầu khác nguồn.',403);
   const status=await previous.fetch(new Request(url.origin+'/api/auth/status',{headers:{Cookie:req.headers.get('Cookie')||''}}),env,ctx);
@@ -101,6 +102,7 @@ export default {async fetch(req,env,ctx){
   if((admin||personWrite||bulk)&&user.role!=='admin')fail('Chỉ quản trị viên được thực hiện thao tác này.',403);
   const db=env.DB;await ensureSafetyBase(db);
   const v2Demo=demoV2Enabled(env,url.origin),v2Stage=stagingV2Enabled(env,url.origin),v2Allowed=v2Demo||v2Stage;
+  if(familyLinks)return json(await familyRelationsV2(db,{isAdmin:user.role==='admin'}));
   if(family){const original=await previous.fetch(req,env,ctx);if(!original.ok)return original;const data=await original.json(),rows=await rowsOf(db),meta=new Map(rows.map(r=>[r.id,r]));return json({...data,people:data.people.filter(p=>!meta.get(p.id)?.is_trashed).map(p=>({...p,recordVersion:meta.get(p.id)?.record_version||0})),archivedCount:rows.filter(r=>r.is_trashed).length});}
   if(province)return json((await db.prepare("SELECT address AS province,COUNT(*) memberCount FROM people p WHERE address<>'' AND NOT EXISTS(SELECT 1 FROM safety_trash t WHERE t.person_id=p.id) GROUP BY address ORDER BY memberCount DESC").all()).results);
   if(bulk)return json(await bulkPeople(db,user,p,await body(req,500000)),p.endsWith("/import")?201:200);

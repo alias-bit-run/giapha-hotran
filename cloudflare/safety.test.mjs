@@ -168,6 +168,20 @@ test('safety platform integration',async t=>{
   const reviewed=await okay(await stage('/api/admin/safety/relationships/review','POST',
    {type:'partnership',id:created.id,revision:1,verification:'confirmed',reviewSource:'Reviewed synthetic source'}));
   assert.equal(reviewed.verification,'confirmed');
+  const proposal=await okay(await stage('/api/admin/safety/relationships','POST',
+   {type:'parent_set',childId:ids[1],parentA:ids[0],kind:'biological',source:'Proposal not yet checked'}),201);
+  assert.equal(proposal.verification,'proposed');
+  const adminGraph=await okay(await stage('/api/family/relationships'));
+  assert.equal(adminGraph.available,true);
+  assert.equal(adminGraph.visibility,'admin-with-status');
+  assert.ok(adminGraph.partnerships.some(x=>x.personA===ids[0]||x.personB===ids[0]));
+  assert.ok(adminGraph.parentSets.some(x=>x.verification==='proposed'&&x.source==='Proposal not yet checked'));
+  const memberGraph=await okay(await stage('/api/family/relationships','GET',undefined,{cookie:member}));
+  assert.equal(memberGraph.visibility,'confirmed-only');
+  assert.equal(memberGraph.parentSets.some(x=>x.verification==='proposed'),false);
+  assert.ok(memberGraph.partnerships.some(x=>x.verification==='confirmed'));
+  assert.ok(memberGraph.partnerships.every(x=>!Object.hasOwn(x,'source')));
+  assert.equal((await stage('/api/family/relationships','GET',undefined,{cookie:''})).status,401);
   assert.equal((await stage('/api/admin/safety/relationships/review','POST',
    {type:'partnership',id:created.id,revision:1,verification:'disputed',reviewSource:'Stale'})).status,409);
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM genealogy_v2_change_log WHERE entity_id=?').get(created.id).n,2);
