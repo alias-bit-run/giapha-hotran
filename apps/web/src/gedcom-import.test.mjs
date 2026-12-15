@@ -59,7 +59,7 @@ test('family tree without sex is refused rather than fabricating identity',()=>{
 });
 test('GEDCOM malformed, huge, missing parent, cyclic or ID conflicts all fail',()=>{
  assert.throws(()=>inspectGedcom('0 @I1@ INDI'),/HEAD/);
- assert.throws(()=>inspectGedcom(source.repeat(300)),/vượt 1 MB|mã người trùng/);
+ assert.throws(()=>inspectGedcom(source.padEnd(1024*1024+8,' ')),/vượt 1 MB/);
  assert.throws(()=>inspectGedcom(source.replace('1 HUSB @I1@','1 HUSB @I99@')),/không có trong GEDCOM/);
  assert.throws(()=>inspectGedcom(source.replace('1 CHIL @I3@','1 CHIL @I1@')),/trùng chính người con/);
  const loop=source.replace('0 TRLR','0 @F2@ FAM\r\n1 HUSB @I3@\r\n1 CHIL @I1@\r\n0 TRLR');
