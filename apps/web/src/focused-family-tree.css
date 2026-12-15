@@ -84,3 +84,9 @@
 .fft-profile-link:hover{background:#f5ebda}
 .fft-profile-link:focus-visible{outline:3px solid #946834;outline-offset:2px}
 .fft-profile .button{min-height:44px;max-width:100%;white-space:normal;text-align:left}
+
+/* Four modes must remain usable at 320–390px without horizontal overflow. */
+@media(max-width:620px){
+ .tree-card .tree-view-switch{width:100%;min-width:0;margin-left:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ .tree-card .tree-view-switch button{height:auto;min-height:44px;white-space:normal;padding:7px 8px;line-height:1.4}
+}
