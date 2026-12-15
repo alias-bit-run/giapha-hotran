@@ -87,7 +87,7 @@ try{
      }
     }
     await page.setViewportSize({width:390,height:844});await open(page,preview,22);
-    assert.match(await page.locator('.public-hero-home h1').innerText(),/Một cội nguồn,[\\s\\S]*muôn thế hệ/,'Heritage hero title must be visible');
+    const heritageHeading=await page.locator('.public-hero-home h1').innerText();assert.ok(heritageHeading.includes('Một cội nguồn')&&heritageHeading.includes('muôn thế hệ'),'Heritage hero title must be visible');
     assert.equal(await page.locator('.public-explore-card').count(),6,'Six public discovery shortcuts must be present');
     assert.equal(await page.locator('.public-brand-mark img').getAttribute('src'),'/icons/family-app-icon.svg','Only the original site emblem should be used');
     await page.locator('.public-nav .display-options > summary').click();await page.locator('.public-nav .display-options-panel').waitFor();
