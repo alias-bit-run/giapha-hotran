@@ -13,6 +13,8 @@ const headers={'Permissions-Policy':'camera=(), microphone=(), geolocation=()', 
 const json=(v,status=200,h={})=>Response.json(v,{status,headers:{...headers,...h}});
 const error=(s,status)=>json({error:s},status);
 const cookie=t=>`family_session=${t}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${t?28800:0}`;
+// Only generated temporary passwords may be padded by clipboard whitespace.
+const enteredPassword=(user,value)=>user?.must_change_password && typeof value==='string' && /^[a-f0-9]{24}$/.test(value.trim()) ? value.trim() : value;
 const pub=u=>({id:u.id,name:u.name,email:u.email,role:u.role,mustChangePassword:!!u.must_change_password});
 const post=r=>({...mapPostSummary(r),coverUrl:r.has_cover?`/api/posts/${encodeURIComponent(r.id)}/cover`:''});
 const postCols="id,title,category,date,status,excerpt,updated_at,(cover_image <> '') AS has_cover";
@@ -29,12 +31,12 @@ export default {async fetch(req,env){try{
  const posts=async(draft=false)=>(await all(`SELECT ${postCols} FROM posts ${draft?'':"WHERE status='Đã đăng'"} ORDER BY seq DESC`)).map(post);
  const events=async()=>(await all('SELECT * FROM events ORDER BY seq')).map(mapEvent);
  const body=async(max=16000)=>{if(Number(req.headers.get('Content-Length'))>max)throw new RequestError('Yêu cầu quá lớn.',413);const reader=req.body?.getReader();if(!reader)throw new RequestError('Thiếu dữ liệu JSON.',400);let size=0,t='';const decoder=new TextDecoder('utf-8',{fatal:true});try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw new RequestError('Yêu cầu quá lớn.',413);}t+=decoder.decode(value,{stream:true});}t+=decoder.decode();const b=JSON.parse(t);if(!b||typeof b!=='object'||Array.isArray(b))throw new Error('invalid object');return b;}catch(e){if(e instanceof RequestError)throw e;throw new RequestError('JSON không hợp lệ.',400);}finally{reader.releaseLock();}};
- const limit=async(bucket,key,max)=>{const now=Date.now();const r=await one('INSERT INTO rate_limits(bucket,key,count,expires_at) VALUES(?,?,1,?) ON CONFLICT(bucket,key) DO UPDATE SET count=CASE WHEN expires_at<=? THEN 1 ELSE count+1 END, expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING count',bucket,key,now+900000,now,now);return r.count<=max;};
+ const limit=async(bucket,key,max)=>{const now=Date.now();const r=await one('INSERT INTO rate_limits(bucket,key,count,expires_at) VALUES(?,?,1,?) ON CONFLICT(bucket,key) DO UPDATE SET count=CASE WHEN expires_at<=? THEN 1 ELSE count+1 END, expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING count,expires_at',bucket,key,now+900000,now,now);return r.count<=max?r.expires_at:null;};
  const login=async(u)=>{const t=rand();await run('DELETE FROM sessions WHERE expires_at<=?',Date.now());await run('INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,?)',await digest(t),u.id,Date.now()+28800000);await run('UPDATE users SET last_login_at=? WHERE id=?',new Date().toISOString(),u.id);return json({user:pub(u)},200,{'Set-Cookie':cookie(t)});};
  if(method==='GET'&&p==='/api/health'){const required=['family_settings','people','events','posts','users','sessions','membership_requests','contributions','public_messages','discussions','discussion_replies','albums','activity_logs','rate_limits','album_media','media_payload'];const present=new Set((await all("SELECT name FROM sqlite_master WHERE type='table'")).map(r=>r.name));if(required.some(t=>!present.has(t)))return json({status:'not_ready',storage:'d1',edition:'phase-6.0'},503);return json({status:'ok',storage:'d1',edition:'phase-6.0'});}
  if(method==='GET'&&p==='/api/auth/status')return json({bootstrapRequired:!(await active()),bootstrapEnabled:!!env.ADMIN_BOOTSTRAP_TOKEN,bootstrapTokenRequired:true,user:user?pub(user):null});
  if(method==='POST'&&['/api/auth/bootstrap','/api/auth/login'].includes(p)){
-  const ip=req.headers.get('CF-Connecting-IP')||'unknown';if(!await limit('cloud-auth-ip',ip,10))return error('Thử lại sau 15 phút.',429);
+  const ip=req.headers.get('CF-Connecting-IP')||'unknown';const ipWindow=await limit('cloud-auth-ip',ip,10);if(!ipWindow)return error('Thử lại sau 15 phút.',429);
   const b=await body(), email=String(b.email||'').trim().toLowerCase(), password=String(b.password||'');
   if(password.length>200||email.length>254)return error('Thông tin không hợp lệ.',400);
   if(p.endsWith('/bootstrap')){if(!env.ADMIN_BOOTSTRAP_TOKEN||env.ADMIN_BOOTSTRAP_TOKEN.length<32||!equal(String(b.bootstrapToken||''),env.ADMIN_BOOTSTRAP_TOKEN))return error('Mã khởi tạo không đúng.',403);
@@ -43,10 +45,14 @@ export default {async fetch(req,env){try{
    const r=await run("INSERT INTO users(id,name,email,password_hash,role,status,created_at) SELECT ?,?,?,?,'admin','active',? WHERE NOT EXISTS(SELECT 1 FROM users WHERE role='admin' AND status='active') AND NOT EXISTS(SELECT 1 FROM users WHERE email=?)",id,name,email,ph,new Date().toISOString(),email);
    if(!r.meta.changes)return error('Đã có quản trị viên hoặc email đã tồn tại.',409);return login(await one('SELECT * FROM users WHERE id=?',id));
   }
-  if(!await limit('cloud-auth-email',email,20))return error('Thử lại sau 15 phút.',429);
+  const emailWindow=await limit('cloud-auth-email',email,20);if(!emailWindow)return error('Thử lại sau 15 phút.',429);
   const u=await one('SELECT * FROM users WHERE email=?',email), saved=u?.password_hash||'', parts=saved.split(':');
-  const computed=await hash(password,parts[0]==='pbkdf2'?parts[1]:'dummy');
-  if(!u||u.status!=='active'||!equal(saved,computed))return error('Email hoặc mật khẩu không đúng.',401);return login(u);
+  const computed=await hash(enteredPassword(u,password),parts[0]==='pbkdf2'?parts[1]:'dummy');
+  if(!u||u.status!=='active'||!equal(saved,computed))return error('Email hoặc mật khẩu không đúng.',401);
+  // Return only this successful attempt, preserving concurrent failures.
+  const release=(bucket,key,expiry)=>stmt('UPDATE rate_limits SET count=count-1 WHERE bucket=? AND key=? AND expires_at=? AND count>0',bucket,key,expiry);
+  await db.batch([release('cloud-auth-ip',ip,ipWindow),release('cloud-auth-email',email,emailWindow)]);
+  return login(u);
  }
  if(method==='POST'&&p==='/api/auth/logout'){if(token)await run('DELETE FROM sessions WHERE token=?',token);return new Response(null,{status:204,headers:{...headers,'Set-Cookie':cookie('')}});}
  if(method==='GET'&&p==='/api/public'){const {id,customDomain,...s}=await settings();return json({...s,posts:await posts(),events:(await events()).filter(e=>e.public)});}
@@ -72,7 +78,7 @@ export default {async fetch(req,env){try{
  if(!user)return error('Vui lòng đăng nhập.',401);
  if(method==='POST'&&p==='/api/auth/change-password'){
   if(!await limit('change-password',user.id,5))return error('Thử lại sau 15 phút.',429);
-  const b=await body(), old=b.currentPassword, next=b.newPassword;
+  const b=await body(), old=enteredPassword(user,b.currentPassword), next=b.newPassword;
   if(typeof old!=='string'||old.length>200||!equal(user.password_hash,await hash(old,user.password_hash.split(':')[1])))return error('Mật khẩu hiện tại không đúng.',401);
   if(typeof next!=='string'||next.length<12||next.length>200||next===old)return error('Mật khẩu mới không hợp lệ.',400);
   await db.batch([stmt('UPDATE users SET password_hash=?,must_change_password=0 WHERE id=?',await hash(next),user.id),stmt('DELETE FROM sessions WHERE user_id=? AND token<>?',user.id,token)]);

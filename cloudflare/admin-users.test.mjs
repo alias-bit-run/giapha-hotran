@@ -108,3 +108,37 @@ test('Social identity stays attached to the original account',async()=>{
  assert.equal((await call('/linked/unlock','POST')).status,200);
  assert.equal(sqlite.prepare("SELECT user_id FROM auth_identities WHERE id='fixture'").get().user_id,'linked');
 });
+
+test('Temporary password, reissue, copy from chat and forced change',async()=>{
+ const email='temp-test@example.org';
+ const user=await (await call('','POST',{name:'Mật khẩu thử',email,role:'member'})).json();
+ const login=password=>api('/api/auth/login',{method:'POST',data:{email,password}});
+ const first=await login(user.temporaryPassword);
+ assert.equal(first.status,200);
+ const reset=await call('/'+user.id+'/reset-password','POST');
+ assert.equal(reset.status,200);
+ const {temporaryPassword}=await reset.json();
+ assert.equal((await login(user.temporaryPassword)).status,401);
+ assert.equal((await (await api('/api/auth/status',{cookie:cookieOf(first)})).json()).user,null);
+ const pasted=' '+temporaryPassword+' ';
+ const second=await login(pasted);
+ assert.equal(second.status,200);
+ assert.equal((await second.json()).user.mustChangePassword,true);
+ assert.equal((await api('/api/family',{cookie:cookieOf(second)})).status,403);
+ const newPassword=' '+crypto.randomUUID()+' ';
+ const changed=await api('/api/auth/change-password',{method:'POST',cookie:cookieOf(second),data:{currentPassword:pasted,newPassword}});
+ assert.equal(changed.status,200);
+ assert.equal((await changed.json()).user.mustChangePassword,false);
+ assert.equal((await login(temporaryPassword)).status,401);
+ assert.equal((await login(newPassword.trim())).status,401);
+ assert.equal((await login(newPassword)).status,200);
+});
+
+test('Successful logins do not exhaust shared IP or email limits, failures still count',async()=>{
+ const email='shared@example.org';
+ const {temporaryPassword:password}=await (await call('','POST',{name:'Mạng chung',email,role:'member'})).json();
+ const signIn=value=>{ip=220;return api('/api/auth/login',{method:'POST',data:{email,password:value}})};
+ for(let i=0;i<21;i++)assert.equal((await signIn(password)).status,200);
+ for(let i=0;i<10;i++)assert.equal((await signIn('invalid')).status,401);
+ assert.equal((await signIn(password)).status,429);
+});
