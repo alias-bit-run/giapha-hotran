@@ -1134,6 +1134,14 @@ function TreeBranch({ branch, collapsed, setCollapsed, onSelect, hideSpouses }) 
   </li>;
 }
 
+const TREE_VIEWS = [
+  ["network", "Toàn họ"],
+  ["focus", "Quanh một người"],
+  ["lineage", "Theo dòng dõi"],
+  ["generation", "Theo thế hệ"],
+  ["list", "Danh sách"],
+];
+
 function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, networkViewportRef, onSelect, onExport, onGedcom, onBook, canManage=false }) {
   const generations = [...new Set(people.map((person) => person.generation))].sort((a, b) => a - b);
   const view=treeView, setView=setTreeView;
@@ -1273,9 +1281,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
       {mobile ? <div className="tm-controls">
         <div className="tm-bar">
           {!wide&&<select aria-label="Kiểu hiển thị" value={view} onChange={e=>setView(e.target.value)}>
-            <option value="lineage">Theo dòng dõi</option><option value="focus">Quanh một người</option>
-            <option value="network">Toàn họ</option><option value="generation">Theo thế hệ</option>
-            <option value="list">Danh sách</option>
+            {TREE_VIEWS.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
           </select>}
           {wide&&<strong>Phả đồ</strong>}
           {!wide&&<button className="tm-tools" aria-haspopup="dialog" onClick={()=>sheet.current.showModal()}>
@@ -1318,15 +1324,14 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
         {exportsPanel}</details>
       </div>
       <div className="tree-filters">
+        <div className="tree-view-switch" role="group" aria-label="Kiểu hiển thị">
+          {TREE_VIEWS.map(([id,label]) => (
+            <button key={id} type="button" className={view === id ? "selected" : ""}
+              aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
+          ))}
+        </div>
         {view !== "focus" && view !== "network" && <><label className="search-field"><Icon small>search</Icon><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
         {fields}</>}
-        <div className="tree-view-switch" role="group" aria-label="Kiểu hiển thị">
-          <button type="button" className={view === "network" ? "selected" : ""} aria-pressed={view === "network"} onClick={() => setView("network")}>Toàn họ</button>
-          <button type="button" className={view === "focus" ? "selected" : ""} aria-pressed={view === "focus"} onClick={() => setView("focus")}>Quanh một người</button>
-          <button type="button" className={view === "lineage" ? "selected" : ""} aria-pressed={view === "lineage"} onClick={() => setView("lineage")}>Theo dòng dõi</button>
-          <button type="button" className={view === "generation" ? "selected" : ""} aria-pressed={view === "generation"} onClick={() => setView("generation")}>Theo thế hệ</button>
-          <button type="button" className={view === "list" ? "selected" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>Danh sách</button>
-        </div>
       </div>
       </>}
       {view === "network" ? <WholeFamilyNetwork people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect} viewportRef={networkViewportRef}/> : view === "lineage" ? <>

@@ -132,3 +132,18 @@
 }
 .tree-card .tree-zoom-controls span {min-width:72px;padding:0 6px}
 .tree-card .tm-zoom button:nth-child(2) {min-width:52px}
+
+/* Dành một hàng cố định cho năm chế độ, trước các bộ lọc riêng. */
+.app-shell .tree-card .tree-filters .tree-view-switch {
+  flex:0 0 100%;width:100%;min-width:0;margin:0;
+  display:grid!important;grid-template-columns:1fr 1.55fr 1.3fr 1.2fr 1fr!important;
+  gap:0;border-radius:10px;
+}
+.app-shell .tree-card .tree-filters .tree-view-switch button {
+  grid-column:auto!important;min-width:0;min-height:46px;
+  padding:8px 5px!important;font-size:max(16px,1rem)!important;
+  white-space:normal!important;font-weight:600;overflow-wrap:break-word;
+}
+.app-shell .tree-card .tree-filters .tree-view-switch button.selected {
+  background:#f5eade;color:#702b23;box-shadow:inset 0 -3px #87362c;
+}

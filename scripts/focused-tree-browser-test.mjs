@@ -74,7 +74,7 @@ try{
     await page.getByRole('button',{name:width<800?'Thoát toàn màn hình':'Thoát',exact:true}).click();
     await page.locator('.tree-card[data-wide=false]').waitFor();
     if(width<800)await page.locator('.tm-bar select').selectOption('network');
-    else await page.getByRole('button',{name:'Toàn họ (v2)'}).click();
+    else await page.getByRole('button',{name:'Toàn họ',exact:true}).click();
     await page.getByRole('heading',{name:'Liên kết nhiều nhánh gia đình'}).waitFor();
     await page.locator('.fnet-node').first().waitFor();
     const initial=await page.locator('.fnet-board').evaluate(el=>{
