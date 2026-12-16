@@ -107,41 +107,79 @@ export default {async fetch(req,env){try{
   if(replyMatch){const discussionId=decodeURIComponent(replyMatch[1]);const r=await run('INSERT INTO discussion_replies(id,discussion_id,author,body,created_at) SELECT ?,id,?,?,? FROM discussions WHERE id=?',id,user.name,content,createdAt,discussionId);if(!r.meta.changes)return error('Không tìm thấy chủ đề.',404);return json({id,author:user.name,body:content,createdAt},201);}
   await db.batch([stmt('INSERT INTO discussions(id,title,body,author,created_at) VALUES(?,?,?,?,?)',id,title,content,user.name,createdAt),auditStmt(user.name,'đã mở chủ đề trao đổi')]);return json({id,title,body:content,author:user.name,createdAt,replies:[]},201);
  }
- const hasLocalPassword=u=>u.password_hash?.startsWith("pbkdf2:")===true;
- const managed=u=>({...pub(u),hasLocalPassword:hasLocalPassword(u),status:u.status,lastLoginAt:u.last_login_at});
- if(p==='/api/admin/users'&&method==='POST'){
-  const b=await body(),name=String(b.name||'').trim(),email=String(b.email||'').trim().toLowerCase(),role=b.role||'member';
-  if(name.length<2||name.length>120||email.length>254||!/^\S+@\S+\.\S+$/.test(email)||!['admin','member'].includes(role))return error('Thông tin không hợp lệ.',400);
-  const id=crypto.randomUUID(),temporaryPassword=rand().slice(0,24),ph=await hash(temporaryPassword);
-  const r=await run("INSERT INTO users(id,name,email,password_hash,role,status,created_at,must_change_password) VALUES(?,?,?,?,?,'active',?,1) ON CONFLICT(email) DO NOTHING",id,name,email,ph,role,new Date().toISOString());
-  if(!r.meta.changes)return error('Email đã tồn tại.',409);
-  return json({...managed(await one('SELECT * FROM users WHERE id=?',id)),temporaryPassword},201);
- }
- const um=p.match(/^\/api\/admin\/users\/([^/]+)(?:\/(role|unlock|reset-password))?$/);
- if(um&&method!=='GET'){
-  const id=decodeURIComponent(um[1]),action=um[2],u=await one('SELECT * FROM users WHERE id=?',id);
+ const um=p.match(/^\/api\/admin\/users\/([^/]+)(?:\/(role|unlock|reset-password|trash|restore))?$/);
+ if(p==='/api/admin/users'||um){
+  const identities=await one("SELECT name FROM sqlite_master WHERE type='table' AND name='auth_identities'");
+  const linked=identities?"EXISTS(SELECT 1 FROM auth_identities i WHERE i.user_id=u.id AND i.provider IN ('google','apple'))":"0";
+  const columns="SELECT u.id,u.name,u.email,u.role,u.status,u.last_login_at,u.must_change_password,substr(u.password_hash,1,7)='pbkdf2:' AS local_password,"+linked+" AS linked FROM users u";
+  const managed=u=>({...pub(u),status:u.status,lastLoginAt:u.last_login_at,hasLocalPassword:!!u.local_password,
+   hasIdentity:!!u.linked,canUnlock:u.status==='disabled'&&!!(u.local_password||u.linked)});
+  const find=id=>one(columns+" WHERE u.id=?",id);
+  if(!um&&method==='GET')return json((await all(columns+" ORDER BY u.created_at")).map(managed));
+  const validRole=role=>['admin','member'].includes(role);
+  const validName=name=>name.length>=2&&name.length<=120;
+  const validEmail=email=>email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const conflict="NOT EXISTS(SELECT 1 FROM membership_requests WHERE email=? COLLATE NOCASE AND status='pending')";
+  const duplicate=()=>error('Email đã được sử dụng hoặc đang chờ duyệt.',409);
+  if(!um&&method==='POST'){
+   const b=await body(),name=String(b.name||'').trim(),email=String(b.email||'').trim().toLowerCase(),role=b.role||'member';
+   if(!validName(name)||!validEmail(email)||!validRole(role))return error('Thông tin không hợp lệ.',400);
+   const id=crypto.randomUUID(),temporaryPassword=rand().slice(0,24),ph=await hash(temporaryPassword);
+   const r=await run("INSERT INTO users(id,name,email,password_hash,role,status,created_at,must_change_password) SELECT ?,?,?,?,?,'active',?,1 WHERE "+conflict+
+    " AND NOT EXISTS(SELECT 1 FROM users WHERE email=? COLLATE NOCASE) AND EXISTS(SELECT 1 FROM users WHERE id=? AND status='active' AND role='admin') ON CONFLICT(email) DO NOTHING",
+    id,name,email,ph,role,new Date().toISOString(),email,email,user.id);
+   if(!r.meta.changes)return duplicate();
+   return json({...managed(await find(id)),temporaryPassword},201);
+  }
+  if(!um)return error('Thao tác không hợp lệ.',405);
+  const id=decodeURIComponent(um[1]),action=um[2],u=await find(id);
   if(!u)return error('Không tìm thấy tài khoản.',404);
   if(id===user.id)return error('Không thể thay đổi tài khoản đang đăng nhập tại đây.',409);
-  if(method==='POST'&&action==='unlock'){
-   if(u.status!=='disabled')return error('Tài khoản không ở trạng thái đã khóa.',409);
-   if(!hasLocalPassword(u))return error('Không thể mở khóa tại đây vì tài khoản chưa có mật khẩu nội bộ.',409);
-   const updated=await run("UPDATE users SET status='active' WHERE id=? AND status='disabled' AND password_hash=?",id,u.password_hash);
-   if(!updated.meta.changes)return error('Tài khoản đã thay đổi. Vui lòng tải lại trang.',409);
-   return json(managed(await one('SELECT * FROM users WHERE id=?',id)));
-  }
-  if(method==='POST'&&action==='reset-password'&&u.status==='active'){
+  // A distinct, still signed-in administrator must exist at the instant of the update.
+  const guard=" WHERE id=? AND status=? AND role=? AND name=? AND email=? AND EXISTS("+
+   "SELECT 1 FROM users a JOIN sessions s ON s.user_id=a.id WHERE a.id=? AND a.id<>? AND a.status='active' AND a.role='admin' AND s.token=? AND s.expires_at>?)";
+  const change=async(fields,values,extra='',params=[])=>{
+   const op=stmt('UPDATE OR IGNORE users SET '+fields+guard+extra,...values,id,u.status,u.role,u.name,u.email,user.id,id,token,Date.now(),...params);
+   const results=await db.batch([op,stmt('DELETE FROM sessions WHERE user_id=? AND changes()>0',id)]);
+   return !!results[0].meta.changes;
+  };
+  const stale=()=>error('Tài khoản hoặc quyền truy cập đã thay đổi. Vui lòng tải lại trang.',409);
+  if(method==='POST'&&action==='restore'&&u.status==='trashed'){
+   if(!await change("status='disabled'",[]))return stale();
+  }else if(method==='POST'&&action==='trash'&&['active','disabled'].includes(u.status)){
+   if(!await change("status='trashed'",[]))return stale();
+  }else if(method==='POST'&&action==='unlock'){
+   if(!managed(u).canUnlock)return error('Tài khoản chưa có phương thức đăng nhập hợp lệ.',409);
+   if(!await change("status='active'",[]))return stale();
+  }else if(method==='PATCH'&&!action&&['active','disabled'].includes(u.status)){
+   const b=await body(),name=String(b.name||'').trim(),email=String(b.email||'').trim(),role=b.role;
+   const nextEmail=email===u.email?email:email.toLowerCase();
+   if(!validName(name)||!validRole(role))return error('Họ tên hoặc vai trò không hợp lệ.',400);
+   if(b.previous?.email!==u.email||b.previous?.role!==u.role||b.previous?.name!==u.name||b.previous?.status!==u.status)return stale();
+   if(nextEmail!==u.email){
+    if(u.linked||!u.local_password)return error('Không thể đổi email liên kết hoặc tài khoản chưa có mật khẩu nội bộ.',409);
+    if(!validEmail(nextEmail))return error('Email không hợp lệ.',400);
+    const unique=" AND "+conflict+" AND NOT EXISTS(SELECT 1 FROM users WHERE email=? COLLATE NOCASE AND id<>?)";
+    if(!await change('name=?,email=?,role=?',[name,nextEmail,role],unique,[nextEmail,nextEmail,id]))return duplicate();
+   }else if(name!==u.name||role!==u.role){
+    if(!await change('name=?,role=?',[name,role]))return stale();
+   }
+  }else if(u.status!=='active')return error('Thao tác không phù hợp với trạng thái hiện tại.',409);
+  else if(method==='POST'&&action==='reset-password'){
+   if(!u.local_password)return error('Tài khoản này không dùng mật khẩu nội bộ.',409);
    if(!await limit('reset-password',user.id,20))return error('Thử lại sau.',429);
-   const temporaryPassword=rand().slice(0,24);await db.batch([stmt('UPDATE users SET password_hash=?,must_change_password=1 WHERE id=?',await hash(temporaryPassword),id),stmt('DELETE FROM sessions WHERE user_id=?',id)]);return json({id,name:u.name,email:u.email,temporaryPassword});
-  }
-  if(u.status!=='active')return error('Tài khoản không hoạt động.',409);
-  if((method==='PATCH'&&action==='role')||(method==='DELETE'&&!action)){
-   const role=method==='PATCH'?(await body()).role:'member';if(!['admin','member'].includes(role))return error('Vai trò không hợp lệ.',400);
-   const guard=" AND (role<>'admin' OR EXISTS(SELECT 1 FROM users WHERE id<>? AND role='admin' AND status='active'))";
-   const op=method==='DELETE'?stmt("UPDATE users SET status='disabled' WHERE id=?"+guard,id,id):stmt('UPDATE users SET role=? WHERE id=?'+guard,role,id,id);
-   const result=await db.batch([op,stmt('DELETE FROM sessions WHERE user_id=?',id)]);if(!result[0].meta.changes)return error('Không thể thay đổi quản trị viên cuối cùng.',409);
-   return method==='DELETE'?new Response(null,{status:204,headers}):json(managed(await one('SELECT * FROM users WHERE id=?',id)));
-  }
-  return error('Thao tác không hợp lệ.',400);
+   const temporaryPassword=rand().slice(0,24);
+   if(!await change('password_hash=?,must_change_password=1',[await hash(temporaryPassword)]))return stale();
+   return json({id,name:u.name,email:u.email,temporaryPassword});
+  }else if(method==='DELETE'&&!action){
+   if(!await change("status='disabled'",[]))return stale();
+   return new Response(null,{status:204,headers});
+  }else if(method==='PATCH'&&action==='role'){
+   const role=(await body()).role;
+   if(!validRole(role))return error('Vai trò không hợp lệ.',400);
+   if(!await change('role=?',[role]))return stale();
+  }else return error('Thao tác không hợp lệ.',400);
+  return json(managed(await find(id)));
  }
  if(method==='DELETE'&&/^\/api\/admin\/contact-messages\/[^/]+$/.test(p)){
   const id=decodeURIComponent(p.split('/')[4]);
@@ -310,6 +348,5 @@ export default {async fetch(req,env){try{
  if(p==='/api/activity')return json(await all('SELECT id,actor,action,created_at AS createdAt FROM activity_logs ORDER BY seq DESC LIMIT 50'));
  if(p==='/api/stats/provinces')return json(await all("SELECT address AS province,COUNT(*) AS memberCount FROM people WHERE address<>'' GROUP BY address ORDER BY memberCount DESC"));
  if(p==='/api/admin/settings')return json(await settings());
- if(p==='/api/admin/users')return json((await all("SELECT id,name,email,role,status,last_login_at,must_change_password,substr(password_hash,1,7)='pbkdf2:' AS local_password FROM users ORDER BY created_at")).map(u=>({...pub(u),status:u.status,lastLoginAt:u.last_login_at,hasLocalPassword:!!u.local_password})));
  return error('Không tìm thấy API.',404);
  }catch(e){if(e instanceof RequestError)return error(e.message,e.status);if(e instanceof URIError)return error('Đường dẫn không hợp lệ.',400);console.error('Worker request failed',e.name);return error('Máy chủ không xử lý được yêu cầu.',500);}}};
