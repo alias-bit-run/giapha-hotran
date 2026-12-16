@@ -1267,7 +1267,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
             <button className="button subtle" type="button" onClick={()=>onBook({includeLiving:gedcomIncludeLiving,includeBiography:bookIncludeBiography})}>⇩ Tải sách gia phả</button>
           </div>}
         </div>;
-  const zoomTools=<div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>＋</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); viewportRef.current={left:0,top:0}; if(canvasRef.current){canvasRef.current.scrollLeft=0;canvasRef.current.scrollTop=0;} }}>Đặt lại</button></div>;
+  const zoomTools=<div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>+</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); viewportRef.current={left:0,top:0}; if(canvasRef.current){canvasRef.current.scrollLeft=0;canvasRef.current.scrollTop=0;} }}>Đặt lại</button></div>;
   return (
     <section className="card tree-card" data-wide={wide} data-options={filtersOpen} data-mode={view}>
       {mobile ? <div className="tm-controls">
@@ -1318,10 +1318,10 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
         {exportsPanel}</details>
       </div>
       <div className="tree-filters">
-        {view !== "focus" && view !== "network" && <><label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
+        {view !== "focus" && view !== "network" && <><label className="search-field"><Icon small>search</Icon><input aria-label="Tìm thành viên trong phả đồ" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên…" /></label>
         {fields}</>}
         <div className="tree-view-switch" role="group" aria-label="Kiểu hiển thị">
-          <button type="button" className={view === "network" ? "selected" : ""} aria-pressed={view === "network"} onClick={() => setView("network")}>Toàn họ (v2)</button>
+          <button type="button" className={view === "network" ? "selected" : ""} aria-pressed={view === "network"} onClick={() => setView("network")}>Toàn họ</button>
           <button type="button" className={view === "focus" ? "selected" : ""} aria-pressed={view === "focus"} onClick={() => setView("focus")}>Quanh một người</button>
           <button type="button" className={view === "lineage" ? "selected" : ""} aria-pressed={view === "lineage"} onClick={() => setView("lineage")}>Theo dòng dõi</button>
           <button type="button" className={view === "generation" ? "selected" : ""} aria-pressed={view === "generation"} onClick={() => setView("generation")}>Theo thế hệ</button>
