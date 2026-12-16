@@ -7,7 +7,8 @@ const Context = createContext(null);
 const clampSize = value => Math.max(14, Math.min(32, Math.round(Number(value) || 18)));
 function normalize(value) {
   const p = value && typeof value === 'object' ? value : {};
-  return { size: clampSize(p.size), senior: p.senior === true, contrast: p.contrast === true, background: p.background !== false };
+  const before=p.senior && p.before ? {size:clampSize(p.before.size),contrast:p.before.contrast===true,background:p.before.background!==false} : undefined;
+  return { before, size: clampSize(p.size), senior: p.senior === true, contrast: p.contrast === true, background: p.background !== false };
 }
 function loadPreferences() {
   try { return normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); }
@@ -114,7 +115,7 @@ export function DisplaySettings({ compactOnMobile = false }) {
       <div className="display-options-panel">
         <div className="mobile-reading-slider"><strong>Cỡ chữ</strong><FontSizeControl size={p.size} onCommit={size => update({ size })}/></div>
         <div className="size-presets">{[15,17,19,22,24].map(n=><button key={n} type="button" aria-pressed={p.size===n} onClick={()=>update({size:n})}>{n}</button>)}</div>
-        <label><input type="checkbox" checked={p.senior} onChange={event => update(event.target.checked ? { senior: true, size: 24, contrast: true, background: false } : { senior: false })} /> Giao diện dễ đọc</label>
+        <label><input type="checkbox" checked={p.senior} onChange={event => update(event.target.checked ? { before:{size:p.size,contrast:p.contrast,background:p.background},senior:true,size:Math.max(24,p.size),contrast:true,background:false } : { ...(p.before||defaults),senior:false })} /> Giao diện dễ đọc</label>
         <label><input type="checkbox" checked={p.contrast} onChange={event => update({ contrast: event.target.checked })} /> Tương phản cao</label>
         <label><input type="checkbox" checked={p.background} onChange={event => update({ background: event.target.checked })} /> Nền Long – Phượng</label>
         <button type="button" onClick={() => set({ ...defaults })}>Khôi phục mặc định</button>

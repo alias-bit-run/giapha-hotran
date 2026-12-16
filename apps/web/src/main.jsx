@@ -50,28 +50,30 @@ import "./family-layout.css";
 import "./tree-mobile.css";
 import "./mobile-lists.css";
 import "./admin-users.css";
+import "./readability.css";
+import { reviewGenealogy } from "./data-quality.mjs";
 import { ListSearch } from "./ListSearch.jsx";
 
 const navigation = [
-  { id: "overview", label: "Tổng quan", icon: "dashboard", group: "Không gian dòng họ" },
+  { id: "overview", label: "Tổng quan", icon: "dashboard" },
   { id: "tree", label: "Phả đồ", icon: "lineage", group: "Gia phả" },
-  { id: "kinship", label: "Tra cứu họ hàng", icon: "kinship" },
   { id: "members", label: "Thành viên", icon: "members" },
+  { id: "kinship", label: "Tra cứu họ hàng", icon: "kinship" },
   { id: "locations", label: "Quê quán", icon: "pin" },
-  { id: "import", label: "Nhập / xuất dữ liệu", icon: "archive", group: "Dữ liệu" },
-  { id: "events", label: "Sự kiện", icon: "calendar", group: "Kết nối dòng họ" },
-  { id: "timeline", label: "Nhật ký thế hệ", icon: "history" },
-  { id: "posts", label: "Bài viết", icon: "scroll", group: "Tư liệu" },
+  { id: "events", label: "Sự kiện", icon: "calendar", group: "Hoạt động" },
+  { id: "forum", label: "Trao đổi nội bộ", icon: "forum" },
   { id: "contribute", label: "Gửi câu chuyện", icon: "quill" },
-  { id: "forum", label: "Trao đổi nội bộ", icon: "forum", group: "Kết nối" },
+  { id: "posts", label: "Bài viết", icon: "scroll", group: "Tư liệu" },
   { id: "gallery", label: "Thư viện", icon: "gallery" },
-  { id: "inbox", label: "Hòm thư", icon: "inbox", badge: true },
-  { id: "website", label: "Website dòng họ", icon: "settings", group: "Thiết lập & quản trị" },
-  { id: "safety", label: "An toàn dữ liệu", icon: "safety" },
-  { id: "twofactor", label: "Bảo mật 2FA", icon: "shield", group: "Tài khoản và quyền" },
-  { id: "admins", label: "Quản trị viên", icon: "shield" },
+  { id: "timeline", label: "Nhật ký thế hệ", icon: "history" },
+  { id: "inbox", label: "Hòm thư", icon: "inbox", badge: true, group: "Quản trị" },
   { id: "approvals", label: "Xét duyệt nội dung", icon: "seal" },
-  { id: "activity", label: "Nhật ký hoạt động", icon: "activity" }
+  { id: "admins", label: "Quản trị viên", icon: "shield" },
+  { id: "website", label: "Website dòng họ", icon: "settings", group: "Hệ thống" },
+  { id: "import", label: "Nhập / xuất dữ liệu", icon: "archive" },
+  { id: "safety", label: "An toàn dữ liệu", icon: "safety" },
+  { id: "activity", label: "Nhật ký hoạt động", icon: "activity" },
+  { id: "twofactor", label: "Bảo mật 2FA", icon: "shield" },
 ];
 
 const publicNavigationIcons = {
@@ -231,6 +233,8 @@ function App() {
   const [websitePreview, setWebsitePreview] = useState(false);
   const [memberFilter, setMemberFilter] = useState({ generation: "all", gender: "all", status: "all", branch: "all", location: "all" });
   const [zoom, setZoom] = useState(100);
+  const [pin,setPin]=useState(null);
+  const [reviewPage,setReviewPage]=useState(null);
   const [treeView, setTreeView] = useState("lineage");
   const [treeFocusId, setTreeFocusId] = useState(initialPersonId || "");
   const treeViewportRef = useRef({left:0,top:0});
@@ -427,7 +431,8 @@ function App() {
     window.history.replaceState({ page: profileReturnPage }, "", url);
   }
 
-  function navigateToSection(section) {
+  function navigateToSection(section,review=null) {
+    setReviewPage(section==="safety" ? review : null);
     setActive(section);
     window.scrollTo(0,0);
     setQuery("");
@@ -821,6 +826,7 @@ function App() {
     if (!response.ok) throw new Error("Không thể kết thúc phiên đăng nhập.");
     setAuth((current) => ({ ...current, user: null }));
     setFamily(null);
+    setPin(null);
     setPosts([]);
     setAlbums([]);
     setMessages([]);
@@ -869,6 +875,14 @@ function App() {
 
   const currentPageTitle = active === "personProfile" ? selected?.name || pageTitles.personProfile : pageTitles[active];
   const isAdmin = auth.user.role === "admin";
+  const home=pin&&pin.owner===auth.user.id ? family.people.find(p=>p.id===pin.id) : null;
+  const goHome=()=>{
+    if(!home)return;
+    wholeNetworkViewportRef.current={left:0,top:0};
+    setTreeFocusId(home.id);
+    setTreeView("network");
+    navigateToSection("tree");
+  };
   const visibleNavigation = navigation.filter((item) => isAdmin || !["import", "website", "admins", "approvals", "inbox", "safety"].includes(item.id));
   const todayLabel = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
 
@@ -884,7 +898,7 @@ function App() {
         <nav id="family-navigation" className="side-nav" aria-label="Tất cả menu dòng họ">
           {visibleNavigation.map((item) => (
             <React.Fragment key={item.id}>
-              {item.group && <div className="nav-group">{item.group}</div>}
+              {(item.group||(!isAdmin&&item.id==="activity")) && <div className="nav-group">{item.group||"Tài khoản"}</div>}
               <button title={item.label} aria-label={item.label} aria-current={active === item.id || active === "personProfile" && profileReturnPage === item.id ? "page" : undefined} className={`nav-item ${active === item.id || active === "personProfile" && profileReturnPage === item.id ? "active" : ""}`} onClick={() => {navigateToSection(item.id);setMobileMenu(false);}}>
                 <Icon>{item.icon}</Icon><span>{item.label}</span>{item.badge && unreadCount > 0 && <em>{unreadCount}</em>}
               </button>
@@ -924,6 +938,13 @@ function App() {
           {error && <div className="inline-error"><span>{error}</span><button onClick={() => setError("")}>Đóng</button></div>}
           {active === "personProfile" && selected ? <PersonProfilePage
             person={selected}
+            pinned={home?.id===selected.id}
+            onPin={()=>{
+              const remove=home?.id===selected.id;
+              setPin(remove?null:{owner:auth.user.id,id:selected.id});
+              setNotice(remove?"Đã bỏ dấu trang.":"Đã lưu vị trí trong phiên này. Tài khoản và hồ sơ không thay đổi.");
+            }}
+            onHistory={()=>navigateToSection("safety",{tab:"history",id:selected.id})}
             people={family.people}
             returnTitle={pageTitles[profileReturnPage] || pageTitles.tree}
             onBack={closePersonProfile}
@@ -945,9 +966,9 @@ function App() {
                 {isAdmin && active === "gallery" && <button className="button primary" onClick={() => setModal({ type: "album" })}>＋ Tạo album</button>}
               </div>
             </div>
-            {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
-            {active === "kinship" && <KinshipPage people={family.people} />}
-            {active === "tree" && <TreePage onAdd={()=>setModal({type:"person"})} people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={exportPeople} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
+            {active === "overview" && <Overview home={home} goHome={goHome} unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
+            {active === "kinship" && <KinshipPage homeId={home?.id} people={family.people} />}
+            {active === "tree" && <TreePage homeId={home?.id} onReview={isAdmin?()=>navigateToSection("safety",{tab:"relationships"}):null} onAdd={()=>setModal({type:"person"})} people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={exportPeople} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
             {active === "members" && <MembersPage onCreate={isAdmin?()=>setModal({type:"person"}):undefined} people={people} allPeople={family.people} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "members" && !isAdmin && <BranchMemberPanel people={family.people} onChanged={refreshFamilySafely} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
@@ -962,7 +983,7 @@ function App() {
             {active === "website" && isAdmin && <WebsitePage family={family} theme={theme} setTheme={setTheme} siteName={siteName} setSiteName={setSiteName} siteIntro={siteIntro} setSiteIntro={setSiteIntro} templeAddress={templeAddress} setTempleAddress={setTempleAddress} menuItems={menuItems} setMenuItems={setMenuItems} customDomain={customDomain} setCustomDomain={setCustomDomain} onPreview={showPublicSite} onSave={() => saveWebsiteSettings()} />}
             {active === "admins" && isAdmin && <AdminsPage onNotice={setNotice} currentUserId={auth.user.id} />}
             {active === "approvals" && isAdmin && <AdminApprovalsPage onNotice={setNotice} onPublished={post=>setPosts(current=>[post,...current.filter(p=>p.id!==post.id)])} onError={(message) => setError(message)} />}
-            {active === "safety" && isAdmin && <SafetyCenter people={family.people} onFamilyChanged={refreshFamilySafely} onOpenPerson={id => { const person = family.people.find(p => p.id === id); if (person) openPersonProfile(person); else setError("Hồ sơ không ở danh sách hoạt động. Hãy kiểm tra Thùng rác."); }} />}
+            {active === "safety" && isAdmin && <SafetyCenter initial={reviewPage} people={family.people} onFamilyChanged={refreshFamilySafely} onOpenPerson={id => { const person = family.people.find(p => p.id === id); if (person) openPersonProfile(person); else setError("Hồ sơ không ở danh sách hoạt động. Hãy kiểm tra Thùng rác."); }} />}
             {active === "activity" && <ActivityPage activity={activity} isAdmin={isAdmin} />}
             {active === "twofactor" && <TwoFactorSettings onChanged={enabled=>setAuth(current=>({...current,user:{...current.user,twoFactorEnabled:enabled}}))} />}
           </>}
@@ -972,7 +993,7 @@ function App() {
       {modal?.type === "password" && <ChangePasswordModal onClose={() => setModal(null)} onChanged={(result) => { setModal(null); setAuth((current) => ({ ...current, user: result.user })); setNotice(result.message || "Đã đổi mật khẩu."); }} />}
       {modal?.type === "post" && <PostEditorModal onClose={() => setModal(null)} onSaved={(result) => { setPosts((current) => [result, ...current]); setModal(null); log(`đã tạo bài viết ${result.title}`); setNotice("Đã lưu bài viết."); }} />}
       {modal && modal.type !== "password" && modal.type !== "post" && <ModalDialog modal={modal} family={family} onClose={() => setModal(null)} onPerson={addPerson} onUpdatePerson={updatePerson} onEvent={saveEvent} onUpdateEvent={updateEvent} onEditEvent={(event) => setModal({ type: "eventEdit", event })} onDeleteEvent={deleteEvent} onAlbum={createAlbum} />}
-      {notice && <div className="toast"><span>✓</span>{notice}</div>}
+      {notice && <div className="toast" role="status"><span aria-hidden="true">✓</span>{notice}</div>}
     </div>
   );
 }
@@ -998,7 +1019,8 @@ function sectionSubtitle(section) {
   })[section];
 }
 
-function Overview({ family, posts, messages, onNavigate, onSelectPerson, isAdmin, unreadCount }) {
+function Overview({ home,goHome,family, posts, messages, onNavigate, onSelectPerson, isAdmin, unreadCount }) {
+  const quality=useMemo(()=>isAdmin?reviewGenealogy(family.people,{limit:0}):null,[family.people,isAdmin]);
   const tasks = isAdmin ? [
     ["Hoàn thiện thông tin dòng họ", "Thêm lời giới thiệu và lịch sử dòng họ", "website"],
     ["Kiểm tra phả đồ", "Rà soát hồ sơ và các nhánh gia đình", "tree"],
@@ -1032,6 +1054,12 @@ function Overview({ family, posts, messages, onNavigate, onSelectPerson, isAdmin
     <div className="overview-layout">
       <div className="overview-main">
         <section className="welcome-card"><div className="welcome-copy"><span>GIA PHẢ ĐANG ĐƯỢC GÌN GIỮ</span><h2>{family.name}</h2><p>{family.description}</p><button className="button light" onClick={() => onNavigate(isAdmin ? "website" : "tree")}>{isAdmin ? "Chỉnh sửa thông tin dòng họ" : "Mở phả đồ dòng họ"} <b>→</b></button></div><div className="welcome-mark">家</div></section>
+        <section className="lookup-shortcuts" aria-label="Tra cứu nhanh">
+          <button onClick={()=>onNavigate("members")}>Tìm thành viên</button>
+          <button onClick={()=>onNavigate("kinship")}>Tra cứu họ hàng</button>
+          {home&&<button onClick={goHome}>Vị trí của tôi · {home.name}</button>}
+          {quality&&<button onClick={()=>onNavigate("safety",{tab:"quality"})}>Rà soát hồ sơ <small>{quality.totals.error} lỗi · {quality.totals.warning} cảnh báo · {quality.missingBirth} thiếu năm sinh</small></button>}
+        </section>
         <div className="stat-grid">
           <StatCard label="Thành viên" value={family.people.length} detail="Hồ sơ đang lưu" icon="♙" />
           <StatCard label="Thế hệ" value={new Set(family.people.map((person) => person.generation)).size} detail="Từ thủy tổ đến nay" icon="⌘" />
@@ -1143,7 +1171,7 @@ const TREE_VIEWS = [
   ["list", "Danh sách"],
 ];
 
-function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, networkViewportRef, onSelect, onExport, onGedcom, onBook, canManage=false }) {
+function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeView, setTreeView, focusId, setFocusId, viewportRef, networkViewportRef, onSelect, onExport, onGedcom, onBook, canManage=false }) {
   const generations = [...new Set(people.map((person) => person.generation))].sort((a, b) => a - b);
   const view=treeView, setView=setTreeView;
   const [wide,setWide]=useState(false);
@@ -1375,7 +1403,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
         {fields}</>}
       </div>
       </>}
-      {view === "network" ? <WholeFamilyNetwork people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect} viewportRef={networkViewportRef}/> : view === "lineage" ? <>
+      {view === "network" ? <WholeFamilyNetwork homeId={homeId} onReview={onReview} people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect} viewportRef={networkViewportRef}/> : view === "lineage" ? <>
         {!mobile&&<div className="tree-toolbar">{zoomTools}{branchTools}</div>}
         <div ref={canvasRef} className={`tree-canvas ${showConnectors ? "" : "no-connectors"}`} role="region" aria-label="Phả đồ tương tác" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onScroll={event=>{viewportRef.current={left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};}}>
           <div className="tree-inner" style={{ zoom: zoom / 100 }}>
@@ -2025,7 +2053,7 @@ function PersonRelationCard({ label, person, onSelect }) {
   </div>;
 }
 
-function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEdit, onNotice, onDelete, canManage, onAddRelative }) {
+function PersonProfilePage({ pinned,onPin,onHistory,person, people, returnTitle, onBack, onSelect, onEdit, onNotice, onDelete, canManage, onAddRelative }) {
   const parentIdsOf = (item) => { const value = item?.parentIds; if (Array.isArray(value)) return value; if (typeof value === "string") { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; } catch { return []; } } return []; };
   const addChild = () => onAddRelative({ parentIds: [person.id], generation: person.generation + 1, branch: person.branch || "" });
   const addSibling = () => onAddRelative({ parentIds: [...parentIdsOf(person)], generation: person.generation, branch: person.branch || "" });
@@ -2046,6 +2074,8 @@ function PersonProfilePage({ person, people, returnTitle, onBack, onSelect, onEd
       <div className="person-profile-toolbar">
         <button className="button subtle" onClick={onBack}>← Quay lại {returnTitle}</button>
         <div>
+          <button className="button subtle" onClick={onPin} aria-pressed={pinned} title="Chỉ dùng trong phiên này, không liên kết tài khoản">{pinned?"Bỏ vị trí của tôi":"Đặt làm vị trí của tôi"}</button>
+          {canManage&&<button className="button subtle" onClick={onHistory}>Lịch sử hồ sơ</button>}
           <button className="button subtle" onClick={shareProfile}>↗ Chia sẻ hồ sơ</button>
           {canManage && <><button className="button danger" onClick={onDelete}>Đưa vào thùng rác</button><button className="button primary" onClick={onEdit}>Chỉnh sửa hồ sơ</button></>}
         </div>
@@ -2198,7 +2228,7 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
               <button className="button public-hero-primary" onClick={openJoin}>Gửi yêu cầu gia nhập <b aria-hidden="true">→</b></button>
               <button className="button public-outline" onClick={() => setSection("Về dòng họ")}>Tìm hiểu dòng họ</button>
             </div>
-            <p className="public-hero-note">Hồ sơ cá nhân và phả đồ nội bộ chỉ dành cho thành viên đã được xét duyệt.</p>
+            <p className="public-hero-note">Ban quản trị sẽ xét duyệt yêu cầu. Chỉ thành viên được duyệt mới xem được hồ sơ và phả đồ nội bộ.</p>
           </div>
           <div className="public-hero-emblem" aria-hidden="true"><img src="/icons/family-app-icon.svg" alt="" /></div>
         </section>

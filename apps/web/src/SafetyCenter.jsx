@@ -43,8 +43,8 @@ function GoogleOAuthPanel(){
   <button type="button" className="button subtle" onClick={()=>setReload(n=>n+1)}>Kiểm tra lại Google OAuth</button>
  </section>;
 }
-export function SafetyCenter({onFamilyChanged,onOpenPerson,people=[]}){
- const [tab,setTab]=useState('backup'),[status,setStatus]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[tick,setTick]=useState(0);
+export function SafetyCenter({initial,onFamilyChanged,onOpenPerson,people=[]}){
+ const [tab,setTab]=useState(initial?.tab||'backup'),[status,setStatus]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[tick,setTick]=useState(0);
  const refresh=()=>setTick(n=>n+1);
  useEffect(()=>{let alive=true;const controller=new AbortController();setLoading(true);setError('');(async()=>{for(let i=0;i<10;i++){const ready=await api('/init',{method:'POST',body:'{}',signal:controller.signal});if(ready.ready)break;if(i===9)throw Error('Chưa hoàn tất kiểm tra cấu trúc. Hãy nhấn Làm mới.');}const result=await api('/status',{signal:controller.signal});if(alive)setStatus(result);})().catch(e=>{if(alive&&e.name!=='AbortError')setError(e.message);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;controller.abort();};},[tick]);
  const changed=async()=>{refresh();if(onFamilyChanged)await onFamilyChanged();};
@@ -59,8 +59,9 @@ export function SafetyCenter({onFamilyChanged,onOpenPerson,people=[]}){
     {tab==='duplicates'&&<DuplicateReviewPanel onChanged={changed} people={people} onOpen={open}/>}
     {tab==='branches'&&<BranchGrantPanel/>}
    {tab==='trash'&&<TrashPanel onChanged={changed}/>}
-   {tab==='history'&&<HistoryPanel people={people} onChanged={changed} onOpen={open}/>}
+   {tab==='history'&&<HistoryPanel initialId={initial?.id} people={people} onChanged={changed} onOpen={open}/>}
     {tab==='google-auth'&&<GoogleOAuthPanel/>}
+   {tab==='relationships'&&!status.relationshipV2Stage&&<p role="status">Chức năng xét duyệt quan hệ chưa được bật trong môi trường này.</p>}
    {tab==='relationships'&&status.relationshipV2Stage&&<RelationshipManager ready={status.relationshipV2Ready} demoMode={status.relationshipV2Mode==='demo'} onUpgraded={changed} people={people} onOpenPerson={open}/>}
   </>}
  </section>;
@@ -115,8 +116,8 @@ function TrashPanel({onChanged}){
  async function restore(r){if(busy||!window.confirm('Khôi phục hồ sơ '+r.name+' cùng các liên kết đã giữ?'))return;setBusy(true);setError('');try{await post('/trash/'+encodeURIComponent(r.person_id)+'/restore',{recordVersion:r.recordVersion});setSuccess('Đã khôi phục hồ sơ '+r.name+'.');setTick(n=>n+1);await onChanged();}catch(e){setError(e.message);}finally{setBusy(false);}}
  return <div className="sc-panel"><h3>Thùng rác hồ sơ</h3><p>Hồ sơ chuyển vào đây được ẩn khỏi phả đồ, không xóa bản ghi hoặc liên kết gốc. Chưa bật xóa vĩnh viễn hay tự dọn thùng rác.</p><Notices error={error} success={success}/>{rows.map(r=><article className="sc-list-row" key={r.person_id}><div><strong>{r.name}</strong><small>{date(r.deleted_at)} · {r.actor_name}</small></div>{r.reason?.startsWith('merge:')?<UndoMerge row={r} onChanged={async()=>{setSuccess('Đã hoàn tác hợp nhất và khôi phục liên kết.');setTick(n=>n+1);await onChanged();}}/>:<button className="button subtle" disabled={busy} onClick={()=>restore(r)}>Khôi phục hồ sơ</button>}</article>)}{!rows.length&&!error&&<p>Thùng rác đang trống.</p>}</div>;
 }
-function HistoryPanel({people,onChanged,onOpen}){
- const [data,setData]=useState({items:[],page:1}),[person,setPerson]=useState(''),[page,setPage]=useState(1),[tick,setTick]=useState(0),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState(false);
+function HistoryPanel({initialId,people,onChanged,onOpen}){
+ const [data,setData]=useState({items:[],page:1}),[person,setPerson]=useState(initialId||''),[page,setPage]=useState(1),[tick,setTick]=useState(0),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{const ctrl=new AbortController();api('/history?'+new URLSearchParams({page:String(page),person}),{signal:ctrl.signal}).then(setData).catch(e=>{if(e.name!=='AbortError')setError(e.message);});return()=>ctrl.abort();},[page,person,tick]);
  async function undo(r){if(busy||!window.confirm('Hoàn tác lần sửa này của '+r.name+'? Hệ thống sẽ từ chối nếu hồ sơ đã có thay đổi khác.'))return;setBusy(true);setError('');try{await post('/history/'+encodeURIComponent(r.id)+'/undo',{confirm:'UNDO'});setSuccess('Đã hoàn tác lần sửa; lịch sử vẫn được giữ.');setTick(n=>n+1);await onChanged();}catch(e){setError(e.message);}finally{setBusy(false);}}
  return <div className="sc-panel"><h3>Lịch sử hồ sơ</h3><p>Lưu các thay đổi từ khi bản nâng cấp này được đưa vào sử dụng. Không dựng lại hoặc giả định lịch sử trước đó.</p><label>Chọn hồ sơ<select aria-label="Chọn hồ sơ" value={person} onChange={e=>{setPerson(e.target.value);setPage(1);}}><option value="">Tất cả hồ sơ</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><Notices error={error} success={success}/>
