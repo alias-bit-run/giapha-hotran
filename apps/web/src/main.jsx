@@ -25,7 +25,7 @@ import { Icon } from "./HeritageIcon.jsx";
 import { DisplayProvider, DisplaySettings } from "./DisplaySettings.jsx";
 import { GalleryPage, uploadMedia, readJson, ErrorBoundary, MyStories } from "./Phase32.jsx";
 import { LocationsPage } from "./LocationsPage.jsx";
-import { BackupCard, ChangePasswordModal, ForcedPasswordScreen, TemporaryPasswordPanel } from "./AccountSecurity.jsx";
+import { BackupCard, ChangePasswordModal, ForcedPasswordScreen } from "./AccountSecurity.jsx";
 import { PostEditorModal, PostsPage } from "./PostsPage.jsx";
 import { PublicPostArticle, PublicPostList } from "./PostViews.jsx";
 import { EventsPage, EventWhenFacts, PublicEventRows, UpcomingEventsList } from "./EventsPage.jsx";
@@ -49,7 +49,7 @@ import "./di-san-viet.css";
 import "./family-layout.css";
 import "./tree-mobile.css";
 import "./mobile-lists.css";
-import "./admin-users.css";
+import { AdminsPage } from "./AdminsPage.jsx";
 import "./readability.css";
 import { reviewGenealogy } from "./data-quality.mjs";
 import { ListSearch } from "./ListSearch.jsx";
@@ -1861,122 +1861,6 @@ function WebsitePage({ family, theme, setTheme, siteName, setSiteName, siteIntro
   return <div className="website-layout"><div className="website-main"><section className="card settings-card"><div className="settings-title"><span className="settings-icon">⌘</span><div><h2>Thông tin trang chủ</h2><p>Giới thiệu dòng họ với con cháu và khách ghé thăm.</p></div></div><label className="form-label">Tên website<input value={siteName} onChange={(event) => setSiteName(event.target.value)} /></label><label className="form-label">Lời giới thiệu<textarea rows="3" value={siteIntro} onChange={(event) => setSiteIntro(event.target.value)} /></label><label className="form-label">Địa chỉ nhà thờ / từ đường<input value={templeAddress} onChange={(event) => setTempleAddress(event.target.value)} placeholder="Nhập địa chỉ để hiển thị trên trang liên hệ" /></label></section><section className="card settings-card"><div className="settings-title"><span className="settings-icon">◈</span><div><h2>Giao diện website</h2><p>Chọn phong cách hiển thị phù hợp với dòng họ.</p></div></div><div className="theme-grid">{themes.map((item) => <button className={`theme-option ${theme === item.id ? "chosen" : ""}`} key={item.id} onClick={() => setTheme(item.id)}><span style={{ background: item.color }}><i /><i /><i /></span><strong>{item.name}</strong>{theme === item.id && <b>✓</b>}</button>)}</div></section><section className="card settings-card"><div className="settings-title"><span className="settings-icon">☷</span><div><h2>Điều hướng website</h2><p>Sắp xếp menu hiển thị cho người xem.</p></div></div><div className="editable-menu">{menuItems.map((item, index) => <div className="menu-line" key={item}><span>⠿</span><strong>{item}</strong><span className="menu-position">{index + 1}</span><button onClick={() => setMenuItems((current) => current.filter((entry) => entry !== item))}>×</button></div>)}<button className="text-button" onClick={() => setMenuItems((current) => [...current, `Trang mới ${current.length + 1}`])}>＋ Thêm mục menu</button></div></section><section className="card settings-card"><div className="settings-title"><span className="settings-icon">◎</span><div><h2>Tên miền riêng</h2><p>Dùng địa chỉ riêng để con cháu dễ tìm thấy website.</p></div></div><div className="domain-row"><input value={customDomain} onChange={(event) => setCustomDomain(event.target.value)} placeholder="vidu: giaphaho.nguyen.vn" /><button className="button subtle" onClick={onSave}>Lưu tên miền</button></div><small className="field-hint">Chứng chỉ HTTPS và DNS cần được cấu hình ở môi trường triển khai.</small></section><BackupCard /></div><aside className="website-aside"><section className="card preview-card"><div className="preview-top"><span>PREVIEW WEBSITE</span><button onClick={onPreview}>↗</button></div><div className="preview-cover" style={{ background: `linear-gradient(135deg, ${themes.find((item) => item.id === theme)?.color}, #46362e)` }}><span>UỐNG NƯỚC NHỚ NGUỒN</span><strong>{siteName}</strong></div><div className="preview-menu">{menuItems.slice(0, 4).map((item) => <span key={item}>{item}</span>)}</div><p>{siteIntro}</p><div className="preview-stats"><span><b>{family.people.length}</b> thành viên</span><span><b>{new Set(family.people.map((person) => person.generation)).size}</b> thế hệ</span></div><button className="button primary full-width" onClick={onPreview}>Xem website công khai →</button></section><div className="privacy-note">Cấu hình giao diện, lời giới thiệu và địa chỉ từ đường được lưu trực tiếp vào cơ sở dữ liệu máy chủ. Tên miền riêng vẫn cần cấu hình DNS và HTTPS khi triển khai.</div></aside><div className="settings-footer"><span>Nhớ lưu thay đổi trước khi rời trang.</span><button className="button primary" onClick={onSave}>Lưu cấu hình</button></div></div>;
 }
 
-function AdminsPage({ onNotice, currentUserId }) {
-  const [accounts, setAccounts] = useState([]);
-  const [error, setError] = useState("");
-  const [tempPassword, setTempPassword] = useState(null);
-
-  useEffect(() => {
-    fetch("/api/admin/users")
-      .then(async (response) => {
-        const result = await readJson(response);
-        if (!response.ok) throw new Error(result.error || "Không tải được tài khoản.");
-        setAccounts(result);
-      })
-      .catch((cause) => setError(cause.message));
-  }, []);
-
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState(null);
-  const roles = <><option value="member">Thành viên</option><option value="admin">Quản trị viên</option></>;
-
-  async function update(account, action, data, form) {
-    if (busy) return;
-    const creating = action === "create";
-    const target = creating ? data.email : account.email;
-    const confirmations = {
-      create: data?.role === "admin" && `Tạo tài khoản quản trị viên cho ${target}?`,
-      role: `Đổi quyền của ${target} thành ${data?.role === "admin" ? "Quản trị viên" : "Thành viên"}? Người này sẽ bị đăng xuất khỏi mọi thiết bị.`,
-      "reset-password": `Cấp mật khẩu tạm cho ${target}? Người này sẽ bị đăng xuất khỏi mọi thiết bị và phải đổi mật khẩu khi đăng nhập lại.`,
-      lock: `Khóa tài khoản ${target} và đăng xuất khỏi mọi thiết bị?`,
-      unlock: `Mở khóa tài khoản ${target}?`
-    };
-    if (confirmations[action] && !window.confirm(confirmations[action])) return;
-    setBusy(true);
-    setFeedback(null);
-    setTempPassword(null);
-    if (creating) setError("");
-    try {
-      const suffix = creating ? "" : "/" + encodeURIComponent(account.id) + (action === "lock" ? "" : "/" + action);
-      const response = await fetch("/api/admin/users" + suffix, {
-        method: action === "lock" ? "DELETE" : action === "role" ? "PATCH" : "POST",
-        ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
-      });
-      const result = response.status === 204 ? null : await readJson(response);
-      if (!response.ok) throw new Error(result?.error || "Không thể cập nhật tài khoản.");
-      if (creating) {
-        const { temporaryPassword, ...user } = result;
-        setAccounts(current => [...current, user]);
-        form.reset();
-      } else {
-        setAccounts(current => current.map(item => {
-          if (item.id !== account.id) return item;
-          if (action === "lock") return {...item, status: "disabled"};
-          if (action === "reset-password") return {...item, hasLocalPassword: true};
-          return result;
-        }));
-      }
-      if (creating || action === "reset-password") setTempPassword({...result, creating});
-      const messages = {role: "Đã đổi vai trò.", lock: "Đã khóa tài khoản.", unlock: "Đã mở khóa."};
-      if (messages[action]) setFeedback({id: account.id, text: messages[action]});
-      if (creating) onNotice("Đã tạo tài khoản.");
-    } catch (cause) {
-      if (creating) setError(cause.message);
-      else setFeedback({id: account.id, error: true, text: cause.message});
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <section className="card admins-card">
-    <div className="admins-intro"><div><h2>Quản lý tài khoản</h2><p>Chỉ quản trị viên mới có thể thay đổi quyền truy cập nội bộ.</p></div></div>
-    <form className="account-create" onSubmit={event => {
-      event.preventDefault();
-      update(null, "create", Object.fromEntries(new FormData(event.currentTarget)), event.currentTarget);
-    }}>
-      <h3>Tạo tài khoản</h3>
-      <label>Họ tên<input name="name" required minLength={2} maxLength={120} disabled={busy}/></label>
-      <label>Email<input name="email" type="email" required maxLength={254} disabled={busy}/></label>
-      <label>Vai trò<select name="role" disabled={busy}>{roles}</select></label>
-      <button className="button primary" disabled={busy}>Tạo tài khoản</button>
-    </form>
-    {error && <div className="inline-error" role="alert">{error}</div>}
-    {tempPassword?.creating && <TemporaryPasswordPanel result={tempPassword} onClose={() => setTempPassword(null)} />}
-    <div className="responsive-table"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-      {accounts.map(account => {
-        const self = account.id === currentUserId;
-        const active = account.status === "active";
-        const locked = account.status === "disabled";
-        return <tr key={account.id}>
-          <td><strong>{account.name}</strong><small>{account.email}</small></td>
-          <td><span className="account-caption">Vai trò</span>
-            {active && !self ? <select aria-label={`Vai trò của ${account.name}`} disabled={busy} value={account.role}
-              onChange={event => update(account, "role", {role: event.target.value})}>{roles}</select>
-              : <strong>{account.role === "admin" ? "Quản trị viên" : "Thành viên"}</strong>}
-          </td>
-          <td><span className={active ? "account-active" : ""}>{locked ? "Đã khóa" : active ? "Đang hoạt động" : "Chưa kích hoạt"}</span>
-            <small>{account.lastLoginAt ? "Đăng nhập gần nhất " + new Date(account.lastLoginAt).toLocaleString("vi-VN") : "Chưa ghi nhận đăng nhập"}</small>
-          </td>
-          <td>
-            {self ? <strong>Bạn đang đăng nhập</strong> : active ?
-              <span className="table-actions">
-                <button disabled={busy} className="button subtle" onClick={() => update(account, "reset-password")}>Cấp mật khẩu tạm</button>
-                <button disabled={busy} className="button danger" onClick={() => update(account, "lock")}>Khóa</button>
-              </span> : locked && (account.hasLocalPassword === true ?
-                <button disabled={busy} className="button subtle" onClick={() => update(account, "unlock")}>Mở khóa</button>
-                : <span>{account.hasLocalPassword === false ? "Chưa có mật khẩu nội bộ nên không thể mở khóa tại đây." : "Chưa xác định được điều kiện mở khóa."}</span>)}
-            {feedback?.id === account.id && <small role={feedback.error ? "alert" : "status"}>{feedback.text}</small>}
-            {tempPassword?.id === account.id && !tempPassword.creating && <TemporaryPasswordPanel result={tempPassword} onClose={() => setTempPassword(null)} />}
-          </td>
-        </tr>;
-      })}
-      {!accounts.length && !error && <tr><td colSpan="4">Chưa có tài khoản.</td></tr>}
-    </tbody></table></div>
-    <div className="role-notes"><h3>Quyền hạn</h3><div><strong>Quản trị viên</strong><span>Quản lý hồ sơ, bài viết, sự kiện, phân quyền và xét duyệt yêu cầu.</span></div><div><strong>Thành viên</strong><span>Xem phả đồ nội bộ, hồ sơ, sự kiện và gửi câu chuyện chờ duyệt.</span></div></div>
-    <div className="privacy-note">Tài khoản, phiên đăng nhập và dữ liệu dòng họ được lưu bền vững trong cơ sở dữ liệu SQLite của máy chủ. Khi triển khai thực tế, hãy bật HTTPS, cấu hình `APP_ORIGINS` và sao lưu tệp cơ sở dữ liệu định kỳ.</div>
-  </section>;
-}
-
 function AdminApprovalsPage({ onNotice, onError, onPublished }) {
   const [requests, setRequests] = useState([]);
   const [stories, setStories] = useState([]);
@@ -2166,7 +2050,7 @@ function LegacyPublicSite({ family, posts, siteName, siteIntro, theme, onBack, o
 
 function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bootstrapRequired = false, bootstrapEnabled = false, bootstrapTokenRequired = false, loadError = "", onAuthenticate, onJoin, onContact, onBack }) {
   const sections = ["Trang chủ", "Về dòng họ", "Sự kiện", "Tin tức", "Ký ức & Phả ký", "Liên hệ"];
-  const [section, setSection] = useState(() => onBack ? "Trang chủ" : socialInitialSection());
+  const [section, setSection] = useState(() => onBack ? "Trang chủ" : window.location.hash === "#dang-nhap" ? "Đăng nhập" : socialInitialSection());
   const [openPostId, setOpenPostId] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);

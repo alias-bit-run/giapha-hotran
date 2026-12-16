@@ -42,3 +42,42 @@
 @container (max-width: 31rem) {
   .admins-card .account-create { grid-template-columns:minmax(0,1fr) }
 }
+
+.admins-card .au-head,.au-head>div,.au-dialog footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.au-head button[aria-pressed=true]{background:#f8ebdc}
+.admins-card button svg{flex:none;margin-right:5px}
+.au-filters{display:grid;grid-template-columns:2fr 1fr 1.2fr;gap:12px;margin:16px 0}
+.admins-card :is(.au-filters,.au-dialog) label{display:grid;gap:6px;min-width:0;font-weight:600}
+.app-shell .admins-card :is(.au-filters,.au-dialog) :is(input,select){
+ width:100%;min-width:0;min-height:48px;box-sizing:border-box;padding:9px 12px;font:inherit;font-size:max(16px,.94rem);
+ background:white;color:#36271f;border:1px solid #a78e74;border-radius:8px
+}
+.admins-card .au-dialog input[readonly]{background:#f3efe8;color:#5d5149}
+.admins-card .responsive-table th:nth-child(2){width:16%}
+.admins-card .responsive-table th:last-child{width:32%}
+.admins-card .responsive-table .table-actions{display:flex;gap:8px;flex-wrap:wrap}
+.au-help{margin-top:18px}
+.au-help summary{cursor:pointer;padding:10px 0;color:#742522;font-weight:600}
+.au-dialog{margin:auto;padding:22px;width:min(480px,94vw);max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;border:1px solid #dbc5ab;border-radius:16px;color:#41291f;box-sizing:border-box}
+.au-dialog::backdrop{background:#28181188}
+.au-dialog form{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.au-dialog :is(h2,p){margin:0;line-height:1.5}
+.au-dialog h2{font-size:1.2rem}
+.au-dialog .au-target{font-weight:650}
+.au-dialog .temp-password-panel{display:grid;grid-template-columns:minmax(0,1fr);padding:10px;gap:12px}
+.au-dialog .temp-password-actions{display:flex;gap:8px;flex-wrap:wrap}
+.au-dialog .temp-password-actions button{flex:1 1 auto}
+.au-dialog footer{justify-content:flex-end}
+.au-dialog small,.au-dialog p{font-size:max(16px,.9rem)}
+@container (max-width:44rem){
+ .au-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .au-filters label:first-child{grid-column:1/-1}
+ .admins-card .responsive-table td:last-child .table-actions .button{flex:1 1 130px;width:auto}
+ .au-head>div{flex:1 1 100%}
+ .au-head>.button{width:100%}
+}
+@container (max-width:22rem){
+ .au-filters{grid-template-columns:minmax(0,1fr)}
+ .au-dialog{padding:14px}
+ .au-dialog footer button{flex:1 1 auto}
+}

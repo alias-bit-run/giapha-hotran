@@ -64,3 +64,47 @@ test('Only eligible accounts can be unlocked and self-management stays blocked',
  assert.equal((await restored.json()).status, 'active');
  assert.equal((await call(path+'/unlock','POST')).status, 409);
 });
+
+test('Edit, trash and restore preserve people, refuse stale changes and revoke sessions',async()=>{
+ const before=sqlite.prepare('SELECT * FROM people ORDER BY id').all();
+ const me=(await (await call('','GET')).json()).find(u=>u.email==='admin@example.org');
+ for(const suffix of ['/trash','/restore',''])assert.equal((await call('/'+me.id+suffix,suffix?'POST':'PATCH',{})).status,409);
+ const created=await (await call('','POST',{name:'Người thử',email:'test-new@example.org'})).json();
+ const path='/'+created.id;
+ const previous={name:created.name,email:created.email,role:created.role,status:created.status};
+ const edit={previous,name:'Tên mới',email:'NEW@example.org',role:'member'};
+ const login=await api('/api/auth/login',{method:'POST',data:{email:created.email,password:created.temporaryPassword}});
+ assert.equal(login.status,200);
+ const memberCookie=cookieOf(login);
+ assert.ok(memberCookie);
+ assert.equal((await api('/api/admin/users'+path+'/trash',{method:'POST',cookie:memberCookie})).status,403);
+ assert.equal((await call(path,'PATCH',{...edit,email:'ADMIN@example.org'})).status,409);
+ assert.equal((await call(path,'PATCH',{...edit,role:'owner'})).status,400);
+ assert.equal((await call(path,'PATCH',edit)).status,200);
+ assert.equal((await call(path,'PATCH',edit)).status,409);
+ assert.equal((await api('/api/family',{cookie:memberCookie})).status,401);
+ assert.equal((await call(path+'/trash','POST')).status,200);
+ assert.equal((await call(path+'/unlock','POST')).status,409);
+ assert.equal((await call(path+'/reset-password','POST')).status,409);
+ assert.equal((await call('','POST',{name:'Trùng',email:edit.email})).status,409);
+ const restored=await (await call(path+'/restore','POST')).json();
+ assert.equal(restored.status,'disabled');
+ assert.equal(restored.name,edit.name);
+ assert.equal(restored.email,'new@example.org');
+ assert.equal((await call(path+'/unlock','POST')).status,200);
+ assert.equal((await api('/api/family',{cookie:memberCookie})).status,401);
+ assert.deepEqual(sqlite.prepare('SELECT * FROM people ORDER BY id').all(),before);
+ assert.equal((await api('/api/admin/users'+path+'/trash',{method:'POST'})).status,401);
+});
+test('Social identity stays attached to the original account',async()=>{
+ sqlite.exec("CREATE TABLE IF NOT EXISTS auth_identities(id TEXT PRIMARY KEY,provider TEXT,subject TEXT,user_id TEXT,created_at TEXT)");
+ sqlite.exec("INSERT INTO users(id,name,email,role,password_hash,status,created_at) VALUES('linked','Tài khoản liên kết','linked@example.org','member','social-only:fixture','active','2026-01-01')");
+ sqlite.exec("INSERT INTO auth_identities VALUES('fixture','apple','subject','linked','2026-01-01')");
+ const previous=(await (await call('','GET')).json()).find(u=>u.id==='linked');
+ assert.equal(previous.hasIdentity,true);
+ assert.equal((await call('/linked','PATCH',{...previous,previous,email:'another@example.org'})).status,409);
+ assert.equal((await call('/linked/reset-password','POST')).status,409);
+ assert.equal((await call('/linked','DELETE')).status,204);
+ assert.equal((await call('/linked/unlock','POST')).status,200);
+ assert.equal(sqlite.prepare("SELECT user_id FROM auth_identities WHERE id='fixture'").get().user_id,'linked');
+});
