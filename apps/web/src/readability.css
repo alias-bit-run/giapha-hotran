@@ -92,7 +92,7 @@ html[data-contrast=true] :is(.lookup-shortcuts button,.network-review,.relative-
  .kinship-card .relative-pick,.kinship-card .relative-pick label{gap:5px}
  .relative-tools button{flex:1 1 122px}
  .tree-card .fnet-panel .fnet-header {padding:7px 10px}
- .tree-card .fnet-panel .fnet-header h2{display:none}
+ .tree-card .fnet-panel .fnet-header h2{display:block;font-size:max(16px,.95rem);line-height:1.3}
  .tree-card .fnet-panel .fnet-totals{width:auto}
  .fnet-options .fnet-small-button{font-size:16px;padding-inline:6px}
  .network-scale .fnet-zoom{max-width:none}

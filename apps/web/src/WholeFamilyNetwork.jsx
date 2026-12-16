@@ -108,7 +108,7 @@ export function WholeFamilyNetwork({people=[],focusId,onFocusChange,onSelect,vie
  if(!people.length)return <section className="fnet-panel" role="status">Chưa có hồ sơ gia phả.</section>;
  return <section className="fnet-panel" aria-label="Phả đồ toàn họ nhiều quan hệ">
   <div className="fnet-header">
-   <h2>Phả đồ toàn họ</h2>
+   <h2>Liên kết nhiều nhánh gia đình</h2>
    <div className="fnet-totals" role="status">
     <strong>{graph.counts.people}</strong> người · <strong>{graph.counts.partners}</strong> phối ngẫu
     · <strong>{graph.counts.parentEdges}</strong> đường cha/mẹ
