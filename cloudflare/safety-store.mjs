@@ -114,6 +114,13 @@ export async function siteSnapshot(db,{origin='',contentOnly=false}={}) {
   const verified=await db.prepare('SELECT '+checks.join(',')).first();
   if(!verified||names.some(t=>verified[t]!==0))throw Error('SCHEMA_CHECK_FAILED');
  }catch{
+  // Only diagnose the offending table on the failure path.
+  for(const t of names){
+   const info=await db.prepare('PRAGMA table_info('+q(t)+')').all();
+   const actual=info.results.map(r=>r.name).sort().join('|');
+   const expected=columns[t].map(c=>c==='payload_hex'?'payload':c).sort().join('|');
+   if(actual!==expected)fail('Cấu trúc bảng '+t+' đã thay đổi. Cần cập nhật công cụ sao lưu; không bỏ sót cột dữ liệu.',409);
+  }
   fail('Không xác minh được cấu trúc các bảng. Đã dừng để tránh sao lưu thiếu dữ liệu.',409);
  }
  const parts=names.map(t=>`SELECT '${t}' t,CAST(${q(columns[t][0]==='seq'?'id':columns[t][0])} AS TEXT) k,${rowJSON(t)} r FROM ${q(t)}`);
