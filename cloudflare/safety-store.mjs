@@ -100,17 +100,21 @@ export async function siteSnapshot(db,{origin='',contentOnly=false}={}) {
   const unknown=existing.filter(t=>!Object.hasOwn(columns,t)&&!INTERNAL.has(t));
  if(unknown.length)fail('Có bảng dữ liệu chưa được hỗ trợ trong bản sao an toàn: '+unknown.join(', ')+'. Không xuất bản sao thiếu dữ liệu.',409);
  const names=Object.keys(columns).filter(t=>existing.includes(t)&&(!contentOnly||CONTENT.includes(t)));
- // D1 disallows joining sqlite_master with pragma_table_info(m.name).
- // Keep the same strict column check, using only allowlisted table names.
- const checks=names.map(t=>db.prepare('PRAGMA table_info('+q(t)+')'));
- // D1 can read the entire list in one batch. Lightweight SQLite adapters
- // without read batches expose results only through Statement.all().
- const schema=typeof checks[0]?.raw==='function'
-  ?await db.batch(checks):await Promise.all(checks.map(stmt=>stmt.all()));
- for(const [i,t] of names.entries()){
-  const actual=schema[i].results.map(r=>r.name).sort().join('|');
-  const expected=columns[t].map(c=>c==='payload_hex'?'payload':c).sort().join('|');
-  if(actual!==expected)fail('Cấu trúc bảng '+t+' đã thay đổi. Cần cập nhật công cụ sao lưu; không bỏ sót cột dữ liệu.',409);
+ // D1 denies the table-valued pragma_table_info join. Compile a zero-row
+ // projection for each allowlisted table in one read. Qualified identifiers
+ // require every expected column to exist. UNION also requires equal column
+ // counts, so an extra column fails even for empty tables. Order is irrelevant.
+ const checks=names.map(t=>{
+  const cols=columns[t].map(c=>'src.'+q(c==='payload_hex'?'payload':c));
+  return '(SELECT count(*) FROM (SELECT * FROM '+q(t)+
+   ' UNION ALL SELECT '+cols.join(',')+' FROM '+q(t)+' AS src LIMIT 0)) AS '+q(t);
+ });
+ if(!checks.length)fail('Không có bảng dữ liệu để sao lưu.',409);
+ try{
+  const verified=await db.prepare('SELECT '+checks.join(',')).first();
+  if(!verified||names.some(t=>verified[t]!==0))throw Error('SCHEMA_CHECK_FAILED');
+ }catch{
+  fail('Không xác minh được cấu trúc các bảng. Đã dừng để tránh sao lưu thiếu dữ liệu.',409);
  }
  const parts=names.map(t=>`SELECT '${t}' t,CAST(${q(columns[t][0]==='seq'?'id':columns[t][0])} AS TEXT) k,${rowJSON(t)} r FROM ${q(t)}`);
  parts.push("SELECT '__revision__','1',json_object('revision',revision) FROM safety_control WHERE id=1");
