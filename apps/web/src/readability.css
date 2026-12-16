@@ -1,0 +1,103 @@
+/* Common reading and touch sizes for family lookup. */
+:root { --lookup-line:#d8c6ae; --lookup-ink:#502d20; --lookup-accent:#792b25 }
+.lookup-shortcuts,.relative-tools,.network-review,.network-scale {
+ display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;
+}
+.lookup-shortcuts {margin-block:14px}
+.lookup-shortcuts button {
+ flex:1 1 160px;min-height:48px;align-self:stretch;padding:10px 14px;
+ background:#fffdfa;color:var(--lookup-accent);border:1px solid var(--lookup-line);
+ border-radius:10px;font:650 max(16px,.94rem)/1.4 var(--app-font-family,sans-serif);
+ cursor:pointer;overflow-wrap:anywhere;
+}
+.lookup-shortcuts small{display:block;color:#645345;font-size:max(14px,.8rem);font-weight:500}
+.lookup-shortcuts button:hover,.network-guide summary:hover {background:#faf0e2}
+.person-profile-toolbar button[aria-pressed=true],.network-scale button[aria-pressed=true]{
+ background:var(--lookup-accent);color:white
+}
+.app-shell :is(.kinship-card,.person-profile-toolbar,.fnet-controls,.network-review) :is(button,input:not([type=checkbox]),select){
+ min-height:46px;font-size:max(16px,.9rem)
+}
+.app-shell .fnet-controls .fnet-zoom button:not(.fnet-reset){font-size:23px}
+.app-shell .fnet-controls .fnet-zoom button.fnet-reset{font-size:16px}
+.app-shell .kinship-card .kinship-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.relative-pick,.relative-pick label{display:grid;gap:8px;min-width:0;align-content:start}
+.relative-pick label{font-weight:650;color:var(--lookup-ink)}
+.kinship-card .relative-pick :is(select,input){
+ width:100%;min-width:0;max-width:100%;padding:9px 12px;border:1px solid #9d866e;
+ color:#392c21;background:white;border-radius:8px;text-overflow:ellipsis
+}
+.relative-pick small,.kinship-result{overflow-wrap:anywhere}
+.kinship-card .kinship-result small,.relative-pick small{font-size:max(15px,.85rem);line-height:1.5}
+.relative-tools{margin-block:12px}
+.fnet-header{padding:8px 16px;gap:4px;align-items:center}
+.fnet-header h2{font-size:1.1rem;margin:0}
+.fnet-header .fnet-totals{padding:0;border:0;background:none;max-width:none;font-size:max(14px,.83rem)}
+.network-review{padding:8px 16px;justify-content:space-between;background:#fff4db;color:#613b18;font-size:max(15px,.86rem)}
+.network-review span{flex:1 1 300px}
+.network-scale{flex:1 1 320px;max-width:390px}
+.network-scale .fnet-zoom{flex:1 1 300px}
+.network-guide summary{padding:10px 16px;min-height:44px;font-weight:600;cursor:pointer;color:var(--lookup-accent);font-size:max(16px,.9rem)}
+.fnet-panel .fnet-controls{padding:9px 14px;gap:10px}
+.fnet-options label,.fnet-legend span,.fnet-instruction,.fnet-find label,.fnet-footnote{font-size:max(14px,.84rem);line-height:1.5}
+.fnet-options label{min-height:44px}
+.fnet-options input[type=checkbox]{flex:none;width:21px;height:21px}
+.fnet-scroll{cursor:grab}
+.fnet-scroll:active{cursor:grabbing}
+.fnet-scroll .fnet-node{cursor:default}
+.fnet-scroll .fnet-node-actions button{min-height:36px;font-size:14px}
+.fnet-scroll .fnet-node {gap:4px;padding:8px}
+.fnet-scroll .fnet-node>strong{font-size:16px}
+.fnet-scroll .fnet-node :is(.fnet-node-branch,small){font-size:13px}
+.fnet-scroll[data-fit=true]{overflow:hidden}
+.app-shell :is(.page-heading h1,.kinship-card h2,.fnet-header h2){overflow-wrap:anywhere}
+.app-shell .side-nav .nav-item{min-height:44px;font-size:max(16px,.91rem)}
+.app-shell .side-nav .nav-group{font-size:max(14px,.8rem);letter-spacing:.04em}
+.app-shell .side-nav .nav-item svg{width:22px;height:22px}
+.app-shell .page-heading h1{font-size:clamp(24px,1.55rem,36px);line-height:1.3}
+.app-shell :is(.page-heading p,.event-details p,.event-meta,.post-excerpt),.public-hero-description{
+ font-size:max(16px,.95rem);line-height:1.55
+}
+.public-hero-note,.public-intro .eyebrow{font-size:max(15px,.85rem);line-height:1.5}
+:is(.app-shell,.public-site) :is(button,summary,select,input,textarea,a):focus-visible{
+ outline:3px solid #8a4e1e;outline-offset:2px
+}
+html[data-senior=true] :is(.network-review,.network-guide summary,.relative-pick small,.fnet-options label,.lookup-shortcuts button){font-size:20px;line-height:1.5}
+html[data-senior=true] .fnet-scroll .fnet-node>strong{font-size:19px}
+html[data-senior=true] .fnet-scroll .fnet-node small{font-size:14px}
+html[data-contrast=true] :is(.lookup-shortcuts button,.network-review,.relative-pick label,.network-guide summary,.fnet-header .fnet-totals){color:#271609;background:white;border-color:#5f4027}
+@media(max-width:700px){
+ .app-shell .page-heading h1{font-size:max(24px,1.15rem)}
+ .lookup-shortcuts,.relative-tools{gap:8px}
+ .relative-tools button{flex:1 1 140px}
+ .fnet-panel .fnet-controls{padding:8px;gap:6px}
+ .network-scale{max-width:100%;gap:6px}
+ .fnet-panel .fnet-options{gap:8px}
+ .network-scale .fnet-small-button,.fnet-options .fnet-small-button{flex:1 1 auto}
+ .fnet-panel .fnet-find{min-width:0}
+ .fnet-options label{max-width:100%}
+ .person-profile-toolbar>div{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+ .person-profile-toolbar>div button{flex:1 1 135px;white-space:normal}
+}
+@media print{.network-guide,.network-review,.lookup-shortcuts{display:none!important}}
+
+.kinship-card>p{margin:0;line-height:1.5}
+.kinship-card .kinship-result{padding:14px}
+.kinship-result h2,.kinship-result p{margin:4px 0}
+.kinship-result p{line-height:1.55}
+.app-shell .sidebar .side-nav .nav-item{min-height:50px;padding-block:6px}
+@media(max-width:700px){
+ .kinship-card{padding:14px}
+ .app-shell .kinship-card .kinship-fields{margin:12px 0;gap:10px}
+ .kinship-card .relative-pick,.kinship-card .relative-pick label{gap:5px}
+ .relative-tools button{flex:1 1 122px}
+ .tree-card .fnet-panel .fnet-header {padding:7px 10px}
+ .tree-card .fnet-panel .fnet-header h2{display:block;font-size:max(16px,.95rem);line-height:1.3}
+ .tree-card .fnet-panel .fnet-totals{width:auto}
+ .fnet-options .fnet-small-button{font-size:16px;padding-inline:6px}
+ .network-scale .fnet-zoom{max-width:none}
+}
+.app-shell .toast{pointer-events:none;max-width:min(440px,90vw);font-size:max(16px,.9rem);line-height:1.45}
+@media(max-width:800px){
+ .app-shell .toast{bottom:calc(106px + env(safe-area-inset-bottom,0px));right:5vw}
+}
