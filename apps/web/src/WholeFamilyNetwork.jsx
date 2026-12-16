@@ -7,6 +7,19 @@ const EMPTY={available:false,partnerships:[],parentSets:[],truncated:false};
 const fold=value=>String(value||'').normalize('NFD')
  .replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().trim();
 const textFor = link => link.kind==='partner'?'phối ngẫu':LABELS[link.subtype]||'cha/mẹ';
+export function TreeZoom({zoom,resize,className=""}){
+ return (
+    <section className={("fnet-zoom "+className).trim()} role="group" aria-label="Thu phóng phả đồ">
+     <button type="button" aria-label="Thu nhỏ phả đồ" disabled={zoom<=50} onClick={()=>resize(Math.max(50,zoom-10))}>−</button>
+     <input type="range" aria-label="Tỷ lệ phả đồ" aria-valuetext={zoom+'%'} min="50" max="200" step="5"
+      value={zoom} onChange={e=>resize(e.target.valueAsNumber)}/>
+     <button type="button" aria-label="Phóng to phả đồ" disabled={zoom>=200} onClick={()=>resize(Math.min(200,zoom+10))}>+</button>
+     <output>{zoom}%</output>
+     <button type="button" className="fnet-reset" onClick={()=>resize(100)}>Đặt lại</button>
+    </section>
+ );
+}
+
 export function WholeFamilyNetwork({people=[],focusId,onFocusChange,onSelect,viewportRef}){
  const [snapshot,setSnapshot]=useState(EMPTY),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [showUnreviewed,setShowUnreviewed]=useState(false),[term,setTerm]=useState(''),[limits,setLimits]=useState(750);
@@ -106,14 +119,7 @@ export function WholeFamilyNetwork({people=[],focusId,onFocusChange,onSelect,vie
      {graph.truncated&&limits<2000&&<button className="fnet-small-button" onClick={()=>setLimits(n=>Math.min(2000,n+250))}>Hiện thêm 250 người</button>}
      <button className="fnet-small-button" onClick={()=>center(graph.nodes[0]?.id)}>Về thế hệ đầu</button>
     </div>
-    <div className="fnet-zoom" role="group" aria-label="Thu phóng phả đồ">
-     <button type="button" aria-label="Thu nhỏ phả đồ" disabled={zoom<=50} onClick={()=>resize(zoom-10)}>−</button>
-     <input type="range" aria-label="Tỷ lệ phả đồ" aria-valuetext={zoom+'%'} min="50" max="200" step="5"
-      value={zoom} onChange={e=>resize(e.target.valueAsNumber)}/>
-     <button type="button" aria-label="Phóng to phả đồ" disabled={zoom>=200} onClick={()=>resize(zoom+10)}>+</button>
-     <output>{zoom}%</output>
-     <button type="button" className="fnet-reset" onClick={()=>resize(100)}>Đặt lại</button>
-    </div>
+    <TreeZoom zoom={zoom} resize={resize}/>
   </div>
   <div className="fnet-legend" aria-label="Chú giải đường nối">
     <span><i className="fnet-swatch fnet-swatch-parent"/> Cha/mẹ → con</span>

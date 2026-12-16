@@ -13,7 +13,7 @@ import "./phase41.css";
 import "./phase42.css";
 import { KinshipPage } from "./KinshipPage.jsx";
 import { FocusedFamilyTree } from "./FocusedFamilyTree.jsx";
-import { WholeFamilyNetwork } from "./WholeFamilyNetwork.jsx";
+import { WholeFamilyNetwork, TreeZoom } from "./WholeFamilyNetwork.jsx";
 import { ProfileFamilyRelations } from "./ProfileFamilyRelations.jsx";
 import { buildGedcom } from "./gedcom-export.mjs";
 import { GedcomImportPanel } from "./GedcomImportPanel.jsx";
@@ -1275,10 +1275,22 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
     panStart.current = null;
   }
 
+  function resizeLineage(next) {
+    const canvas=canvasRef.current;
+    if (canvas && zoom!==next) {
+      const ratio=next/zoom;
+      viewportRef.current={
+        left:Math.max(0,(canvas.scrollLeft+canvas.clientWidth/2)*ratio-canvas.clientWidth/2),
+        top:Math.max(0,(canvas.scrollTop+canvas.clientHeight/2)*ratio-canvas.clientHeight/2)
+      };
+    }
+    setZoom(next);
+  }
+
   function handleCanvasWheel(event) {
     if (!event.ctrlKey) return;
     event.preventDefault();
-    setZoom((current) => Math.min(150, Math.max(50, current + (event.deltaY < 0 ? 10 : -10))));
+    resizeLineage(Math.min(200, Math.max(50, zoom + (event.deltaY < 0 ? 10 : -10))));
   }
 
   const simpleView=view!=="network"&&view!=="focus";
@@ -1308,7 +1320,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
             <button className="button subtle" type="button" onClick={()=>onBook({includeLiving:gedcomIncludeLiving,includeBiography:bookIncludeBiography})}>⇩ Tải sách gia phả</button>
           </div>}
         </div>;
-  const zoomTools=<div className="tree-zoom-controls"><button aria-label="Thu nhỏ phả đồ" onClick={() => setZoom((current) => Math.max(50, current - 10))}>−</button><span>{zoom}%</span><button aria-label="Phóng to phả đồ" onClick={() => setZoom((current) => Math.min(150, current + 10))}>+</button><button onClick={() => { setZoom(100); setPan({ x: 0, y: 0 }); viewportRef.current={left:0,top:0}; if(canvasRef.current){canvasRef.current.scrollLeft=0;canvasRef.current.scrollTop=0;} }}>Đặt lại</button></div>;
+  const zoomTools=<TreeZoom zoom={zoom} resize={resizeLineage} className={mobile?"tm-zoom":""}/>;
   return (
     <section className="card tree-card" data-wide={wide} data-options={filtersOpen} data-mode={view}>
       {mobile ? <div className="tm-controls">
@@ -1326,11 +1338,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
         </div>
         {simpleView&&!wide&&<div className="tm-find">
           <label><Icon small>search</Icon><input type="search" aria-label="Tìm thành viên trong phả đồ" placeholder="Tìm theo tên" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-          {view==="lineage"&&<div className="tm-zoom">
-            <button aria-label="Thu nhỏ phả đồ" disabled={zoom<=50} onClick={()=>setZoom(z=>Math.max(50,z-10))}>−</button>
-            <button aria-label="Đặt lại thu phóng" onClick={()=>setZoom(100)}>{zoom}%</button>
-            <button aria-label="Phóng to phả đồ" disabled={zoom>=150} onClick={()=>setZoom(z=>Math.min(150,z+10))}>+</button>
-          </div>}
+          {view==="lineage"&&zoomTools}
         </div>}
         {wide&&view==="lineage"&&<div className="tm-wide">{zoomTools}</div>}
         <dialog ref={sheet} className="tm-sheet" aria-labelledby="tm-heading" onClick={e=>{if(e.target===sheet.current)sheet.current.close()}}>
