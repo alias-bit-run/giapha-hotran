@@ -1,0 +1,44 @@
+.admins-card { container-type:inline-size; overflow-wrap:anywhere }
+.admins-card .account-create {
+  grid-template-columns:1fr 1.35fr minmax(10.5rem, .85fr) auto;
+  gap:12px;
+  margin:20px 0;
+}
+.admins-card .account-create h3 { margin:0 }
+.admins-card .account-create label { font-weight:600 }
+.app-shell .admins-card :is(.account-create input, select, .button, .table-actions .button) {
+  min-width:0;
+  min-height:48px!important;
+  font-size:max(16px,.94rem)!important;
+  line-height:1.35!important;
+  box-sizing:border-box;
+  white-space:normal;
+}
+.admins-card .responsive-table table { width:100%; min-width:0; table-layout:fixed }
+.admins-card .responsive-table :is(td,th) {
+  font-size:max(16px,.9rem); padding:12px 10px; white-space:normal; text-align:left;
+}
+.admins-card th:nth-child(2) { width:12rem }
+.admins-card th:last-child { width:30% }
+.admins-card td small { font-size:max(14px,.84rem); color:#65574c; white-space:normal }
+.admins-card .account-active, .admins-card small[role=status] { color:#286340; font-weight:600 }
+.admins-card small[role=alert] { color:#93291f }
+.admins-card .account-caption { display:none }
+.admins-card td .temp-password-panel { display:grid; grid-template-columns:minmax(0,1fr); padding:8px }
+.admins-card .temp-password-value { white-space:normal; overflow-wrap:anywhere; min-width:0 }
+.admins-card .temp-password-actions { flex-wrap:wrap }
+@container (max-width: 54rem) {
+  .admins-card .account-create { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .admins-card .responsive-table :is(table,tbody,tr,td) { display:block; width:100%; box-sizing:border-box }
+  .admins-card .responsive-table thead { display:none }
+  .admins-card .responsive-table tr {
+    border:1px solid var(--line); border-radius:12px; margin-bottom:12px; padding:14px; background:white;
+  }
+  .admins-card .responsive-table td { padding:5px 0; border:none }
+  .admins-card .responsive-table td:first-child { border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:6px }
+  .admins-card .account-caption { display:block; font-size:.85rem; color:#65574c; margin-bottom:3px }
+  .admins-card .responsive-table td:last-child .button { flex:1 1 auto; width:100% }
+}
+@container (max-width: 31rem) {
+  .admins-card .account-create { grid-template-columns:minmax(0,1fr) }
+}

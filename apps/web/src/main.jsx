@@ -49,6 +49,7 @@ import "./di-san-viet.css";
 import "./family-layout.css";
 import "./tree-mobile.css";
 import "./mobile-lists.css";
+import "./admin-users.css";
 import { ListSearch } from "./ListSearch.jsx";
 
 const navigation = [
@@ -1833,77 +1834,101 @@ function AdminsPage({ onNotice, currentUserId }) {
       .catch((cause) => setError(cause.message));
   }, []);
 
-  async function changeRole(account, role) {
-    setError("");
-    try {
-      const response = await fetch(`/api/admin/users/${account.id}/role`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role })
-      });
-      const result = await readJson(response);
-      if (!response.ok) throw new Error(result.error || "Không thể đổi vai trò.");
-      setAccounts((current) => current.map((item) => item.id === result.id ? result : item));
-      onNotice("Đã cập nhật vai trò tài khoản.");
-    } catch (cause) {
-      setError(cause.message);
-    }
-  }
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const roles = <><option value="member">Thành viên</option><option value="admin">Quản trị viên</option></>;
 
-  async function resetPassword(account) {
-    if (!window.confirm(`Cấp mật khẩu tạm cho ${account.name}? Họ sẽ bị đăng xuất mọi nơi và phải đổi mật khẩu ngay lần đăng nhập sau.`)) return;
-    setError("");
+  async function update(account, action, data, form) {
+    if (busy) return;
+    const creating = action === "create";
+    const target = creating ? data.email : account.email;
+    const confirmations = {
+      create: data?.role === "admin" && `Tạo tài khoản quản trị viên cho ${target}?`,
+      role: `Đổi quyền của ${target} thành ${data?.role === "admin" ? "Quản trị viên" : "Thành viên"}? Người này sẽ bị đăng xuất khỏi mọi thiết bị.`,
+      "reset-password": `Cấp mật khẩu tạm cho ${target}? Người này sẽ bị đăng xuất khỏi mọi thiết bị và phải đổi mật khẩu khi đăng nhập lại.`,
+      lock: `Khóa tài khoản ${target} và đăng xuất khỏi mọi thiết bị?`,
+      unlock: `Mở khóa tài khoản ${target}?`
+    };
+    if (confirmations[action] && !window.confirm(confirmations[action])) return;
+    setBusy(true);
+    setFeedback(null);
     setTempPassword(null);
+    if (creating) setError("");
     try {
-      const response = await fetch(`/api/admin/users/${account.id}/reset-password`, { method: "POST" });
-      const result = await readJson(response);
-      if (!response.ok) throw new Error(result.error || "Không thể cấp mật khẩu tạm.");
-      setTempPassword(result);
-    } catch (cause) {
-      setError(cause.message);
-    }
-  }
-
-  async function disableAccount(account) {
-    if (!window.confirm(`Vô hiệu hóa tài khoản ${account.email}?`)) return;
-    setError("");
-    try {
-      const response = await fetch(`/api/admin/users/${account.id}`, { method: "DELETE" });
+      const suffix = creating ? "" : "/" + encodeURIComponent(account.id) + (action === "lock" ? "" : "/" + action);
+      const response = await fetch("/api/admin/users" + suffix, {
+        method: action === "lock" ? "DELETE" : action === "role" ? "PATCH" : "POST",
+        ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+      });
       const result = response.status === 204 ? null : await readJson(response);
-      if (!response.ok) throw new Error(result?.error || "Không thể vô hiệu hóa tài khoản.");
-      setAccounts((current) => current.map((item) => item.id === account.id ? {...item, status: "disabled"} : item));
-      onNotice("Đã vô hiệu hóa tài khoản.");
+      if (!response.ok) throw new Error(result?.error || "Không thể cập nhật tài khoản.");
+      if (creating) {
+        const { temporaryPassword, ...user } = result;
+        setAccounts(current => [...current, user]);
+        form.reset();
+      } else {
+        setAccounts(current => current.map(item => {
+          if (item.id !== account.id) return item;
+          if (action === "lock") return {...item, status: "disabled"};
+          if (action === "reset-password") return {...item, hasLocalPassword: true};
+          return result;
+        }));
+      }
+      if (creating || action === "reset-password") setTempPassword({...result, creating});
+      const messages = {role: "Đã đổi vai trò.", lock: "Đã khóa tài khoản.", unlock: "Đã mở khóa."};
+      if (messages[action]) setFeedback({id: account.id, text: messages[action]});
+      if (creating) onNotice("Đã tạo tài khoản.");
     } catch (cause) {
-      setError(cause.message);
+      if (creating) setError(cause.message);
+      else setFeedback({id: account.id, error: true, text: cause.message});
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function createAccount(event) {
-    event.preventDefault(); setError(""); setTempPassword(null);
-    const form = event.currentTarget;
-    try {
-      const response = await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
-      const result = await readJson(response);
-      if (!response.ok) throw new Error(result.error);
-      const { temporaryPassword, ...account } = result;
-      setAccounts(current => [...current, account]); setTempPassword(result); form.reset();
-    } catch (cause) { setError(cause.message); }
-  }
-  async function unlockAccount(account) {
-    try {
-      const response = await fetch(`/api/admin/users/${account.id}/unlock`, { method: "POST" });
-      const result = await readJson(response); if (!response.ok) throw new Error(result.error);
-      setAccounts(current => current.map(item => item.id === result.id ? result : item));
-    } catch (cause) { setError(cause.message); }
-  }
   return <section className="card admins-card">
-    <div className="admins-intro"><span className="admin-shield">♧</span><div><h2>Quản lý tài khoản được duyệt</h2><p>Chỉ quản trị viên mới có thể thay đổi quyền truy cập nội bộ.</p></div></div>
-    {error && <div className="inline-error">{error}</div>}
-    <form className="account-create" onSubmit={createAccount}><h3>Tạo tài khoản</h3><label>Họ tên <input name="name" required minLength={2}/></label> <label>Email <input name="email" type="email" required/></label> <label>Vai trò <select name="role"><option value="member">Thành viên</option><option value="admin">Quản trị viên</option></select></label> <button className="button primary">Tạo tài khoản</button></form>
-    {tempPassword && <TemporaryPasswordPanel result={tempPassword} onClose={() => setTempPassword(null)} />}
-    <div className="responsive-table"><table><thead><tr><th>TÀI KHOẢN</th><th>VAI TRÒ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody>
-      {accounts.map((account) => <tr key={account.id}><td><span className="table-person"><span className="avatar">{account.name.charAt(0)}</span><span><strong>{account.name}</strong><small>{account.email}</small></span></span></td><td><select aria-label={`Vai trò của ${account.name}`} disabled={account.status !== "active" || account.id === currentUserId} value={account.role} onChange={(event) => changeRole(account, event.target.value)}><option value="member">Thành viên</option><option value="admin">Quản trị viên</option></select></td><td><span>{account.status === "disabled" ? "Đã khóa" : "Đang hoạt động"}</span><small>Đăng nhập: {account.lastLoginAt ? new Date(account.lastLoginAt).toLocaleString("vi-VN") : "Chưa ghi nhận"}</small></td><td><span className="table-actions">{account.status === "active" && account.id !== currentUserId && <button className="button subtle" onClick={() => resetPassword(account)}>Cấp mật khẩu tạm</button>}{account.id !== currentUserId && (account.status === "disabled" ? <button className="button subtle" onClick={() => unlockAccount(account)}>Mở khóa</button> : <button className="button danger" onClick={() => disableAccount(account)}>Khóa</button>)}</span></td></tr>)}
-      {!accounts.length && <tr><td colSpan="4">Chưa có tài khoản.</td></tr>}
+    <div className="admins-intro"><div><h2>Quản lý tài khoản</h2><p>Chỉ quản trị viên mới có thể thay đổi quyền truy cập nội bộ.</p></div></div>
+    <form className="account-create" onSubmit={event => {
+      event.preventDefault();
+      update(null, "create", Object.fromEntries(new FormData(event.currentTarget)), event.currentTarget);
+    }}>
+      <h3>Tạo tài khoản</h3>
+      <label>Họ tên<input name="name" required minLength={2} maxLength={120} disabled={busy}/></label>
+      <label>Email<input name="email" type="email" required maxLength={254} disabled={busy}/></label>
+      <label>Vai trò<select name="role" disabled={busy}>{roles}</select></label>
+      <button className="button primary" disabled={busy}>Tạo tài khoản</button>
+    </form>
+    {error && <div className="inline-error" role="alert">{error}</div>}
+    {tempPassword?.creating && <TemporaryPasswordPanel result={tempPassword} onClose={() => setTempPassword(null)} />}
+    <div className="responsive-table"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+      {accounts.map(account => {
+        const self = account.id === currentUserId;
+        const active = account.status === "active";
+        const locked = account.status === "disabled";
+        return <tr key={account.id}>
+          <td><strong>{account.name}</strong><small>{account.email}</small></td>
+          <td><span className="account-caption">Vai trò</span>
+            {active && !self ? <select aria-label={`Vai trò của ${account.name}`} disabled={busy} value={account.role}
+              onChange={event => update(account, "role", {role: event.target.value})}>{roles}</select>
+              : <strong>{account.role === "admin" ? "Quản trị viên" : "Thành viên"}</strong>}
+          </td>
+          <td><span className={active ? "account-active" : ""}>{locked ? "Đã khóa" : active ? "Đang hoạt động" : "Chưa kích hoạt"}</span>
+            <small>{account.lastLoginAt ? "Đăng nhập gần nhất " + new Date(account.lastLoginAt).toLocaleString("vi-VN") : "Chưa ghi nhận đăng nhập"}</small>
+          </td>
+          <td>
+            {self ? <strong>Bạn đang đăng nhập</strong> : active ?
+              <span className="table-actions">
+                <button disabled={busy} className="button subtle" onClick={() => update(account, "reset-password")}>Cấp mật khẩu tạm</button>
+                <button disabled={busy} className="button danger" onClick={() => update(account, "lock")}>Khóa</button>
+              </span> : locked && (account.hasLocalPassword === true ?
+                <button disabled={busy} className="button subtle" onClick={() => update(account, "unlock")}>Mở khóa</button>
+                : <span>{account.hasLocalPassword === false ? "Chưa có mật khẩu nội bộ nên không thể mở khóa tại đây." : "Chưa xác định được điều kiện mở khóa."}</span>)}
+            {feedback?.id === account.id && <small role={feedback.error ? "alert" : "status"}>{feedback.text}</small>}
+            {tempPassword?.id === account.id && !tempPassword.creating && <TemporaryPasswordPanel result={tempPassword} onClose={() => setTempPassword(null)} />}
+          </td>
+        </tr>;
+      })}
+      {!accounts.length && !error && <tr><td colSpan="4">Chưa có tài khoản.</td></tr>}
     </tbody></table></div>
     <div className="role-notes"><h3>Quyền hạn</h3><div><strong>Quản trị viên</strong><span>Quản lý hồ sơ, bài viết, sự kiện, phân quyền và xét duyệt yêu cầu.</span></div><div><strong>Thành viên</strong><span>Xem phả đồ nội bộ, hồ sơ, sự kiện và gửi câu chuyện chờ duyệt.</span></div></div>
     <div className="privacy-note">Tài khoản, phiên đăng nhập và dữ liệu dòng họ được lưu bền vững trong cơ sở dữ liệu SQLite của máy chủ. Khi triển khai thực tế, hãy bật HTTPS, cấu hình `APP_ORIGINS` và sao lưu tệp cơ sở dữ liệu định kỳ.</div>

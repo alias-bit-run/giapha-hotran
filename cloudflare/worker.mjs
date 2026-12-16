@@ -107,7 +107,8 @@ export default {async fetch(req,env){try{
   if(replyMatch){const discussionId=decodeURIComponent(replyMatch[1]);const r=await run('INSERT INTO discussion_replies(id,discussion_id,author,body,created_at) SELECT ?,id,?,?,? FROM discussions WHERE id=?',id,user.name,content,createdAt,discussionId);if(!r.meta.changes)return error('Không tìm thấy chủ đề.',404);return json({id,author:user.name,body:content,createdAt},201);}
   await db.batch([stmt('INSERT INTO discussions(id,title,body,author,created_at) VALUES(?,?,?,?,?)',id,title,content,user.name,createdAt),auditStmt(user.name,'đã mở chủ đề trao đổi')]);return json({id,title,body:content,author:user.name,createdAt,replies:[]},201);
  }
- const managed=u=>({...pub(u),status:u.status,lastLoginAt:u.last_login_at});
+ const hasLocalPassword=u=>u.password_hash?.startsWith("pbkdf2:")===true;
+ const managed=u=>({...pub(u),hasLocalPassword:hasLocalPassword(u),status:u.status,lastLoginAt:u.last_login_at});
  if(p==='/api/admin/users'&&method==='POST'){
   const b=await body(),name=String(b.name||'').trim(),email=String(b.email||'').trim().toLowerCase(),role=b.role||'member';
   if(name.length<2||name.length>120||email.length>254||!/^\S+@\S+\.\S+$/.test(email)||!['admin','member'].includes(role))return error('Thông tin không hợp lệ.',400);
@@ -121,7 +122,13 @@ export default {async fetch(req,env){try{
   const id=decodeURIComponent(um[1]),action=um[2],u=await one('SELECT * FROM users WHERE id=?',id);
   if(!u)return error('Không tìm thấy tài khoản.',404);
   if(id===user.id)return error('Không thể thay đổi tài khoản đang đăng nhập tại đây.',409);
-  if(method==='POST'&&action==='unlock'&&u.status==='disabled'&&u.password_hash.startsWith('pbkdf2:')){await run("UPDATE users SET status='active' WHERE id=?",id);return json(managed(await one('SELECT * FROM users WHERE id=?',id)));}
+  if(method==='POST'&&action==='unlock'){
+   if(u.status!=='disabled')return error('Tài khoản không ở trạng thái đã khóa.',409);
+   if(!hasLocalPassword(u))return error('Không thể mở khóa tại đây vì tài khoản chưa có mật khẩu nội bộ.',409);
+   const updated=await run("UPDATE users SET status='active' WHERE id=? AND status='disabled' AND password_hash=?",id,u.password_hash);
+   if(!updated.meta.changes)return error('Tài khoản đã thay đổi. Vui lòng tải lại trang.',409);
+   return json(managed(await one('SELECT * FROM users WHERE id=?',id)));
+  }
   if(method==='POST'&&action==='reset-password'&&u.status==='active'){
    if(!await limit('reset-password',user.id,20))return error('Thử lại sau.',429);
    const temporaryPassword=rand().slice(0,24);await db.batch([stmt('UPDATE users SET password_hash=?,must_change_password=1 WHERE id=?',await hash(temporaryPassword),id),stmt('DELETE FROM sessions WHERE user_id=?',id)]);return json({id,name:u.name,email:u.email,temporaryPassword});
@@ -303,6 +310,6 @@ export default {async fetch(req,env){try{
  if(p==='/api/activity')return json(await all('SELECT id,actor,action,created_at AS createdAt FROM activity_logs ORDER BY seq DESC LIMIT 50'));
  if(p==='/api/stats/provinces')return json(await all("SELECT address AS province,COUNT(*) AS memberCount FROM people WHERE address<>'' GROUP BY address ORDER BY memberCount DESC"));
  if(p==='/api/admin/settings')return json(await settings());
- if(p==='/api/admin/users')return json(await all('SELECT id,name,email,role,status,last_login_at AS lastLoginAt,must_change_password AS mustChangePassword FROM users ORDER BY created_at'));
+ if(p==='/api/admin/users')return json((await all("SELECT id,name,email,role,status,last_login_at,must_change_password,substr(password_hash,1,7)='pbkdf2:' AS local_password FROM users ORDER BY created_at")).map(u=>({...pub(u),status:u.status,lastLoginAt:u.last_login_at,hasLocalPassword:!!u.local_password})));
  return error('Không tìm thấy API.',404);
  }catch(e){if(e instanceof RequestError)return error(e.message,e.status);if(e instanceof URIError)return error('Đường dẫn không hợp lệ.',400);console.error('Worker request failed',e.name);return error('Máy chủ không xử lý được yêu cầu.',500);}}};
