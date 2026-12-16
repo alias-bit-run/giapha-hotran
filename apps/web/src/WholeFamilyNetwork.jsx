@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {layoutWholeFamilyNetwork,NETWORK_LAYOUT} from './family-network.mjs';
 import {FAMILY_RELATION_LABELS as LABELS} from './family-focus.mjs';
 import './whole-family-network.css';
@@ -10,7 +10,26 @@ const textFor = link => link.kind==='partner'?'phối ngẫu':LABELS[link.subtyp
 export function WholeFamilyNetwork({people=[],focusId,onFocusChange,onSelect,viewportRef}){
  const [snapshot,setSnapshot]=useState(EMPTY),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [showUnreviewed,setShowUnreviewed]=useState(false),[term,setTerm]=useState(''),[limits,setLimits]=useState(750);
- const canvas=useRef(null),restored=useRef(false);
+ const [zoom,setZoom]=useState(()=>viewportRef?.current?.zoom??100);
+ const scale=zoom/100;
+ const canvas=useRef(null),restored=useRef(false),anchor=useRef(null);
+ const resize=value=>{
+  const el=canvas.current,next=Math.max(50,Math.min(200,value));
+  if(!el||next===zoom)return;
+  // When the whole board fits, its auto margins put its midpoint at the scrollport center.
+  anchor.current={
+   x:el.scrollWidth<=el.clientWidth ? graph.width/2 : (el.scrollLeft+el.clientWidth/2)/scale,
+   y:Math.min(graph.height/2,el.clientHeight/(2*scale))+el.scrollTop/scale
+  };
+  setZoom(next);
+ };
+ useLayoutEffect(()=>{
+  const el=canvas.current,point=anchor.current;
+  if(!el||!point)return;
+  anchor.current=null;
+  el.scrollTo({left:point.x*scale-el.clientWidth/2,top:point.y*scale-el.clientHeight/2,behavior:'instant'});
+  if(viewportRef)viewportRef.current={zoom,left:el.scrollLeft,top:el.scrollTop};
+ },[zoom,scale,viewportRef]);
  useEffect(()=>{
   const ctrl=new AbortController();
   setLoading(true);setError('');
@@ -33,26 +52,26 @@ export function WholeFamilyNetwork({people=[],focusId,onFocusChange,onSelect,vie
   const raf=requestAnimationFrame(()=>{
    if(!canvas.current)return;
    const saved=viewportRef?.current;
-   if(saved?.left||saved?.top){
+   if(saved?.zoom||saved?.left||saved?.top){
     canvas.current.scrollLeft=saved.left;canvas.current.scrollTop=saved.top;
    }else{
     const n=nodes.get(focusId)||graph.nodes[0];
     if(n){
-     canvas.current.scrollLeft=Math.max(0,n.x-canvas.current.clientWidth/2+NETWORK_LAYOUT.nodeWidth/2);
-     canvas.current.scrollTop=Math.max(0,n.y-canvas.current.clientHeight/2+NETWORK_LAYOUT.nodeHeight/2);
+     canvas.current.scrollLeft=Math.max(0,(n.x+NETWORK_LAYOUT.nodeWidth/2)*scale-canvas.current.clientWidth/2);
+     canvas.current.scrollTop=Math.max(0,(n.y+NETWORK_LAYOUT.nodeHeight/2)*scale-canvas.current.clientHeight/2);
     }
    }
    restored.current=true;
   });
   return()=>cancelAnimationFrame(raf);
- },[loading,graph,nodes,focusId,viewportRef]);
+ },[loading,graph,nodes,focusId,viewportRef,scale]);
  const center=id=>{
   const n=nodes.get(id),el=canvas.current;
   if(!n||!el)return;
   onFocusChange(id);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollTo({left:Math.max(0,n.x-el.clientWidth/2+NETWORK_LAYOUT.nodeWidth/2),
-   top:Math.max(0,n.y-el.clientHeight/2+NETWORK_LAYOUT.nodeHeight/2),
+  el.scrollTo({left:Math.max(0,(n.x+NETWORK_LAYOUT.nodeWidth/2)*scale-el.clientWidth/2),
+   top:Math.max(0,(n.y+NETWORK_LAYOUT.nodeHeight/2)*scale-el.clientHeight/2),
    behavior:reduced?'instant':'smooth'});
  };
  if(!people.length)return <section className="fnet-panel" role="status">Chưa có hồ sơ gia phả.</section>;
@@ -85,7 +104,15 @@ export function WholeFamilyNetwork({people=[],focusId,onFocusChange,onSelect,vie
      {snapshot.available&&snapshot.partnerships.concat(snapshot.parentSets).some(row=>row.verification==='proposed'||row.verification==='disputed')&&
       <label><input type="checkbox" checked={showUnreviewed} onChange={e=>setShowUnreviewed(e.target.checked)}/> Hiện quan hệ đang chờ duyệt/tranh chấp (chỉ quản trị)</label>}
      {graph.truncated&&limits<2000&&<button className="fnet-small-button" onClick={()=>setLimits(n=>Math.min(2000,n+250))}>Hiện thêm 250 người</button>}
-     <button className="fnet-small-button" onClick={()=>{if(viewportRef)viewportRef.current={left:0,top:0};restored.current=false;center(graph.nodes[0]?.id);}}>Về thế hệ đầu</button>
+     <button className="fnet-small-button" onClick={()=>center(graph.nodes[0]?.id)}>Về thế hệ đầu</button>
+    </div>
+    <div className="fnet-zoom" role="group" aria-label="Thu phóng phả đồ">
+     <button type="button" aria-label="Thu nhỏ phả đồ" disabled={zoom<=50} onClick={()=>resize(zoom-10)}>−</button>
+     <input type="range" aria-label="Tỷ lệ phả đồ" aria-valuetext={zoom+'%'} min="50" max="200" step="5"
+      value={zoom} onChange={e=>resize(e.target.valueAsNumber)}/>
+     <button type="button" aria-label="Phóng to phả đồ" disabled={zoom>=200} onClick={()=>resize(zoom+10)}>+</button>
+     <output>{zoom}%</output>
+     <button type="button" className="fnet-reset" onClick={()=>resize(100)}>Đặt lại</button>
     </div>
   </div>
   <div className="fnet-legend" aria-label="Chú giải đường nối">
@@ -97,8 +124,9 @@ export function WholeFamilyNetwork({people=[],focusId,onFocusChange,onSelect,vie
   </div>
   <p className="fnet-instruction">Vuốt ngang và dọc để di chuyển · Dùng ô tìm kiếm để đưa người vào giữa · Chọn hồ sơ trên thẻ để xem chi tiết.</p>
   <div className="fnet-scroll" ref={canvas} role="region" tabIndex={0} aria-label="Sơ đồ các thế hệ, có thể cuộn hai chiều"
-   onScroll={e=>{if(viewportRef)viewportRef.current={left:e.currentTarget.scrollLeft,top:e.currentTarget.scrollTop};}}>
-   <div className="fnet-board" style={{width:graph.width,height:graph.height}}>
+   onScroll={e=>{if(viewportRef)viewportRef.current={zoom,left:e.currentTarget.scrollLeft,top:e.currentTarget.scrollTop};}}>
+   <div className="fnet-size" style={{width:graph.width*scale,height:graph.height*scale}}>
+   <div className="fnet-board" style={{width:graph.width,height:graph.height,transform:'scale('+scale+')'}}>
     <svg className="fnet-lines" width={graph.width} height={graph.height} viewBox={'0 0 '+graph.width+' '+graph.height} aria-hidden="true">
      {graph.links.map(link=><path key={link.id} className={'fnet-edge fnet-edge-'+link.kind+' fnet-edge-'+link.status+' fnet-edge-'+link.subtype} d={link.d}/>)}
     </svg>
@@ -120,6 +148,7 @@ export function WholeFamilyNetwork({people=[],focusId,onFocusChange,onSelect,vie
       </div>
      </div>;
     })}
+   </div>
    </div>
   </div>
   <p className="fnet-footnote">Liên kết nét đứt cần đối chiếu với nguồn gốc hoặc xét duyệt. Bản xem thể hiện mạng lưới theo đời, không tự suy đoán một cuộc hôn nhân từ việc có con chung. Các hồ sơ dùng cùng một mã định danh ở mọi nhánh.</p>
