@@ -946,7 +946,7 @@ function App() {
             </div>
             {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
-            {active === "tree" && <TreePage onAdd={()=>setModal({type:"person"})} people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
+            {active === "tree" && <TreePage onAdd={()=>setModal({type:"person"})} people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={exportPeople} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
             {active === "members" && <MembersPage onCreate={isAdmin?()=>setModal({type:"person"}):undefined} people={people} allPeople={family.people} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "members" && !isAdmin && <BranchMemberPanel people={family.people} onChanged={refreshFamilySafely} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
@@ -1150,6 +1150,28 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
   const wideButton=useRef(null);
   const sheet=useRef(null);
   const [mobile,setMobile]=useState(()=>window.matchMedia("(max-width:800px), (max-width:1024px) and (max-height:540px)").matches);
+  const exportMenu=useRef(null);
+  useEffect(()=>{
+    const menu=exportMenu.current;
+    if(!menu)return;
+    menu.open=false;
+    const outside=e=>{if(menu.open&&!menu.contains(e.target))menu.open=false};
+    const escape=e=>{
+      if(menu.open&&e.key==="Escape"){
+        e.preventDefault();
+        menu.open=false;
+        menu.querySelector("summary").focus();
+      }
+    };
+    document.addEventListener("pointerdown",outside);
+    document.addEventListener("focusin",outside);
+    document.addEventListener("keydown",escape);
+    return ()=>{
+      document.removeEventListener("pointerdown",outside);
+      document.removeEventListener("focusin",outside);
+      document.removeEventListener("keydown",escape);
+    };
+  },[view,wide,mobile]);
   useEffect(()=>{
     const mq=window.matchMedia("(max-width:800px), (max-width:1024px) and (max-height:540px)");
     const resize=()=>{sheet.current?.close();setMobile(mq.matches)};
@@ -1158,7 +1180,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
   },[]);
   useEffect(()=>{
     if(!wide)return;
-    const key=e=>{if(e.key==="Escape"&&!sheet.current?.open)setWide(false)};
+    const key=e=>{if(!e.defaultPrevented&&e.key==="Escape"&&!sheet.current?.open)setWide(false)};
     const old=document.body.style.overflow;
     document.body.style.overflow="hidden";
     document.addEventListener("keydown",key);
@@ -1267,7 +1289,17 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
             <label><input type="checkbox" checked={showConnectors} onChange={(event) => setShowConnectors(event.target.checked)} /> Hiện đường nối</label>
           </div>
           <div className="tree-branch-actions"><button className="button subtle" onClick={() => (mobile&&normalizedSearch?setSearchCollapsed:setCollapsed)(Object.fromEntries(branchIds.map((id) => [id, true])))}>Thu gọn tất cả</button><button className="button subtle" onClick={() => (mobile&&normalizedSearch?setSearchCollapsed:setCollapsed)({})}>Mở tất cả nhánh</button></div></>;
-  const exportsPanel=<div className="tree-actions"><button className="button subtle" onClick={onExport}>⇩ Xuất Excel</button><button className="button subtle" onClick={() => window.print()}>▣ In phả đồ</button>
+  const printTree=()=>{
+    sheet.current?.close();
+    if(exportMenu.current)exportMenu.current.open=false;
+    window.print();
+  };
+  const exportsPanel=<div className="tree-actions">
+          <button className="button subtle" type="button" onClick={printTree}>In phả đồ</button>
+          <button className="button subtle" type="button" disabled={!people.length}
+            onClick={()=>onExport(people)}>Xuất Excel (CSV) · Toàn bộ ({people.length})</button>
+          {filtered&&<button className="button subtle" type="button" disabled={!filteredPeople.length}
+            onClick={()=>onExport(filteredPeople)}>Xuất theo bộ lọc ({filteredPeople.length})</button>}
           {canManage&&<div className="gedcom-actions">
             <label><input type="checkbox" checked={gedcomIncludeLiving} onChange={event=>setGedcomIncludeLiving(event.target.checked)}/> Bao gồm người còn sống/chưa rõ (cần xác nhận)</label>
             <button className="button subtle" type="button" onClick={()=>onGedcom({includeLiving:gedcomIncludeLiving})}>⇩ Xuất GEDCOM</button>
@@ -1320,7 +1352,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
         </div>
         {view!=="focus"&&view!=="network"&&<button className="tree-options" aria-expanded={filtersOpen} onClick={()=>toggleFilters(!filtersOpen)}>{filtersOpen?"Đóng lọc":"Bộ lọc"}</button>}
         <button className="tree-expand" ref={wideButton} aria-pressed={wide} onClick={()=>setWide(!wide)}>{wide?"Thoát":"Toàn màn hình"}</button>
-        <details className="export-box"><summary>In và xuất</summary>
+        <details ref={exportMenu} className="export-box"><summary>In và xuất</summary>
         {exportsPanel}</details>
       </div>
       <div className="tree-filters">
@@ -1342,6 +1374,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
           </div>
         </div>
       </> : view === "focus" ? <FocusedFamilyTree people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect}/> : view === "generation" ? <div className="generation-columns" aria-label="Thành viên theo thế hệ">
+        {!filteredPeople.length&&<p role="status">Không có thành viên phù hợp với bộ lọc.</p>}
         {generations.map((generation) => {
           const members = filteredPeople.filter((person) => person.generation === generation);
           if (!members.length) return null;

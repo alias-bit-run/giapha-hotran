@@ -147,3 +147,34 @@
 .app-shell .tree-card .tree-filters .tree-view-switch button.selected {
   background:#f5eade;color:#702b23;box-shadow:inset 0 -3px #87362c;
 }
+
+/* Keep positioned descendants inside the horizontal generation scroller. */
+.tree-card .generation-columns {position:relative}
+@media screen {
+  .app-shell .tree-card .tree-topline {position:relative}
+  .app-shell .tree-card .tree-topline .export-box[open] {flex:0 0 auto}
+  .app-shell .tree-card:not([data-wide=true]):has(.tree-topline .export-box[open]) {overflow:visible}
+  .app-shell .tree-card .tree-topline .export-box .tree-actions {
+    position:absolute;right:12px;top:calc(100% - 4px);z-index:30;
+    display:grid!important;grid-template-columns:minmax(0,1fr);
+    width:min(380px,100% - 24px)!important;max-height:55dvh;overflow:auto;
+    padding:14px!important;background:#fffdf8;border:1px solid #dac9b5;
+    border-radius:12px;box-shadow:0 8px 24px #40241924;
+  }
+  .app-shell .tree-card .tree-topline .export-box .gedcom-actions {
+    display:grid!important;grid-template-columns:minmax(0,1fr);
+    border-top:1px solid #e4d6c5;padding-bottom:0!important;
+  }
+  .app-shell .tree-card .tree-actions .button {min-height:44px;font-size:max(16px,.95rem);white-space:normal}
+  .tree-card .tree-actions button:disabled {opacity:.6;cursor:not-allowed}
+}
+@media print {
+  .app-shell[data-page=tree]:has(.generation-columns) :is(.heading-actions,.tree-topline,.tree-filters,.tm-controls,.tree-footnote) {display:none!important}
+  .app-shell[data-page=tree]:has(.generation-columns) :is(.main-area,.page-content,.tree-card,.generation-columns,.generation-column) {
+    display:block!important;overflow:visible!important;max-height:none!important;height:auto!important;
+    width:100%!important;min-width:0!important;margin:0!important;padding:0!important;border:none!important;
+  }
+  .generation-column header {break-after:avoid;font-size:13pt}
+  .generation-column .generation-person {break-inside:avoid;height:auto!important;padding:4pt 0}
+  .generation-column .generation-person :is(strong,small) {white-space:normal;overflow-wrap:anywhere;font-size:11pt}
+}
