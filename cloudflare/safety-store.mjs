@@ -100,8 +100,18 @@ export async function siteSnapshot(db,{origin='',contentOnly=false}={}) {
   const unknown=existing.filter(t=>!Object.hasOwn(columns,t)&&!INTERNAL.has(t));
  if(unknown.length)fail('Có bảng dữ liệu chưa được hỗ trợ trong bản sao an toàn: '+unknown.join(', ')+'. Không xuất bản sao thiếu dữ liệu.',409);
  const names=Object.keys(columns).filter(t=>existing.includes(t)&&(!contentOnly||CONTENT.includes(t)));
- const schema=(await db.prepare("SELECT m.name t,p.name c FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type='table'").all()).results;
- for(const t of names){const actual=schema.filter(r=>r.t===t).map(r=>r.c).sort().join('|'),expected=columns[t].map(c=>c==='payload_hex'?'payload':c).sort().join('|');if(actual!==expected)fail('Cấu trúc bảng '+t+' đã thay đổi. Cần cập nhật công cụ sao lưu; không bỏ sót cột dữ liệu.',409);}
+ // D1 disallows joining sqlite_master with pragma_table_info(m.name).
+ // Keep the same strict column check, using only allowlisted table names.
+ const checks=names.map(t=>db.prepare('PRAGMA table_info('+q(t)+')'));
+ // D1 can read the entire list in one batch. Lightweight SQLite adapters
+ // without read batches expose results only through Statement.all().
+ const schema=typeof checks[0]?.raw==='function'
+  ?await db.batch(checks):await Promise.all(checks.map(stmt=>stmt.all()));
+ for(const [i,t] of names.entries()){
+  const actual=schema[i].results.map(r=>r.name).sort().join('|');
+  const expected=columns[t].map(c=>c==='payload_hex'?'payload':c).sort().join('|');
+  if(actual!==expected)fail('Cấu trúc bảng '+t+' đã thay đổi. Cần cập nhật công cụ sao lưu; không bỏ sót cột dữ liệu.',409);
+ }
  const parts=names.map(t=>`SELECT '${t}' t,CAST(${q(columns[t][0]==='seq'?'id':columns[t][0])} AS TEXT) k,${rowJSON(t)} r FROM ${q(t)}`);
  parts.push("SELECT '__revision__','1',json_object('revision',revision) FROM safety_control WHERE id=1");
  const sql=snapshotQuery(parts,MAX_ARCHIVE);
