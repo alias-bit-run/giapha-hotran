@@ -71,3 +71,28 @@
  .app-shell .post-row .post-body p{max-width:100%!important;width:100%!important}
  .app-shell .directory-sheet button{white-space:normal}
 }
+
+/* Dùng cùng kích thước cho các công cụ của bảng thành viên. */
+.app-shell .members-table-toolbar :is(.member-page-size,.member-extra-filters) {
+  font-size:max(16px,1rem);color:#594437;
+}
+.app-shell .members-table-toolbar :is(select,summary,.search-field) {
+  display:inline-flex;align-items:center;box-sizing:border-box;
+  height:46px!important;min-height:46px!important;padding:0 12px!important;
+  border:1px solid #d6c6b1!important;border-radius:9px!important;
+  background-color:#fff;color:#513829;font-size:max(16px,1rem)!important;white-space:nowrap;
+}
+.app-shell .members-table-toolbar summary {cursor:pointer;font-weight:600}
+.app-shell .members-table-toolbar .search-field input {font-size:max(16px,1rem);min-width:0}
+.app-shell .members-table-toolbar .search-field .icon,
+.app-shell .members-table-toolbar .search-field svg {width:22px!important;height:22px!important;flex:none;color:#70382b}
+.app-shell .members-table-toolbar .member-table-filters {flex:1 1 540px}
+.members-table-toolbar .member-extra-filters[open] {flex:1 0 100%;min-width:0}
+.members-table-toolbar .member-extra-filters[open]>div {
+  position:static;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));margin-top:8px;
+}
+.members-table-toolbar .member-extra-filters[open] summary:after {content:"⌃"}
+.members-table-toolbar .member-extra-filters label {min-width:0}
+@media screen and (min-width:801px) and (max-width:1320px) {
+  .app-shell .members-table-toolbar .member-table-filters {order:1;flex-basis:100%}
+}

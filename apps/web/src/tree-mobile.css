@@ -111,3 +111,39 @@
  .app-shell[data-page=tree] .tm-controls .tm-bar{flex-basis:280px}
  .app-shell[data-page=tree] .tm-controls .tm-find{flex-basis:260px}
 }
+
+/* Phả đồ trên cả màn hình rộng và điện thoại */
+.tree-card :is(.tree-filters .search-field,.tm-find label) .icon[data-icon="search"],
+.tree-card :is(.tree-filters .search-field,.tm-find label) .icon[data-icon="search"] svg {
+  width:22px!important;height:22px!important;flex:none;color:#70382b;
+}
+.tree-card .tree-filters .search-field {min-height:46px}
+.tree-card .tree-filters .search-field input {font-size:max(16px,1rem)}
+.tree-card .tree-filters .search-field input::placeholder {color:#76695e}
+.tree-card .tree-toolbar {flex-wrap:wrap}
+.tree-card .tree-zoom-controls {display:inline-flex;align-items:center;flex:none}
+.tree-card .tree-zoom-controls button,
+.tree-card .tm-zoom button {
+  min-width:44px;min-height:44px;font-size:24px;font-weight:600;line-height:1;color:#70382b;
+}
+.tree-card .tree-zoom-controls :is(span,button:last-child),
+.tree-card .tm-zoom button:nth-child(2) {
+  font-size:max(16px,1rem);font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums;
+}
+.tree-card .tree-zoom-controls span {min-width:72px;padding:0 6px}
+.tree-card .tm-zoom button:nth-child(2) {min-width:52px}
+
+/* Dành một hàng cố định cho năm chế độ, trước các bộ lọc riêng. */
+.app-shell .tree-card .tree-filters .tree-view-switch {
+  flex:0 0 100%;width:100%;min-width:0;margin:0;
+  display:grid!important;grid-template-columns:1fr 1.55fr 1.3fr 1.2fr 1fr!important;
+  gap:0;border-radius:10px;
+}
+.app-shell .tree-card .tree-filters .tree-view-switch button {
+  grid-column:auto!important;min-width:0;min-height:46px;
+  padding:8px 5px!important;font-size:max(16px,1rem)!important;
+  white-space:normal!important;font-weight:600;overflow-wrap:break-word;
+}
+.app-shell .tree-card .tree-filters .tree-view-switch button.selected {
+  background:#f5eade;color:#702b23;box-shadow:inset 0 -3px #87362c;
+}
