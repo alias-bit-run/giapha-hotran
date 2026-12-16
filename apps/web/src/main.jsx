@@ -893,7 +893,7 @@ function App() {
           <div className="seal">GP</div>
           <div><strong>GIA PHẢ</strong><span>KHÔNG GIAN DÒNG HỌ</span></div>
         </button>
-        <div className="family-switcher"><span className="family-avatar">{family.name.replace(/^Dòng họ\s+/i, "").charAt(0)}</span><span><small>ĐANG QUẢN LÝ</small><strong>{family.name}</strong></span></div>
+        <div className="family-switcher"><span className="family-avatar">{family.name.replace(/^Dòng họ\s+/i, "").charAt(0)}</span><span><small>ĐANG QUẢN LÝ</small><strong>{displayFamilyName(family.name)}</strong></span></div>
         <MemberQuickNavigation items={visibleNavigation} active={active === "personProfile" ? profileReturnPage : active} open={mobileMenu} onToggle={() => setMobileMenu(v => !v)} onClose={() => setMobileMenu(false)} onNavigate={id => { navigateToSection(id); setMobileMenu(false); }} panelId="family-navigation" />
         <nav id="family-navigation" className="side-nav" aria-label="Tất cả menu dòng họ">
           {visibleNavigation.map((item) => (
@@ -1019,6 +1019,12 @@ function sectionSubtitle(section) {
   })[section];
 }
 
+// Keep the stored settings intact. Only normalize the old Trần seed label for display.
+function displayFamilyName(name) {
+  return /^Dòng họ Trần\s*(?:\(\s*demo\s*\)|[-–—]\s*demo)$/iu.test(name.trim())
+    ? "Dòng họ Trần" : name;
+}
+
 function Overview({ home,goHome,family, posts, messages, onNavigate, onSelectPerson, isAdmin, unreadCount }) {
   const quality=useMemo(()=>isAdmin?reviewGenealogy(family.people,{limit:0}):null,[family.people,isAdmin]);
   const tasks = isAdmin ? [
@@ -1053,7 +1059,7 @@ function Overview({ home,goHome,family, posts, messages, onNavigate, onSelectPer
   return (
     <div className="overview-layout">
       <div className="overview-main">
-        <section className="welcome-card"><div className="welcome-copy"><span>GIA PHẢ ĐANG ĐƯỢC GÌN GIỮ</span><h2>{family.name}</h2><p>{family.description}</p><button className="button light" onClick={() => onNavigate(isAdmin ? "website" : "tree")}>{isAdmin ? "Chỉnh sửa thông tin dòng họ" : "Mở phả đồ dòng họ"} <b>→</b></button></div><div className="welcome-mark">家</div></section>
+        <section className="welcome-card"><div className="welcome-copy"><span>GIA PHẢ ĐANG ĐƯỢC GÌN GIỮ</span><h2>{displayFamilyName(family.name)}</h2><p>{/^Không gian gia phả mô phỏng \d+ hồ sơ, \d+ thế hệ\.?$/iu.test(family.description?.trim()) ? `${family.people.length} hồ sơ · ${new Set(family.people.map(p=>p.generation).filter(Boolean)).size} thế hệ` : family.description}</p><button className="button light" onClick={() => onNavigate(isAdmin ? "website" : "tree")}>{isAdmin ? "Chỉnh sửa thông tin dòng họ" : "Mở phả đồ dòng họ"} <b>→</b></button></div><div className="welcome-mark">家</div></section>
         <section className="lookup-shortcuts" aria-label="Tra cứu nhanh">
           <button onClick={()=>onNavigate("members")}>Tìm thành viên</button>
           <button onClick={()=>onNavigate("kinship")}>Tra cứu họ hàng</button>
