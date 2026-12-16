@@ -245,10 +245,13 @@ function App() {
   const fileInput = useRef(null);
 
   useEffect(() => {
-    Promise.all([fetch("/api/auth/status"), fetch("/api/public")])
-      .then(async ([authResponse, publicResponse]) => {
-        if (!authResponse.ok || !publicResponse.ok) throw new Error("Không tải được trang dòng họ.");
-        const [authResult, publicResult] = await Promise.all([authResponse.json(), publicResponse.json()]);
+    let cancelled = false;
+    Promise.all([fetch("/api/auth/status", {cache:"no-store"}), fetch("/api/public")
+      .then(response => response.ok ? response.json() : null).catch(() => null)])
+      .then(async ([authResponse, publicResult]) => {
+        if (!authResponse.ok) throw new Error("Không kiểm tra được phiên đăng nhập. Vui lòng tải lại trang.");
+        const authResult = await authResponse.json();
+        if (cancelled) return;
         setAuth({
           ready: true,
           bootstrapRequired: authResult.bootstrapRequired,
@@ -257,6 +260,10 @@ function App() {
           user: authResult.user,
           twoFactorRequired: authResult.twoFactorRequired===true
         });
+        if (!publicResult) {
+          if (!authResult.user && !authResult.twoFactorRequired) setError("Không tải được nội dung công khai. Bạn vẫn có thể đăng nhập.");
+          return;
+        }
         setPublicData(publicResult);
         if (publicResult.theme) setTheme(publicResult.theme);
         if (publicResult.siteName) setSiteName(publicResult.siteName);
@@ -265,9 +272,11 @@ function App() {
         if (Array.isArray(publicResult.menuItems)) setMenuItems(publicResult.menuItems);
       })
       .catch((cause) => {
+        if (cancelled) return;
         setAuth({ ready: true, bootstrapRequired: false, bootstrapEnabled: false, bootstrapTokenRequired: false, user: null });
         setError(cause.message);
       });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -2162,8 +2171,9 @@ function PublicSite({ publicData, siteNameOverride, siteIntroOverride, theme, bo
         {!isBootstrap && <SocialAuthButtons intent="login" preview={preview} />}
         {isBootstrap && !bootstrapEnabled ? <div className="public-form-message error">Máy chủ chưa bật khởi tạo quản trị an toàn. Hãy cấu hình ADMIN_BOOTSTRAP_TOKEN rồi thử lại.</div> : <form onSubmit={(event) => submit(event, (values) => onAuthenticate(isBootstrap ? "bootstrap" : "login", values))}>
           {isBootstrap && <label className="form-label">Họ tên quản trị viên *<input name="name" required minLength="2" maxLength="120" /></label>}
-          <label className="form-label">Email hoặc tên đăng nhập *<input name="email" type={isBootstrap ? "email" : "text"} required autoComplete="username" /></label>
+          <label className="form-label">Email *<input name="email" type="email" autoCapitalize="none" spellCheck={false} required autoComplete="username" /></label>
           <label className="form-label">Mật khẩu *<input name="password" type={showPassword ? "text" : "password"} required minLength={isBootstrap ? 12 : undefined} autoComplete={isBootstrap ? "new-password" : "current-password"} /><button type="button" className="text-button" aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}</button></label>
+          {!isBootstrap && <small>Dùng mật khẩu tạm mới nhất với email được cấp, sau đó đặt mật khẩu riêng.</small>}
           {isBootstrap && bootstrapTokenRequired && <label className="form-label">Mã khởi tạo *<input name="bootstrapToken" type="password" required autoComplete="off" /></label>}
           <button className="button primary" disabled={busy || !onAuthenticate}>{busy ? "Đang xử lý…" : isBootstrap ? "Tạo tài khoản quản trị" : "Đăng nhập"}</button>
         </form>}{!isBootstrap && <button className="text-button" onClick={openJoin}>Chưa có tài khoản? Gửi yêu cầu gia nhập</button>}</section>}

@@ -81,3 +81,29 @@
  .au-dialog{padding:14px}
  .au-dialog footer button{flex:1 1 auto}
 }
+
+/* Equal tracks keep longer action labels from resizing adjacent buttons. */
+.app-shell .admins-card .responsive-table td .table-actions,
+.app-shell .admins-card .au-dialog :is(footer,.temp-password-actions),
+.app-shell .admins-card .au-head {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ grid-auto-rows:1fr;
+ gap:8px;
+ align-items:stretch;
+}
+.app-shell .admins-card .au-head>div {display:contents}
+.app-shell .admins-card .au-head strong {grid-column:1/-1;align-self:center}
+.app-shell .admins-card .au-head {grid-auto-rows:auto}
+.app-shell .admins-card :is(.au-head,.table-actions,.au-dialog) button.button {
+ display:flex;align-items:center;justify-content:center;
+ width:100%;min-width:0;height:auto;margin:0;padding:8px 6px;
+ white-space:normal;overflow-wrap:anywhere;text-align:center;
+}
+.app-shell .admins-card .au-dialog .temp-password-value {
+ text-transform:none;user-select:all;white-space:normal;overflow-wrap:anywhere;
+}
+@container (max-width:19rem) {
+ .app-shell .admins-card .responsive-table td .table-actions,
+ .app-shell .admins-card .au-head {grid-template-columns:minmax(0,1fr)}
+}

@@ -95,6 +95,9 @@ try{
  const find=card.locator('input[type=search]');
  await find.fill('thanh vien thu '+width);
  const row=card.locator('tbody tr').filter({hasText:email});
+ const sizes=await row.locator('.table-actions button').evaluateAll(buttons=>buttons.map(b=>[b.offsetWidth,b.offsetHeight,b.scrollWidth-b.clientWidth,b.scrollHeight-b.clientHeight]));
+ assert.equal(sizes.length,4);
+ assert(sizes.every(([w,h,x,y])=>w>0&&Math.abs(w-sizes[0][0])<=1&&h===sizes[0][1]&&h>=48&&x<=1&&y<=1),JSON.stringify(sizes));
  await clicked(row,'Sửa');
  await dialog.locator('[name=email]').fill('admin@example.org');
  await submit.click();
