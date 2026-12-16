@@ -947,7 +947,7 @@ function App() {
             {active === "overview" && <Overview unreadCount={unreadCount} family={family} posts={posts} messages={messages} onNavigate={navigateToSection} onSelectPerson={openPersonProfile} isAdmin={isAdmin} />}
             {active === "kinship" && <KinshipPage people={family.people} />}
             {active === "tree" && <TreePage onAdd={()=>setModal({type:"person"})} people={family.people} zoom={zoom} setZoom={setZoom} collapsed={collapsed} setCollapsed={setCollapsed} treeView={treeView} setTreeView={setTreeView} focusId={treeFocusId} setFocusId={setTreeFocusId} viewportRef={treeViewportRef} networkViewportRef={wholeNetworkViewportRef} onSelect={openPersonProfile} onExport={() => exportPeople(family.people)} onGedcom={exportGedcomSafely} onBook={exportBookSafely} canManage={isAdmin} />}
-            {active === "members" && <MembersPage onCreate={isAdmin?()=>setModal({type:"person"}):undefined} people={people} allPeople={family.people} familyName={family.name} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
+            {active === "members" && <MembersPage onCreate={isAdmin?()=>setModal({type:"person"}):undefined} people={people} allPeople={family.people} query={query} setQuery={setQuery} filters={memberFilter} setFilters={setMemberFilter} onSelect={openPersonProfile} onExport={() => exportPeople(people)} inputRef={fileInput} onTemplate={downloadTemplate} canManage={isAdmin} />}
             {active === "members" && !isAdmin && <BranchMemberPanel people={family.people} onChanged={refreshFamilySafely} />}
             {active === "locations" && <LocationsPage people={family.people} onSelect={openPersonProfile} Avatar={PersonAvatar} canManage={isAdmin} onAssignProvince={assignProvince} onBulkAssignProvince={bulkAssignProvince} />}
             {active === "import" && isAdmin && <><ImportPage inputRef={fileInput} onFile={handleImport} onTemplate={downloadTemplate} onExport={() => exportPeople(people)} importResult={importResult} busy={busy} count={family.people.length} /><GedcomImportPanel existingPeople={family.people} onImported={async result=>{await refreshFamilySafely();setNotice(`Đã nhập ${result.imported} hồ sơ từ GEDCOM, dữ liệu cũ được giữ nguyên.`);}} /></>}
@@ -1363,7 +1363,7 @@ function TreePage({ onAdd, people, zoom, setZoom, collapsed, setCollapsed, treeV
   );
 }
 
-function MembersPage({ onCreate, people, allPeople, familyName, query, setQuery, filters, setFilters, onSelect, onExport, inputRef, onTemplate, canManage }) {
+function MembersPage({ onCreate, people, allPeople, query, setQuery, filters, setFilters, onSelect, onExport, inputRef, onTemplate, canManage }) {
   const byId = useMemo(() => new Map(allPeople.map(p => [p.id, p])), [allPeople]);
   const [pageSize, setPageSize] = useState(20);
   const [currentPage, setCurrentPage] = useState(0);
@@ -1420,20 +1420,17 @@ function MembersPage({ onCreate, people, allPeople, familyName, query, setQuery,
         </>:<div className="directory-files" onClick={e=>{if(e.target.closest("button"))panel.current.close()}}>{fileButtons}</div>}
       </div>
     </dialog>
-    <div className="members-page-toolbar">
-      <label className="family-tree-select"><span className="visually-hidden">Chọn phả đồ</span><select value={familyName} onChange={() => {}} disabled><option value={familyName}>{`Phả đồ ${familyName.replace(/^Dòng họ\s+/i, "Họ ")}`}</option></select></label>
-      {excel}
-    </div>
     <section className="card members-table-card">
       <div className="members-table-toolbar">
         {sizePicker}
         <div className="member-table-filters">
-          <details className="member-extra-filters"><summary aria-label="Bộ lọc khác" title="Bộ lọc khác">☷</summary><div>
+          <details className="member-extra-filters"><summary aria-label="Bộ lọc khác" title="Bộ lọc khác">Bộ lọc khác</summary><div>
             {filterFields}
           </div></details>
           {genderPicker}
-          <label className="search-field"><span aria-hidden="true">⌕</span><input aria-label="Tìm thành viên" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên, chi họ, quê quán…" /></label>
+          <label className="search-field"><Icon small>search</Icon><input aria-label="Tìm thành viên" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên, chi họ, quê quán…" /></label>
         </div>
+        {excel}
       </div>
       {people.length===0&&<p className="roster-empty">Không có thành viên phù hợp. Hãy thử tên khác hoặc thay đổi bộ lọc.</p>}
       <div className="roster-cards">{visiblePeople.map(person=>
