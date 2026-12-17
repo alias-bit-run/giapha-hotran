@@ -178,3 +178,32 @@
   .generation-column .generation-person {break-inside:avoid;height:auto!important;padding:4pt 0}
   .generation-column .generation-person :is(strong,small) {white-space:normal;overflow-wrap:anywhere;font-size:11pt}
 }
+
+/* Keep the generation column outside the zoomed tree but in its scroll area. */
+html body .app-shell[data-page=tree] .tree-card .tree-canvas:has(.lineage-sheet) {
+  padding:0!important;
+}
+.lineage-sheet {
+  display:flex; align-items:stretch; width:max-content; min-width:100%; min-height:100%;
+  isolation:isolate;
+}
+.lineage-sheet > .tree-inner {
+  flex:1 0 auto; min-width:0; padding:12px 12px 32px; z-index:0;
+}
+.lineage-rail {
+  position:sticky; left:0; z-index:1; flex:0 0 76px;
+  background:#f6eddd; border-right:1px solid #cdb694; box-sizing:border-box;
+}
+.lineage-rail > .tree-generation {
+  position:absolute; left:3px; width:calc(100% - 6px); transform:translateY(-50%);
+  justify-content:center; padding-inline:0; box-sizing:border-box;
+  text-align:center; color:#742522; font-size:14px; font-weight:750;
+  line-height:1.4; letter-spacing:0; white-space:nowrap;
+}
+@media screen and (max-width:800px) {
+  .lineage-rail {flex-basis:62px}
+  .lineage-rail > .tree-generation {font-size:13px}
+}
+@media print {
+  .lineage-rail {position:relative}
+}
