@@ -1162,8 +1162,7 @@ function TreeBranch({ branch, collapsed, setCollapsed, onSelect, hideSpouses }) 
   const isCollapsed = Boolean(collapsed[branch.id]);
   const members = hideSpouses ? branch.members.filter((person) => person.id === branch.id || !person.spouseId) : branch.members;
   return <li className="tree-family">
-    <span className="tree-generation" data-generation={branch.generation}>ĐỜI {branch.generation}</span>
-    <div className={`tree-couple ${members.length > 1 ? "has-spouse" : ""}`}>
+    <div data-generation={branch.generation} className={`tree-couple ${members.length > 1 ? "has-spouse" : ""}`}>
       {members.map((person) => <button className={`tree-node ${person.gender === "female" ? "female" : ""} ${person.death ? "deceased" : ""}`} key={person.id} onClick={() => onSelect(person)}>
         <PersonAvatar person={person} />
         <strong>{person.name}</strong>
@@ -1289,20 +1288,41 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
       const canvasBounds = canvas.getBoundingClientRect();
       const rootLeft = firstNode.left - canvasBounds.left;
       const rootRight = lastNode.right - canvasBounds.left;
-      if (rootLeft < 0 || rootRight > canvas.clientWidth) {
-        canvas.scrollLeft += (rootLeft + rootRight) / 2 - canvas.clientWidth / 2;
+      const railWidth = canvas.querySelector(".lineage-rail").offsetWidth;
+      if (rootLeft < railWidth || rootRight > canvas.clientWidth) {
+        canvas.scrollLeft += (rootLeft + rootRight) / 2 - (canvas.clientWidth + railWidth) / 2;
       }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [collapsed, view, zoom, visibleBranches, wide, mobile]);
 
-  useEffect(() => {
-    const labels = canvasRef.current?.querySelectorAll(".tree-generation");
-    if (!labels) return;
-    const groups = new Map();
-    for (const label of labels) { label.hidden = true; const g = label.dataset.generation; const x = label.parentElement.getBoundingClientRect().left; if (!groups.has(g) || x < groups.get(g).x) groups.set(g,{label,x}); }
-    for (const {label} of groups.values()) label.hidden = false;
-  }, [visibleBranches, collapsed, view, zoom]);
+  // The unscaled rail scrolls vertically with the tree. Only its left edge sticks.
+  const [generationRows, setGenerationRows] = useState([]);
+  React.useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (view !== "lineage" || !canvas) return;
+    const inner = canvas.querySelector(".tree-inner");
+    const rail = canvas.querySelector(".lineage-rail");
+    const measure = () => {
+      const origin = rail.getBoundingClientRect().top;
+      const centers = new Map();
+      for (const couple of inner.querySelectorAll(".tree-couple[data-generation]")) {
+        const generation = couple.dataset.generation;
+        if (centers.has(generation)) continue;
+        const rect = couple.getBoundingClientRect();
+        if (rect.height) centers.set(generation, rect.top + rect.height / 2 - origin);
+      }
+      const rows = Array.from(centers, ([generation, top]) => ({generation, top}));
+      setGenerationRows(old => old.length === rows.length && old.every((row,i) =>
+        row.generation === rows[i].generation && Math.abs(row.top - rows[i].top) < 0.25
+      ) ? old : rows);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(inner);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [visibleBranches, collapsed, searchCollapsed, hideSpouses, view, zoom, wide, mobile]);
 
   function handleCanvasPointerDown(event) {
     if (event.pointerType !== "mouse" || event.button !== 0 || event.target.closest("button")) return;
@@ -1322,8 +1342,9 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
     const canvas=canvasRef.current;
     if (canvas && zoom!==next) {
       const ratio=next/zoom;
+      const center=(canvas.clientWidth-canvas.querySelector(".lineage-rail").offsetWidth)/2;
       viewportRef.current={
-        left:Math.max(0,(canvas.scrollLeft+canvas.clientWidth/2)*ratio-canvas.clientWidth/2),
+        left:Math.max(0,(canvas.scrollLeft+center)*ratio-center),
         top:Math.max(0,(canvas.scrollTop+canvas.clientHeight/2)*ratio-canvas.clientHeight/2)
       };
     }
@@ -1421,8 +1442,15 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
       {view === "network" ? <WholeFamilyNetwork homeId={homeId} onReview={onReview} people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect} viewportRef={networkViewportRef}/> : view === "lineage" ? <>
         {!mobile&&<div className="tree-toolbar">{zoomTools}{branchTools}</div>}
         <div ref={canvasRef} className={`tree-canvas ${showConnectors ? "" : "no-connectors"}`} role="region" aria-label="Phả đồ tương tác" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onScroll={event=>{viewportRef.current={left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};}}>
-          <div className="tree-inner" style={{ zoom: zoom / 100 }}>
-            {visibleBranches.length ? <ul className="genealogy-tree">{visibleBranches.map((branch) => <TreeBranch key={branch.id} branch={branch} collapsed={mobile&&normalizedSearch?searchCollapsed:collapsed} setCollapsed={mobile&&normalizedSearch?setSearchCollapsed:setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
+          <div className="lineage-sheet">
+            <div className="lineage-rail" role="list" aria-label="Đời trong phả đồ" hidden={!visibleBranches.length}>
+              {generationRows.map(({generation, top}) =>
+                <span key={generation} className="tree-generation" data-generation={generation}
+                  role="listitem" style={{top}}>ĐỜI {generation}</span>)}
+            </div>
+            <div className="tree-inner" style={{ zoom: zoom / 100 }}>
+              {visibleBranches.length ? <ul className="genealogy-tree">{visibleBranches.map((branch) => <TreeBranch key={branch.id} branch={branch} collapsed={mobile&&normalizedSearch?searchCollapsed:collapsed} setCollapsed={mobile&&normalizedSearch?setSearchCollapsed:setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
+            </div>
           </div>
         </div>
       </> : view === "focus" ? <FocusedFamilyTree people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect}/> : view === "generation" ? <div className="generation-columns" aria-label="Thành viên theo thế hệ">
