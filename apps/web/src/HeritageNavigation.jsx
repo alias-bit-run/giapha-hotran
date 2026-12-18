@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { FloatingActions } from './FloatingActions.jsx';
 import { Icon } from './HeritageIcon.jsx';
 import './heritage-menu.css';
 
@@ -51,12 +52,14 @@ export function PublicNavigation({ sections, icons, section, onSelect }) {
   const item = value => <button type="button" key={value} className={`hm-item ${section === value ? 'selected' : ''}`} aria-current={section === value ? 'page' : undefined} onClick={() => choose(value)}>
     <Icon className="public-menu-icon">{icons[value]}</Icon><span className="hm-caption">{value==='Về dòng họ' ? <><span className="hm-full-caption">Về dòng họ</span><span className="hm-short-caption">Dòng họ</span></> : value}</span>
   </button>;
-  return <nav ref={root} className={`hm-public ${open ? 'hm-expanded' : ''}`} aria-label="Điều hướng website">
+  return <>
+    <FloatingActions hidden={open || ['Đăng nhập', 'Yêu cầu gia nhập', 'Thiết lập quản trị'].includes(section)} />
+    <nav ref={root} className={`hm-public ${open ? 'hm-expanded' : ''}`} aria-label="Điều hướng website">
     <div className="hm-primary">{primary.map(item)}{extra.length > 0 && <button ref={trigger} type="button" className={`hm-item hm-more ${extraSelected ? 'hm-contains-current' : ''}`} aria-label={extraSelected ? `Khác, đang xem ${section}` : 'Khác'} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
       <Icon>{open ? 'close' : 'more'}</Icon><span className="hm-caption"><span className="hm-full-caption">Khác</span><span className="hm-short-caption">Thêm</span></span>
     </button>}</div>
     <div id={panelId} className="hm-extra">{extra.map(item)}</div>
-  </nav>;
+  </nav></>;
 }
 
 export function MemberQuickNavigation({ items, active, open, onToggle, onClose, onNavigate, panelId }) {
