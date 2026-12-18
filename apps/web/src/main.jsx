@@ -1302,9 +1302,13 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
     const canvas = canvasRef.current;
     if (view !== "lineage" || !canvas) return;
     const inner = canvas.querySelector(".tree-inner");
-    const rail = canvas.querySelector(".lineage-rail");
+    const stage = canvas.querySelector(".lineage-stage");
+    const sheet = canvas.querySelector(".lineage-sheet");
     const measure = () => {
-      const origin = rail.getBoundingClientRect().top;
+      // Use the same transformed pixel coordinates for row centres and scroll bounds.
+      // WebKit on older iOS can report unscaled rectangles for CSS zoom.
+      const bounds = inner.getBoundingClientRect();
+      const origin = sheet.getBoundingClientRect().top;
       const centers = new Map();
       for (const couple of inner.querySelectorAll(".tree-couple[data-generation]")) {
         const generation = couple.dataset.generation;
@@ -1312,6 +1316,8 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
         const rect = couple.getBoundingClientRect();
         if (rect.height) centers.set(generation, rect.top + rect.height / 2 - origin);
       }
+      stage.style.width = Math.ceil(bounds.width) + "px";
+      stage.style.height = Math.ceil(bounds.height) + "px";
       const rows = Array.from(centers, ([generation, top]) => ({generation, top}));
       setGenerationRows(old => old.length === rows.length && old.every((row,i) =>
         row.generation === rows[i].generation && Math.abs(row.top - rows[i].top) < 0.25
@@ -1319,7 +1325,8 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(inner);
+    observer.observe(inner, {box:"border-box"});
+    for (const row of inner.querySelectorAll(".tree-couple[data-generation]")) observer.observe(row);
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [visibleBranches, collapsed, searchCollapsed, hideSpouses, view, zoom, wide, mobile]);
@@ -1448,8 +1455,10 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
                 <span key={generation} className="tree-generation" data-generation={generation}
                   role="listitem" style={{top}}>ĐỜI {generation}</span>)}
             </div>
-            <div className="tree-inner" style={{ zoom: zoom / 100 }}>
-              {visibleBranches.length ? <ul className="genealogy-tree">{visibleBranches.map((branch) => <TreeBranch key={branch.id} branch={branch} collapsed={mobile&&normalizedSearch?searchCollapsed:collapsed} setCollapsed={mobile&&normalizedSearch?setSearchCollapsed:setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
+            <div className="lineage-stage">
+              <div className="tree-inner" style={{ "--lineage-scale": zoom / 100 }}>
+                {visibleBranches.length ? <ul className="genealogy-tree">{visibleBranches.map((branch) => <TreeBranch key={branch.id} branch={branch} collapsed={mobile&&normalizedSearch?searchCollapsed:collapsed} setCollapsed={mobile&&normalizedSearch?setSearchCollapsed:setCollapsed} onSelect={onSelect} hideSpouses={hideSpouses} />)}</ul> : <div className="tree-empty">Không tìm thấy thành viên phù hợp với bộ lọc.</div>}
+              </div>
             </div>
           </div>
         </div>
