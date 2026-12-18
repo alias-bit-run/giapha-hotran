@@ -131,33 +131,48 @@ html[data-contrast=true] :is(.public-nav,.sidebar) :is(button.selected,.nav-item
 .display-options-panel .decor-options label {min-height:44px;cursor:pointer;margin:0;}
 .display-options-panel .decor-options input {accent-color:#762e27;width:20px;height:20px;}
 html[data-theme-decor=none] .public-site .public-hero-home::before {display:none;}
-html[data-theme-decor=drum] {
-  --drum-art:url('./assets/trong-dong.svg');
+html .public-site .public-nav .display-options-panel .reading-slider output {color:#381d1b!important;text-shadow:none!important;}
+/* Dong Son Bronze Drum 17, Gary Todd, CC0 1.0
+   https://commons.wikimedia.org/wiki/File:Dong_Son_Bronze_Drum_17.jpg */
+@media screen {
+  html[data-theme-decor=drum]:not([data-contrast=true]) {
+    --drum-art:url('./assets/dong-son.webp');
+  }
+  html[data-theme-decor=drum]:not([data-contrast=true]) :is(.public-site,.app-shell .main-area) {
+    background:linear-gradient(#faf6eee6,#faf6eee6),var(--drum-art) center 32% / cover fixed #faf6ee!important;
+  }
+  html[data-theme-decor=drum]:not([data-contrast=true]) :is(.app-shell .sidebar,.public-site .public-nav) {
+    background:linear-gradient(#381d1bdc,#301519eb),var(--drum-art) center 32% / cover #381d1b!important;
+  }
+  html[data-theme-decor=drum] .public-site .public-hero-home::before,
+  html[data-theme-decor=drum] .public-site .public-hero-emblem {display:none;}
+  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-home {
+    grid-template-columns:minmax(0,1fr) 39%;
+    background:#fff8ea!important;
+    overflow:hidden;
+  }
+  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-home::before {
+    display:block;width:58%;opacity:1;
+    background:linear-gradient(90deg,#fff8ea 0% 14%,#fff8eaef 23%,transparent 47%),
+      var(--drum-art) center 29% / cover no-repeat;
+  }
+  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-copy {
+    grid-column:1;
+  }
 }
-html[data-theme-decor=drum] :is(.public-site,.app-shell .main-area) {
-  background:linear-gradient(#faf6eee4,#faf6eee4),var(--drum-art) center top / min(1080px,115vw) auto repeat-y #faf6ee!important;
-}
-html[data-theme-decor=drum] :is(.app-shell .sidebar,.public-site .public-nav) {
-  background:linear-gradient(#381d1bea,#301519e8),var(--drum-art) right center / 520px auto no-repeat #381d1b!important;
-}
-html[data-theme-decor=drum] .public-site .public-hero-home {
-  background:linear-gradient(115deg,#fffaf0,#f3e2bf)!important;
-}
-html[data-theme-decor=drum] .public-site .public-hero-home::before {
-  display:block;opacity:.12;background:var(--drum-art) center / contain no-repeat;
-}
-@media (max-width:800px) {
-  html[data-theme-decor=drum] .public-site .public-hero-home::before {width:100%;opacity:.14;background-position:right center;}
+@media screen and (max-width:960px) {
+  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-home {
+    --photo-height:clamp(125px,38vw,235px);
+    grid-template-columns:minmax(0,1fr);
+    background:#fff8ea!important;
+    padding-top:calc(var(--photo-height) + 8px);
+    overflow:hidden;
+  }
+  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-home::before {
+    content:"";display:block;position:absolute;inset:0 0 auto;
+    width:100%;height:var(--photo-height);opacity:1;
+    background:linear-gradient(transparent 72%,#fff8ea),var(--drum-art) 48% 32% / 115% auto no-repeat;
+  }
 }
 html[data-contrast=true][data-theme-decor=drum] :is(.public-site,.app-shell .main-area,.app-shell .sidebar,.public-site .public-nav,.public-hero-home) {background-image:none!important;}
 html[data-contrast=true] .public-site .public-hero-home::before {display:none!important;}
-html .public-site .public-nav .display-options-panel .reading-slider output {color:#381d1b!important;text-shadow:none!important;}
-@media screen and (min-width:961px) {
-  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-emblem {
-    background:var(--drum-art) center / cover no-repeat;
-    width:100%;max-width:256px;border:none;
-    box-shadow:0 2px 2px #50280855,0 10px 22px #62391633;
-  }
-  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-emblem img {visibility:hidden;}
-  html[data-theme-decor=drum] .public-site .public-hero-home::before {display:none;}
-}
