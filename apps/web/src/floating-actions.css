@@ -1,0 +1,68 @@
+.public-shortcuts {
+  position:fixed;
+  z-index:18;
+  right:calc(18px + env(safe-area-inset-right, 0px));
+  bottom:calc(22px + env(safe-area-inset-bottom, 0px));
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  pointer-events:none;
+}
+.public-shortcuts :is(.shortcut-zalo,.shortcut-top) {
+  box-sizing:border-box;
+  display:grid;
+  place-items:center;
+  pointer-events:auto;
+  padding:0;
+  margin:0;
+  width:46px;
+  height:46px;
+  min-height:0;
+  background:#f6d28a;
+  color:#441e14;
+  border:2px solid #fff7e7;
+  border-radius:50%;
+  box-shadow:0 3px 10px #3e1b1736;
+  cursor:pointer;
+  text-decoration:none;
+  touch-action:manipulation;
+}
+.public-shortcuts .shortcut-zalo {
+  width:56px;
+  height:56px;
+  background:#075ce5;
+  box-shadow:0 0 0 4px #075ce521,0 4px 12px #102c6c40;
+}
+.shortcut-zalo span {
+  position:relative;
+  background:white;
+  color:#0754d2;
+  font:800 16px/34px Arial,sans-serif;
+  letter-spacing:-.65px;
+  text-align:center;
+  width:44px;
+  border-radius:50%;
+}
+.shortcut-zalo span::after {
+  content:"";
+  position:absolute;
+  bottom:0;
+  left:4px;
+  border-right:9px solid transparent;
+  border-bottom:7px solid white;
+  transform:skew(-24deg);
+}
+.public-shortcuts :is(a,button):focus-visible {outline:3px solid #68261e;outline-offset:4px;}
+@media (hover:hover) {
+  .public-shortcuts :is(a,button):hover {filter:brightness(.94);}
+}
+body:has(.public-site :is(.display-options[open],.cc-backdrop,form:focus-within)) .public-shortcuts {display:none;}
+.public-site .public-footer {padding-bottom:calc(128px + env(safe-area-inset-bottom, 0px));}
+@media (max-width:800px) {
+  .public-shortcuts {right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));gap:9px;}
+  .public-shortcuts .shortcut-zalo {width:48px;height:48px;}
+  .shortcut-zalo span {width:39px;font-size:15px;line-height:31px;}
+  .public-shortcuts .shortcut-top {width:44px;height:44px;}
+}
+@media print {.public-shortcuts {display:none;} .public-site .public-footer {padding-bottom:0;}}
