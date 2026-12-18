@@ -187,8 +187,17 @@ html body .app-shell[data-page=tree] .tree-card .tree-canvas:has(.lineage-sheet)
   display:flex; align-items:stretch; width:max-content; min-width:100%; min-height:100%;
   isolation:isolate;
 }
-.lineage-sheet > .tree-inner {
-  flex:1 0 auto; min-width:0; padding:12px 12px 32px; z-index:0;
+/* Reserve the scaled layout size. Clip the unscaled overflow at zoom < 100%. */
+.lineage-sheet > .lineage-stage {
+  position:relative; flex:1 0 auto; min-width:0; overflow:hidden; overflow:clip;
+  z-index:0; overflow-anchor:none;
+}
+.lineage-stage > .tree-inner {
+  position:absolute; top:0; left:50%; margin:0; min-width:0!important;
+  width:max-content!important; padding:12px 12px 32px;
+  transform-origin:top center!important;
+  transform:translateX(-50%) scale(var(--lineage-scale))!important;
+  transition:none!important;
 }
 .lineage-rail {
   position:sticky; left:0; z-index:1; flex:0 0 76px;
