@@ -135,7 +135,7 @@ html[data-theme-decor=drum] {
   --drum-art:url('./assets/trong-dong.svg');
 }
 html[data-theme-decor=drum] :is(.public-site,.app-shell .main-area) {
-  background:linear-gradient(#faf6eee8,#faf6eee8),var(--drum-art) center top / min(1080px,115vw) auto repeat-y #faf6ee!important;
+  background:linear-gradient(#faf6eee4,#faf6eee4),var(--drum-art) center top / min(1080px,115vw) auto repeat-y #faf6ee!important;
 }
 html[data-theme-decor=drum] :is(.app-shell .sidebar,.public-site .public-nav) {
   background:linear-gradient(#381d1bea,#301519e8),var(--drum-art) right center / 520px auto no-repeat #381d1b!important;
@@ -144,11 +144,20 @@ html[data-theme-decor=drum] .public-site .public-hero-home {
   background:linear-gradient(115deg,#fffaf0,#f3e2bf)!important;
 }
 html[data-theme-decor=drum] .public-site .public-hero-home::before {
-  display:block;opacity:.24;background:var(--drum-art) center / contain no-repeat;
+  display:block;opacity:.12;background:var(--drum-art) center / contain no-repeat;
 }
 @media (max-width:800px) {
-  html[data-theme-decor=drum] .public-site .public-hero-home::before {width:100%;opacity:.1;}
+  html[data-theme-decor=drum] .public-site .public-hero-home::before {width:100%;opacity:.14;background-position:right center;}
 }
 html[data-contrast=true][data-theme-decor=drum] :is(.public-site,.app-shell .main-area,.app-shell .sidebar,.public-site .public-nav,.public-hero-home) {background-image:none!important;}
 html[data-contrast=true] .public-site .public-hero-home::before {display:none!important;}
 html .public-site .public-nav .display-options-panel .reading-slider output {color:#381d1b!important;text-shadow:none!important;}
+@media screen and (min-width:961px) {
+  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-emblem {
+    background:var(--drum-art) center / cover no-repeat;
+    width:100%;max-width:256px;border:none;
+    box-shadow:0 2px 2px #50280855,0 10px 22px #62391633;
+  }
+  html[data-theme-decor=drum]:not([data-contrast=true]) .public-site .public-hero-emblem img {visibility:hidden;}
+  html[data-theme-decor=drum] .public-site .public-hero-home::before {display:none;}
+}
