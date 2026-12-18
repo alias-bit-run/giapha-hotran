@@ -2,13 +2,13 @@ import React, { createContext, useCallback, useContext, useEffect, useId, useLay
 import './toolbar-controls.css';
 
 const KEY = 'giapha.display.v1';
-const defaults = { size: 18, senior: false, contrast: false, background: true };
+const defaults = { size: 18, senior: false, contrast: false, background: true, drum: false };
 const Context = createContext(null);
 const clampSize = value => Math.max(14, Math.min(32, Math.round(Number(value) || 18)));
 function normalize(value) {
   const p = value && typeof value === 'object' ? value : {};
-  const before=p.senior && p.before ? {size:clampSize(p.before.size),contrast:p.before.contrast===true,background:p.before.background!==false} : undefined;
-  return { before, size: clampSize(p.size), senior: p.senior === true, contrast: p.contrast === true, background: p.background !== false };
+  const before=p.senior && p.before ? {size:clampSize(p.before.size),contrast:p.before.contrast===true,background:p.before.background!==false,drum:p.before.drum===true} : undefined;
+  return { before, size: clampSize(p.size), senior: p.senior === true, contrast: p.contrast === true, background: p.background !== false, drum: p.drum === true };
 }
 function loadPreferences() {
   try { return normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); }
@@ -30,6 +30,7 @@ export function DisplayProvider({ children }) {
     root.dataset.senior = String(prefs.senior);
     root.dataset.contrast = String(prefs.contrast);
     root.dataset.decor = String(prefs.background);
+    root.dataset.themeDecor = !prefs.background ? 'none' : prefs.drum ? 'drum' : 'dragon';
   }, [prefs]);
 
   // Persist committed preferences, never on each pointer-move event.
@@ -97,6 +98,7 @@ function FontSizeControl({ size, onCommit }) {
 export function DisplaySettings({ compactOnMobile = false }) {
   const [p, set] = useContext(Context);
   const details = useRef(null);
+  const themeGroup = useId();
   const update = values => set(old => ({ ...old, ...values }));
   useEffect(() => {
     const outside = event => { if (details.current?.open && !details.current.contains(event.target)) details.current.open = false; };
@@ -115,9 +117,19 @@ export function DisplaySettings({ compactOnMobile = false }) {
       <div className="display-options-panel">
         <div className="mobile-reading-slider"><strong>Cỡ chữ</strong><FontSizeControl size={p.size} onCommit={size => update({ size })}/></div>
         <div className="size-presets">{[15,17,19,22,24].map(n=><button key={n} type="button" aria-pressed={p.size===n} onClick={()=>update({size:n})}>{n}</button>)}</div>
-        <label><input type="checkbox" checked={p.senior} onChange={event => update(event.target.checked ? { before:{size:p.size,contrast:p.contrast,background:p.background},senior:true,size:Math.max(24,p.size),contrast:true,background:false } : { ...(p.before||defaults),senior:false })} /> Giao diện dễ đọc</label>
+        <label><input type="checkbox" checked={p.senior} onChange={event => update(event.target.checked ? { before:{size:p.size,contrast:p.contrast,background:p.background,drum:p.drum},senior:true,size:Math.max(24,p.size),contrast:true,background:false } : { ...(p.before||defaults),senior:false })} /> Giao diện dễ đọc</label>
         <label><input type="checkbox" checked={p.contrast} onChange={event => update({ contrast: event.target.checked })} /> Tương phản cao</label>
-        <label><input type="checkbox" checked={p.background} onChange={event => update({ background: event.target.checked })} /> Nền Long – Phượng</label>
+        <fieldset className="decor-options">
+          <legend>Chủ đề nền</legend>
+          {[['dragon', 'Long – Phượng'], ['drum', 'Trống Đồng'], ['none', 'Không nền']].map(([id,label]) =>
+            <label key={id}>
+              <input type="radio" name={themeGroup} value={id}
+                checked={id === (!p.background ? 'none' : p.drum ? 'drum' : 'dragon')}
+                onChange={() => update({background:id !== 'none', drum:id === 'drum'})} />
+              {label}
+            </label>
+          )}
+        </fieldset>
         <button type="button" onClick={() => set({ ...defaults })}>Khôi phục mặc định</button>
       </div>
     </details>
