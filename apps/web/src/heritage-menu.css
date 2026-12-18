@@ -95,3 +95,60 @@ html[data-contrast=true] :is(.public-nav,.sidebar) :is(button.selected,.nav-item
   .public-site .public-nav nav.hm-public .hm-extra .hm-caption {text-align:left;}
   .public-site .public-nav nav.hm-public .hm-extra button.hm-item {justify-content:flex-start;text-align:left!important;}
 }
+
+/* Flat navigation glyphs. The entire selected button carries the highlight. */
+@media screen and (forced-colors:none) {
+  html :is(.public-site .public-nav,.app-shell .sidebar) button:is(.hm-item,.nav-item) > .heritage-symbol.heritage-tile[data-icon] {
+    --glyph:22px;
+    width:var(--glyph)!important;height:var(--glyph)!important;min-width:var(--glyph)!important;
+    flex:0 0 var(--glyph)!important;background:none!important;border:0!important;
+    box-shadow:none!important;color:#f4ce85!important;
+  }
+  html :is(.public-site .public-nav,.app-shell .sidebar) button:is(.hm-item,.nav-item) > .heritage-symbol.heritage-tile[data-icon] svg {
+    width:100%!important;height:100%!important;stroke-width:2!important;
+  }
+  html :is(.public-site .public-nav,.app-shell .sidebar) :is(nav.hm-public,.hm-member-quick,.side-nav) button:is(.hm-item,.nav-item) {
+    min-height:48px;border-radius:10px!important;color:#fff5de!important;
+  }
+  html :is(.public-site .public-nav,.app-shell .sidebar) :is(nav.hm-public,.hm-member-quick,#family-navigation) button:is(.selected,.active,.hm-contains-current) {
+    background:#f4ce85!important;color:#381d1b!important;box-shadow:none!important;
+    border-color:transparent!important;font-weight:700;
+  }
+  html :is(.public-site .public-nav,.app-shell .sidebar) button:is(.hm-item,.nav-item):is(.selected,.active,.hm-contains-current) > :is(.heritage-symbol.heritage-tile[data-icon],.hm-caption,span) {
+    color:#381d1b!important;
+  }
+  html :is(.public-site .public-nav,.app-shell .sidebar) button:is(.hm-item,.nav-item):focus-visible {
+    outline:3px solid white!important;outline-offset:0!important;
+  }
+  @media (max-width:800px) {
+    html :is(.public-site .public-nav,.app-shell .sidebar) button:is(.hm-item,.nav-item) > .heritage-symbol.heritage-tile[data-icon] {--glyph:24px;}
+  }
+}
+
+.reading-controls .display-options-panel {max-height:75dvh;overflow-y:auto;overscroll-behavior:contain;}
+.display-options-panel .decor-options {min-width:0;padding:0;margin:0;border:0;border-top:1px solid #d7be91;}
+.display-options-panel .decor-options legend {padding:0 8px 0 0;font-weight:700;}
+.display-options-panel .decor-options label {min-height:44px;cursor:pointer;margin:0;}
+.display-options-panel .decor-options input {accent-color:#762e27;width:20px;height:20px;}
+html[data-theme-decor=none] .public-site .public-hero-home::before {display:none;}
+html[data-theme-decor=drum] {
+  --drum-art:url('./assets/trong-dong.svg');
+}
+html[data-theme-decor=drum] :is(.public-site,.app-shell .main-area) {
+  background:linear-gradient(#faf6eee8,#faf6eee8),var(--drum-art) center top / min(1080px,115vw) auto repeat-y #faf6ee!important;
+}
+html[data-theme-decor=drum] :is(.app-shell .sidebar,.public-site .public-nav) {
+  background:linear-gradient(#381d1bea,#301519e8),var(--drum-art) right center / 520px auto no-repeat #381d1b!important;
+}
+html[data-theme-decor=drum] .public-site .public-hero-home {
+  background:linear-gradient(115deg,#fffaf0,#f3e2bf)!important;
+}
+html[data-theme-decor=drum] .public-site .public-hero-home::before {
+  display:block;opacity:.24;background:var(--drum-art) center / contain no-repeat;
+}
+@media (max-width:800px) {
+  html[data-theme-decor=drum] .public-site .public-hero-home::before {width:100%;opacity:.1;}
+}
+html[data-contrast=true][data-theme-decor=drum] :is(.public-site,.app-shell .main-area,.app-shell .sidebar,.public-site .public-nav,.public-hero-home) {background-image:none!important;}
+html[data-contrast=true] .public-site .public-hero-home::before {display:none!important;}
+html .public-site .public-nav .display-options-panel .reading-slider output {color:#381d1b!important;text-shadow:none!important;}
