@@ -48,7 +48,31 @@ export function PublicNavigation({ sections, icons, section, onSelect }) {
   const extraSelected = extra.includes(section);
   useDisclosure(root, trigger, open, () => setOpen(false), panelId);
   useEffect(() => { setOpen(false); }, [section]);
-  const choose = item => { setOpen(false); onSelect(item); };
+  // Pin just the menu row. The brand and account controls can wrap as text grows.
+  React.useLayoutEffect(() => {
+    const nav = root.current;
+    const header = nav.closest('.public-nav');
+    if (!header) return;
+    const measure = () => {
+      const offset = Math.max(0, nav.offsetTop - 5);
+      header.style.setProperty('--menu-offset', offset + 'px');
+      document.documentElement.style.setProperty('--public-menu-height', (header.offsetHeight - offset) + 'px');
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    observer.observe(nav);
+    return () => {
+      observer.disconnect();
+      header.style.removeProperty('--menu-offset');
+      document.documentElement.style.removeProperty('--public-menu-height');
+    };
+  }, []);
+  const choose = item => {
+    setOpen(false);
+    onSelect(item);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
   const item = value => <button type="button" key={value} className={`hm-item ${section === value ? 'selected' : ''}`} aria-current={section === value ? 'page' : undefined} onClick={() => choose(value)}>
     <Icon className="public-menu-icon">{icons[value]}</Icon><span className="hm-caption">{value==='Về dòng họ' ? <><span className="hm-full-caption">Về dòng họ</span><span className="hm-short-caption">Dòng họ</span></> : value}</span>
   </button>;
