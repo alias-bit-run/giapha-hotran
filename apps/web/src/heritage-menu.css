@@ -177,8 +177,13 @@ html .public-site .public-nav .display-options-panel .reading-slider output {col
 html[data-contrast=true][data-theme-decor=drum] :is(.public-site,.app-shell .main-area,.app-shell .sidebar,.public-site .public-nav,.public-hero-home) {background-image:none!important;}
 html[data-contrast=true] .public-site .public-hero-home::before {display:none!important;}
 
-/* Keep account access and navigation visible while scrolling. */
+/* Scroll the account row away and shield the status bar on edge-to-edge screens. */
 @media screen {
+  .public-site {padding-top:env(safe-area-inset-top, 0px);}
+  .public-site::before {
+    content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top, 0px);
+    background:var(--ds-night, #301519);z-index:31;pointer-events:none;
+  }
   html body .public-site > header.public-nav {
     position:sticky!important;
     top:calc(env(safe-area-inset-top, 0px) - var(--menu-offset, 0px));
