@@ -177,7 +177,7 @@ html .public-site .public-nav .display-options-panel .reading-slider output {col
 html[data-contrast=true][data-theme-decor=drum] :is(.public-site,.app-shell .main-area,.app-shell .sidebar,.public-site .public-nav,.public-hero-home) {background-image:none!important;}
 html[data-contrast=true] .public-site .public-hero-home::before {display:none!important;}
 
-/* The navigation stays in flow while the title and account row scroll away. */
+/* Keep account access and navigation visible while scrolling. */
 @media screen {
   html body .public-site > header.public-nav {
     position:sticky!important;
