@@ -268,3 +268,38 @@ html body .app-shell[data-page=tree] .tree-card .tree-canvas:has(.lineage-sheet)
  .tm-view-tools .fnet-header {order:-2}
  .tm-view-tools .network-review {order:-1}
 }
+
+/* Keep the lineage controls together above the canvas. */
+@media screen and (min-width:801px){
+ .app-shell[data-page=tree] .page-heading{flex-wrap:wrap}
+ .app-shell[data-page=tree] .tree-stats{
+  display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:#573428;
+  font-size:max(14px,.84rem);font-variant-numeric:tabular-nums
+ }
+ .tree-stats b{white-space:nowrap}
+ .app-shell .tree-card .tree-topline{padding:7px 12px!important;gap:8px;justify-content:flex-end}
+ .app-shell .tree-card .tree-topline .tree-branch-actions{width:auto;gap:6px}
+ .app-shell .tree-card .tree-topline .tree-branch-actions button{flex:none}
+ .app-shell .tree-card .tree-topline :is(.tree-branch-actions button,.tree-expand,.export-box>summary){
+  padding:6px 10px!important;font-size:max(14px,.84rem)!important;min-height:44px;white-space:nowrap
+ }
+ .app-shell .tree-topline .export-box:not([open]){margin-left:0}
+ .app-shell .tree-card .tree-topline .fnet-zoom{flex:1 1 286px;margin-inline:auto;max-width:390px}
+ .app-shell .tree-card[data-mode=lineage] .tree-filters{padding:8px 12px;gap:6px 10px;align-items:center}
+ .app-shell .tree-card[data-mode=lineage] .tree-filters .search-field{flex:1 1 164px;min-width:150px;width:auto}
+ .app-shell .tree-card .tree-filters .tree-preferences{display:flex;flex-wrap:wrap;gap:4px 14px;width:auto;align-items:center}
+ .app-shell .tree-card .tree-filters .tree-preferences label{display:flex;align-items:center;gap:6px;min-height:42px;white-space:nowrap;cursor:pointer}
+ .app-shell .tree-card[data-mode=lineage] .tree-filters :is(.tree-select,.tree-select select,.tree-preferences label){font-size:max(14px,.84rem)!important}
+ .app-shell .tree-card[data-mode=lineage] .tree-select{gap:5px;white-space:nowrap}
+ .app-shell .tree-card[data-mode=lineage] .tree-select select{padding-inline:6px}
+}
+@media screen and (min-width:801px){
+ .app-shell[data-page=tree] .page-heading .tree-stats{flex:1 1 180px;justify-content:center}
+ .app-shell[data-page=tree] .page-heading .heading-actions:empty{display:none}
+ .app-shell .tree-card .tree-topline .tree-expand{margin-left:auto}
+ .app-shell .tree-card[data-mode=lineage] .tree-topline .tree-expand{margin-left:0}
+}
+@media screen and (min-width:801px) and (max-width:1150px){
+ .app-shell .tree-card .tree-topline .tree-branch-actions{margin-right:auto}
+ .app-shell .tree-card .tree-topline .fnet-zoom{order:1;flex-basis:100%;max-width:none}
+}
