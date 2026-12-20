@@ -176,3 +176,22 @@ html .public-site .public-nav .display-options-panel .reading-slider output {col
 }
 html[data-contrast=true][data-theme-decor=drum] :is(.public-site,.app-shell .main-area,.app-shell .sidebar,.public-site .public-nav,.public-hero-home) {background-image:none!important;}
 html[data-contrast=true] .public-site .public-hero-home::before {display:none!important;}
+
+/* The navigation stays in flow while the title and account row scroll away. */
+@media screen {
+  html body .public-site > header.public-nav {
+    position:sticky!important;
+    top:calc(env(safe-area-inset-top, 0px) - var(--menu-offset, 0px));
+    z-index:30;
+    box-shadow:0 3px 10px #361c1a1c;
+  }
+  html:has(.public-site > .public-nav) {
+    scroll-padding-top:calc(var(--public-menu-height, 0px) + env(safe-area-inset-top, 0px) + 8px);
+  }
+  .public-site .public-nav nav.hm-public.hm-expanded > .hm-extra {
+    max-height:45vh;
+    max-height:45dvh;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+}
