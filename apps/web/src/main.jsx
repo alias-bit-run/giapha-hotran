@@ -1192,6 +1192,7 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
   const [filtersOpen,toggleFilters]=useState(false);
   const wideButton=useRef(null);
   const sheet=useRef(null);
+  const [viewTools,setViewTools]=useState(null);
   const [mobile,setMobile]=useState(()=>window.matchMedia("(max-width:800px), (max-width:1024px) and (max-height:540px)").matches);
   const exportMenu=useRef(null);
   useEffect(()=>{
@@ -1397,7 +1398,7 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
       {mobile ? <div className="tm-controls">
         <div className="tm-bar">
           {!wide&&<select aria-label="Kiểu hiển thị" value={view} onChange={e=>setView(e.target.value)}>
-            {TREE_VIEWS.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+            {TREE_VIEWS.map(([id,label]) => <option key={id} value={id}>{id==="focus"?"Quanh 1 người":label}</option>)}
           </select>}
           {wide&&<strong>Phả đồ</strong>}
           {!wide&&<button className="tm-tools" aria-haspopup="dialog" onClick={()=>sheet.current.showModal()}>
@@ -1415,6 +1416,7 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
         <dialog ref={sheet} className="tm-sheet" aria-labelledby="tm-heading" onClick={e=>{if(e.target===sheet.current)sheet.current.close()}}>
           <div>
             <header><h2 id="tm-heading">Công cụ phả đồ</h2><button onClick={()=>sheet.current.close()}>Xong</button></header>
+            {(view==="network"||view==="focus")&&<div className="tm-view-tools" ref={setViewTools}/>}
             {canManage&&<button className="button primary" onClick={()=>{sheet.current.close();onAdd()}}>＋ Thêm thành viên</button>}
             {simpleView&&<section><h3>Bộ lọc</h3><div className="tm-fields">{fields}</div>
               {filtered&&<button onClick={()=>{setGenerationFilter("all");setMaxGeneration("all");setSearch("")}}>Xóa bộ lọc</button>}
@@ -1446,7 +1448,7 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
         {fields}</>}
       </div>
       </>}
-      {view === "network" ? <WholeFamilyNetwork homeId={homeId} onReview={onReview} people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect} viewportRef={networkViewportRef}/> : view === "lineage" ? <>
+      {view === "network" ? <WholeFamilyNetwork tools={mobile?viewTools:null} homeId={homeId} onReview={onReview} people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect} viewportRef={networkViewportRef}/> : view === "lineage" ? <>
         {!mobile&&<div className="tree-toolbar">{zoomTools}{branchTools}</div>}
         <div ref={canvasRef} className={`tree-canvas ${showConnectors ? "" : "no-connectors"}`} role="region" aria-label="Phả đồ tương tác" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onScroll={event=>{viewportRef.current={left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};}}>
           <div className="lineage-sheet">
@@ -1462,7 +1464,7 @@ function TreePage({ homeId,onReview,onAdd, people, zoom, setZoom, collapsed, set
             </div>
           </div>
         </div>
-      </> : view === "focus" ? <FocusedFamilyTree people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect}/> : view === "generation" ? <div className="generation-columns" aria-label="Thành viên theo thế hệ">
+      </> : view === "focus" ? <FocusedFamilyTree tools={mobile?viewTools:null} people={people} focusId={focusId} onFocusChange={setFocusId} onSelect={onSelect}/> : view === "generation" ? <div className="generation-columns" aria-label="Thành viên theo thế hệ">
         {!filteredPeople.length&&<p role="status">Không có thành viên phù hợp với bộ lọc.</p>}
         {generations.map((generation) => {
           const members = filteredPeople.filter((person) => person.generation === generation);

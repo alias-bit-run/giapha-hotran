@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import React,{useEffect,useMemo,useState} from 'react';
 import {focusedFamily,relationshipPath,FAMILY_RELATION_LABELS as LABELS} from './family-focus.mjs';
 import './focused-family-tree.css';
@@ -43,8 +44,10 @@ function PersonTile({person,relation,focus=false,onFocus,onProfile}){
     </div>
   </div>;
 }
-export function FocusedFamilyTree({people=[],focusId,onFocusChange,onSelect}){
+export function FocusedFamilyTree({tools,people=[],focusId,onFocusChange,onSelect}){
   const [links,setLinks]=useState(EMPTY),[loading,setLoading]=useState(true),[error,setError]=useState('');
+  const picker=React.useRef(null);
+  const inTools=content=>tools?createPortal(content,tools):content;
   const [target,setTarget]=useState('');
   const current=people.some(p=>p.id===focusId)?focusId:people[0]?.id||'';
   useEffect(()=>{
@@ -63,20 +66,28 @@ export function FocusedFamilyTree({people=[],focusId,onFocusChange,onSelect}){
   const focusOn=id=>{onFocusChange(id);setTarget('');};
   if(!people.length)return <section className="fft-panel" role="status">Chưa có hồ sơ trong phả đồ.</section>;
   return <section className="fft-panel" aria-label="Phả đồ quanh một người">
-    <div className="fft-intro">
+    {inTools(<div className="fft-intro">
       <span className="fft-kicker">PHẢ ĐỒ TƯƠNG TÁC</span>
       <h2>Quanh một người</h2>
       <p>Đặt một thành viên ở giữa để xem cha mẹ, người giám hộ, nhiều phối ngẫu và con với từng người. Một hồ sơ có thể xuất hiện trong nhiều nhóm nhưng luôn dẫn về cùng một người.</p>
-    </div>
+    </div>)}
     {loading&&<p className="fft-info" role="status">Đang đồng bộ các liên kết được xác minh…</p>}
     {error&&<p className="fft-warning" role="alert">{error} Đang hiển thị liên kết cũ chưa xác minh để bạn vẫn có thể tra cứu.</p>}
     {!loading&&!error&&!links.available&&<p className="fft-info" role="status">Chưa kích hoạt bảng quan hệ v2. Sơ đồ đang dùng liên kết gia phả cũ, được đánh dấu chưa xác minh.</p>}
     {links.truncated&&<p className="fft-warning" role="alert">Bản xem quan hệ bị giới hạn vì dữ liệu quá lớn. Không coi đây là toàn bộ phả hệ.</p>}
     <div className="fft-toolbar">
-      <PersonPicker people={people} value={current} onChange={focusOn} label="Thành viên trung tâm"/>
-      <div className="fft-legend">
+      {tools?<details ref={picker} className="tm-person">
+        <summary><strong>{people.find(p=>p.id===current)?.name}</strong><span>Đổi người</span></summary>
+        <PersonPicker people={people} value={current} onChange={id=>{
+          if(!id)return;
+          focusOn(id);
+          picker.current.open=false;
+          picker.current.querySelector('summary').focus();
+        }} label="Thành viên trung tâm"/>
+      </details>:<PersonPicker people={people} value={current} onChange={focusOn} label="Thành viên trung tâm"/>}
+      {inTools(<div className="fft-legend">
         <VerifiedStatus status="confirmed"/><VerifiedStatus status="proposed"/><VerifiedStatus status="legacy"/>
-      </div>
+      </div>)}
     </div>
     {focus.found&&<div className="fft-layout">
       <section className="fft-group fft-ancestors" aria-label="Cha mẹ và người giám hộ">
