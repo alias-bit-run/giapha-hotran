@@ -48,19 +48,13 @@ export function PublicNavigation({ sections, icons, section, onSelect }) {
   const extraSelected = extra.includes(section);
   useDisclosure(root, trigger, open, () => setOpen(false), panelId);
   useEffect(() => { setOpen(false); }, [section]);
-  // Keep the account buttons together with the navigation when the title scrolls away.
+  // Pin only the navigation row, even when the title or account buttons wrap.
   React.useLayoutEffect(() => {
     const nav = root.current;
     const header = nav.closest('.public-nav');
     if (!header) return;
-    const accounts = header.querySelector('.public-account-actions');
     const measure = () => {
-      const accountTop = accounts
-        ? accounts.getBoundingClientRect().top - header.getBoundingClientRect().top
-        : nav.offsetTop;
-      const offset = window.matchMedia('(max-width:800px)').matches
-        ? Math.max(0, Math.min(accountTop, nav.offsetTop) - 8)
-        : 0;
+      const offset = Math.max(0, nav.offsetTop - 5);
       header.style.setProperty('--menu-offset', offset + 'px');
       document.documentElement.style.setProperty('--public-menu-height', (header.offsetHeight - offset) + 'px');
     };
@@ -68,7 +62,6 @@ export function PublicNavigation({ sections, icons, section, onSelect }) {
     const observer = new ResizeObserver(measure);
     observer.observe(header);
     observer.observe(nav);
-    if (accounts) observer.observe(accounts);
     return () => {
       observer.disconnect();
       header.style.removeProperty('--menu-offset');
