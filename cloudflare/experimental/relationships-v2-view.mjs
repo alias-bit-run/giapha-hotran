@@ -13,10 +13,11 @@ export async function familyRelationsV2(db,{isAdmin=false,canReview=false}={}){
   if(!['genealogy_v2_partnerships','genealogy_v2_parent_sets'].every(name=>present.some(x=>x.name===name)))
     return {...EMPTY};
   const where=isAdmin?'':" WHERE verification='confirmed'";
+  const reviewColumns=isAdmin&&canReview?'id,revision,':'';
   const [pairs,groups,removed]=await Promise.all([
-    db.prepare('SELECT id,revision,person_a,person_b,verification,source FROM genealogy_v2_partnerships'+where+
+    db.prepare('SELECT '+reviewColumns+'person_a,person_b,verification,source FROM genealogy_v2_partnerships'+where+
       ' ORDER BY created_at DESC,id DESC LIMIT ?').bind(MAX_LINKS+1).all(),
-    db.prepare('SELECT id,revision,child_id,parent_a,parent_b,kind,verification,source FROM genealogy_v2_parent_sets'+where+
+    db.prepare('SELECT '+reviewColumns+'child_id,parent_a,parent_b,kind,verification,source FROM genealogy_v2_parent_sets'+where+
       ' ORDER BY created_at DESC,id DESC LIMIT ?').bind(MAX_LINKS+1).all(),
     db.prepare('SELECT person_id FROM safety_trash').all()
   ]);
