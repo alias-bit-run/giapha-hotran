@@ -48,13 +48,19 @@ export function PublicNavigation({ sections, icons, section, onSelect }) {
   const extraSelected = extra.includes(section);
   useDisclosure(root, trigger, open, () => setOpen(false), panelId);
   useEffect(() => { setOpen(false); }, [section]);
-  // Pin just the menu row. The brand and account controls can wrap as text grows.
+  // Keep the account buttons together with the navigation when the title scrolls away.
   React.useLayoutEffect(() => {
     const nav = root.current;
     const header = nav.closest('.public-nav');
     if (!header) return;
+    const accounts = header.querySelector('.public-account-actions');
     const measure = () => {
-      const offset = Math.max(0, nav.offsetTop - 5);
+      const accountTop = accounts
+        ? accounts.getBoundingClientRect().top - header.getBoundingClientRect().top
+        : nav.offsetTop;
+      const offset = window.matchMedia('(max-width:800px)').matches
+        ? Math.max(0, Math.min(accountTop, nav.offsetTop) - 8)
+        : 0;
       header.style.setProperty('--menu-offset', offset + 'px');
       document.documentElement.style.setProperty('--public-menu-height', (header.offsetHeight - offset) + 'px');
     };
@@ -62,12 +68,18 @@ export function PublicNavigation({ sections, icons, section, onSelect }) {
     const observer = new ResizeObserver(measure);
     observer.observe(header);
     observer.observe(nav);
+    if (accounts) observer.observe(accounts);
     return () => {
       observer.disconnect();
       header.style.removeProperty('--menu-offset');
       document.documentElement.style.removeProperty('--public-menu-height');
     };
   }, []);
+  React.useLayoutEffect(() => {
+    if (section === 'Đăng nhập' || section === 'Yêu cầu gia nhập') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [section]);
   const choose = item => {
     setOpen(false);
     onSelect(item);
