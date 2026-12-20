@@ -269,37 +269,107 @@ html body .app-shell[data-page=tree] .tree-card .tree-canvas:has(.lineage-sheet)
  .tm-view-tools .network-review {order:-1}
 }
 
-/* Keep the lineage controls together above the canvas. */
-@media screen and (min-width:801px){
- .app-shell[data-page=tree] .page-heading{flex-wrap:wrap}
- .app-shell[data-page=tree] .tree-stats{
-  display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:#573428;
-  font-size:max(14px,.84rem);font-variant-numeric:tabular-nums
+/* WP_12: compact tree workspace on desktop and tablet.
+   Keep the phone tools sheet and touch targets unchanged. */
+@media screen and (min-width:801px) and (min-height:541px), screen and (min-width:1025px) {
+ .app-shell[data-page=tree] .page-heading {
+  flex-wrap:wrap;gap:4px 10px!important;margin-bottom:6px!important;
  }
- .tree-stats b{white-space:nowrap}
- .app-shell .tree-card .tree-topline{padding:7px 12px!important;gap:8px;justify-content:flex-end}
- .app-shell .tree-card .tree-topline .tree-branch-actions{width:auto;gap:6px}
- .app-shell .tree-card .tree-topline .tree-branch-actions button{flex:none}
- .app-shell .tree-card .tree-topline :is(.tree-branch-actions button,.tree-expand,.export-box>summary){
-  padding:6px 10px!important;font-size:max(14px,.84rem)!important;min-height:44px;white-space:nowrap
+ .app-shell[data-page=tree] .page-heading h1 {
+  font-size:clamp(20px,1.15rem,32px)!important;line-height:1.2!important;margin:0!important;
  }
- .app-shell .tree-topline .export-box:not([open]){margin-left:0}
- .app-shell .tree-card .tree-topline .fnet-zoom{flex:1 1 286px;margin-inline:auto;max-width:390px}
- .app-shell .tree-card[data-mode=lineage] .tree-filters{padding:8px 12px;gap:6px 10px;align-items:center}
- .app-shell .tree-card[data-mode=lineage] .tree-filters .search-field{flex:1 1 164px;min-width:150px;width:auto}
- .app-shell .tree-card .tree-filters .tree-preferences{display:flex;flex-wrap:wrap;gap:4px 14px;width:auto;align-items:center}
- .app-shell .tree-card .tree-filters .tree-preferences label{display:flex;align-items:center;gap:6px;min-height:42px;white-space:nowrap;cursor:pointer}
- .app-shell .tree-card[data-mode=lineage] .tree-filters :is(.tree-select,.tree-select select,.tree-preferences label){font-size:max(14px,.84rem)!important}
- .app-shell .tree-card[data-mode=lineage] .tree-select{gap:5px;white-space:nowrap}
- .app-shell .tree-card[data-mode=lineage] .tree-select select{padding-inline:6px}
+ .app-shell[data-page=tree] .page-heading .heading-actions .button {
+  min-height:32px!important;height:auto!important;padding:5px 9px!important;
+  font-size:max(13px,.75rem)!important;line-height:1.3!important;white-space:nowrap;
+ }
+ .app-shell[data-page=tree] .tree-stats {
+  display:flex;flex:1 1 170px;flex-wrap:wrap;align-items:center;justify-content:center;
+  gap:2px 10px;color:#573428;font-size:max(12px,.7rem);line-height:1.35;
+  font-variant-numeric:tabular-nums;
+ }
+ .app-shell[data-page=tree] .tree-stats b {white-space:nowrap}
+ .app-shell[data-page=tree] .page-heading .heading-actions:empty {display:none}
+ .app-shell[data-page=tree] .tree-card .tree-topline {
+  padding:4px 8px!important;gap:4px 6px!important;justify-content:flex-end;
+  min-height:0!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-topline .tree-branch-actions {
+  width:auto!important;gap:4px;margin:0 auto 0 0;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-topline .tree-branch-actions button {flex:none}
+ .app-shell[data-page=tree] .tree-card .tree-topline :is(.tree-branch-actions button,.tree-expand,.tree-options,.export-box>summary) {
+  padding:4px 7px!important;min-height:32px!important;height:auto!important;
+  font-size:max(13px,.75rem)!important;line-height:1.3!important;white-space:nowrap;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-topline .tree-expand {margin-left:auto}
+ .app-shell[data-page=tree] .tree-card[data-mode=lineage] .tree-topline .tree-expand {margin-left:0}
+ .app-shell[data-page=tree] .tree-topline .export-box:not([open]) {margin-left:0}
+ .app-shell[data-page=tree] .tree-card .tree-topline .fnet-zoom {
+  display:flex;flex:1 1 200px;max-width:280px;min-width:min(200px,100%);
+  order:0;align-items:center;gap:3px!important;padding:2px 4px!important;margin:0 auto;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-topline .fnet-zoom button {
+  min-width:30px!important;min-height:30px!important;height:auto!important;
+  padding:3px 5px!important;font-size:18px!important;line-height:1.25!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-topline .fnet-zoom :is(output,.fnet-reset) {
+  font-size:max(12px,.7rem)!important;white-space:nowrap;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-topline .fnet-zoom input[type=range] {
+  flex:1 1 48px;width:0;min-width:48px;max-width:100%;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters {
+  padding:4px 8px!important;gap:4px 6px!important;align-items:center;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .tree-view-switch {
+  flex:0 0 100%;width:100%;min-width:0;
+  grid-template-columns:1fr 1.55fr 1.3fr 1.2fr 1fr!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .tree-view-switch button {
+  grid-column:auto!important;min-height:34px!important;height:auto!important;
+  padding:4px 4px!important;font-size:max(13px,.8rem)!important;
+  line-height:1.25!important;white-space:normal!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .search-field {
+  flex:1 1 160px;min-width:min(140px,100%)!important;width:auto!important;
+  max-width:220px!important;min-height:32px!important;height:auto!important;
+  gap:4px;padding:2px 6px!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .search-field input {
+  min-width:0!important;min-height:28px!important;height:auto!important;
+  padding:2px 0!important;font-size:max(13px,.75rem)!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .search-field .icon[data-icon="search"],
+ .app-shell[data-page=tree] .tree-card .tree-filters .search-field .icon[data-icon="search"] svg {
+  width:16px!important;height:16px!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .tree-select {
+  display:flex!important;flex:0 1 auto!important;align-items:center;gap:4px;
+  min-width:0;white-space:nowrap;width:auto!important;
+  font-size:max(13px,.75rem)!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .tree-select select {
+  width:auto!important;max-width:145px;min-width:0!important;
+  min-height:32px!important;height:auto!important;padding:3px 5px!important;
+  font-size:max(13px,.75rem)!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .tree-preferences {
+  display:flex;flex-wrap:wrap;gap:2px 8px;width:auto;align-items:center;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-filters .tree-preferences label {
+  display:flex;align-items:center;gap:4px;min-height:32px;white-space:nowrap;
+  cursor:pointer;font-size:max(13px,.75rem)!important;
+ }
 }
-@media screen and (min-width:801px){
- .app-shell[data-page=tree] .page-heading .tree-stats{flex:1 1 180px;justify-content:center}
- .app-shell[data-page=tree] .page-heading .heading-actions:empty{display:none}
- .app-shell .tree-card .tree-topline .tree-expand{margin-left:auto}
- .app-shell .tree-card[data-mode=lineage] .tree-topline .tree-expand{margin-left:0}
-}
-@media screen and (min-width:801px) and (max-width:1150px){
- .app-shell .tree-card .tree-topline .tree-branch-actions{margin-right:auto}
- .app-shell .tree-card .tree-topline .fnet-zoom{order:1;flex-basis:100%;max-width:none}
+/* At tablet widths let the zoom group wrap naturally rather than force
+   a separate full-width row. On coarse-pointer tablets preserve a
+   slightly taller target than the desktop controls. */
+@media screen and (min-width:801px) and (min-height:541px) and (pointer:coarse),
+       screen and (min-width:1025px) and (pointer:coarse) {
+ .app-shell[data-page=tree] .page-heading .heading-actions .button,
+ .app-shell[data-page=tree] .tree-card .tree-topline :is(.tree-branch-actions button,.tree-expand,.tree-options,.export-box>summary,.fnet-zoom button),
+ .app-shell[data-page=tree] .tree-card .tree-filters :is(.tree-view-switch button,.tree-select select,.search-field) {
+  min-height:38px!important;
+ }
+ .app-shell[data-page=tree] .tree-card .tree-topline .fnet-zoom button {min-width:34px!important}
 }
