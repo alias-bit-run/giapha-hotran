@@ -47,3 +47,27 @@ body:has(.rm-review-dialog[open]){overflow:hidden}
 .rm-review-dialog .rm-review :is(textarea,select){font-size:max(16px,1rem);min-height:44px}
 .rm-review-dialog .sc-actions{display:flex;flex-wrap:wrap;gap:8px}
 .rm-review-dialog .sc-actions .button{width:auto;flex:1 1 auto;min-height:44px}
+
+.rm-bulk-bar,.rm-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rm-verify,.rm-pick button{
+ border:1px solid #b99860;border-radius:8px;background:#fff6df;color:#692820;
+ padding:6px 12px;min-height:40px;font:600 .9rem/1.25 var(--app-font-family);cursor:pointer
+}
+.rm-verify:hover,.rm-pick button:hover{background:#f7e2ba}
+.rm-pick button:disabled{opacity:.55;cursor:default}
+.rm-done{color:#245937;background:#eef7ef;padding:8px 12px;border-radius:8px;margin:6px 0}
+.rm-center .rm-batch{width:min(560px,calc(100vw - 24px));text-align:left}
+.rm-batch .rm-review{gap:10px;padding:16px}
+.rm-checklist{max-height:34vh;max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+.rm-choice{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:1px solid var(--rm-border)}
+.rm-choice:has(:checked){background:#f6ecd6}
+.rm-choice:has(input)>div{cursor:pointer;flex:1}
+.rm-choice small{color:#705845}
+.rm-center .rm-choice input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#762e26;cursor:pointer;padding:0}
+.rm-batch .rm-review label{font-size:.9rem}
+.rm-batch .sc-actions .button{width:auto}
+@media print{.rm-verify,.rm-done{display:none}}
+.rm-center .rm-batch .sc-actions button.primary{background:#7c2d28;border-color:#7c2d28;color:#fff}
+.rm-center .rm-batch .sc-actions button.subtle{background:#fffaf1;border-color:#bea98c;color:#543326}
+.rm-center .rm-batch .sc-actions button:disabled{opacity:.6}
+.rm-batch h3:focus{outline:none}

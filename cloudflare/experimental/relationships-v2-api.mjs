@@ -130,3 +130,44 @@ export async function proposeStagingRelationshipV2(db,actor,body,{authorizedDemo
   throw e;
  }
 }
+
+// A single D1 transaction checks every selected revision before committing.
+// Join against bound JSON to keep the statement count independent of batch size.
+export async function confirmRelationshipBatch(db,actor,body){
+ const {items,reviewSource}=body||{};
+ if(!validString(reviewSource,1500)||!Array.isArray(items)||!items.length||items.length>100)
+  throw Error('INVALID_REVIEW');
+ const seen=new Set();
+ for(const item of items){
+  const {type,id,revision}=item||{};
+  if(!tname(type)||typeof id!=='string'||id.length<8||id.length>160||
+     !Number.isSafeInteger(revision)||revision<1||seen.has(type+':'+id))throw Error('INVALID_REVIEW');
+  seen.add(type+':'+id);
+ }
+ const ops=[],now=new Date().toISOString();
+ for(const type of ['partnership','parent_set']){
+  const rows=items.filter(x=>x.type===type).map(({id,revision})=>({id,revision,log:crypto.randomUUID()}));
+  if(!rows.length)continue;
+  const table=tname(type),payload=JSON.stringify(rows),guard=crypto.randomUUID();
+  const fields=type==='partnership'?['person_a','person_b']:['child_id','parent_a','parent_b'];
+  const columns=['id',...fields,'kind','verification','source','began','ended','legacy_reference','revision','created_at','created_by'];
+  const before="json_object("+columns.map(c=>"'"+c+"',r."+c).join(',')+")";
+  const join=" FROM json_each(?) j JOIN "+table+" r ON r.id=json_extract(j.value,'$.id')"+
+   " AND r.revision=json_extract(j.value,'$.revision') AND r.verification='proposed'";
+  const active=" WHERE NOT EXISTS (SELECT 1 FROM safety_trash t WHERE t.person_id IN ("+
+   fields.map(c=>'r.'+c).join(',')+"))";
+  ops.push(
+   db.prepare('INSERT INTO safety_guards(id,ok) SELECT ?,COUNT(*)=?'+join+active).bind(guard,rows.length,payload),
+   db.prepare("INSERT INTO genealogy_v2_change_log(id,entity_kind,entity_id,action,actor_id,created_at,before_json,after_json) "+
+    "SELECT json_extract(j.value,'$.log'),?,r.id,'confirm',?,?,"+before+",json_set("+before+
+    ",'$.verification','confirmed','$.revision',r.revision+1,'$.source',?,'$.reviewSource',?,'$.reviewer',?)"+join)
+    .bind(type,actor.id,now,reviewSource,reviewSource,actor.id,payload),
+   db.prepare("UPDATE "+table+" SET verification='confirmed',revision=revision+1,source=? "+
+    "WHERE id IN (SELECT json_extract(value,'$.id') FROM json_each(?))").bind(reviewSource,payload),
+   db.prepare('DELETE FROM safety_guards WHERE id=?').bind(guard)
+  );
+ }
+ try{await db.batch(ops);}
+ catch(e){if(/CHECK constraint failed/i.test(e.message))throw Error('STALE_REVIEW');throw e;}
+ return {saved:true,count:items.length};
+}

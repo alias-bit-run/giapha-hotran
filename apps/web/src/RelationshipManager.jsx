@@ -126,13 +126,122 @@ function DemoUpgrade({onUpgraded}){
  </section>;
 }
 function RelationshipLabel({record:r,people}){
- const name=id=>idName(people,id);
+ const name=id=>{
+  const person=people.find(p=>p.id===id);
+  if(!person)return idName(people,id);
+  if(!people.some(p=>p.name===person.name&&p.id!==id))return person.name;
+  return person.name+' ('+[person.generation&&'Đời '+person.generation,person.branch,person.birth,id].filter(Boolean).join(' · ')+')';
+ };
  return <div><strong>{r.type==='partnership'?'Phối ngẫu':TYPES[r.kind]}</strong>
   <p>{r.type==='partnership'?name(r.personA)+' — '+name(r.personB):
    name(r.childId)+' ← '+name(r.parentA)+(r.parentB?' & '+name(r.parentB):' (cha/mẹ thứ hai chưa rõ)')}</p>
-  <small>{STATES[r.verification]} · Nguồn: {r.source||'Chưa ghi'} · v{r.revision}</small>
+  <small>{STATES[r.verification]} · Nguồn: {r.source||'Chưa ghi'}</small>
  </div>;
 }
+const reviewKey=r=>r.type+':'+r.id;
+const eligible=r=>r?.verification==='proposed'&&r.id&&Number.isSafeInteger(r.revision);
+const MAX_BATCH=100;
+
+function ConfirmDialog({records,people,direct,close,done}){
+ const ref=React.useRef(null);
+ const [query,setQuery]=useState(''),[source,setSource]=useState('');
+ const [selected,setSelected]=useState(()=>new Set(direct?[reviewKey(records[0])]:[]));
+ const [preview,setPreview]=useState(direct),[saving,setSaving]=useState(false),[error,setError]=useState(null);
+ const stale=error?.status===409;
+ const names=useMemo(()=>new Map(people.map(p=>[p.id,p.name])),[people]);
+ const chosen=records.filter(r=>selected.has(reviewKey(r)));
+ const term=query.trim().toLocaleLowerCase('vi');
+ const filtered=records.filter(r=>!term||[r.personA,r.personB,r.childId,r.parentA,r.parentB]
+  .some(id=>names.get(id)?.toLocaleLowerCase('vi').includes(term)));
+ const shown=preview?chosen:filtered.slice(0,MAX_BATCH);
+ const all=shown.length>0&&shown.every(r=>selected.has(reviewKey(r)));
+ const toggle=(rows,check)=>{
+  const next=new Set(selected);
+  for(const r of rows){
+   if(check)next.add(reviewKey(r));else next.delete(reviewKey(r));
+  }
+  if(next.size<=MAX_BATCH)setSelected(next);
+ };
+ React.useLayoutEffect(()=>{
+  const el=ref.current;el.showModal();return ()=>el.close();
+ },[]);
+ React.useLayoutEffect(()=>{ref.current.scrollTop=0;ref.current.querySelector('h3').focus();},[preview]);
+ const save=async()=>{
+  if(saving||!chosen.length||stale)return;
+  const reviewSource=source.trim();
+  if(reviewSource.length<3){setError(Error('Cần nhập căn cứ có ít nhất 3 ký tự.'));return;}
+  setSaving(true);setError(null);
+  try{
+   const items=chosen.map(({id,type,revision})=>({id,type,revision}));
+   const result=await post('/confirm-batch',{items,reviewSource});
+   if(!result.saved||result.count!==items.length)throw Error('Chưa rõ kết quả. Hãy tải lại danh sách để kiểm tra.');
+   done(chosen,reviewSource);
+  }catch(e){setError(e);setSaving(false);}
+ };
+ return <div className="rm-center"><dialog ref={ref} aria-labelledby="batch-title" className="rm-review-dialog rm-batch"
+   onCancel={e=>{e.preventDefault();if(!saving)close(stale);}}>
+  <div className="rm-review">
+   <h3 id="batch-title" tabIndex={-1}>{preview?'Xác minh '+chosen.length+' quan hệ':'Chọn quan hệ cần xác minh'}</h3>
+   {!preview&&<>
+    <input type="search" placeholder="Tìm theo tên thành viên" aria-label="Tìm theo tên thành viên" value={query} onChange={e=>setQuery(e.target.value)}/>
+    <div className="rm-pick">
+     <button type="button" disabled={!shown.length||(!all&&new Set([...selected,...shown.map(reviewKey)]).size>MAX_BATCH)}
+      onClick={()=>toggle(shown,!all)}>{all?'Bỏ chọn kết quả':'Chọn '+shown.length+' kết quả'}</button>
+     <button type="button" disabled={!chosen.length} onClick={()=>setSelected(new Set())}>Bỏ chọn tất cả</button>
+    </div>
+    <small>Đã chọn {chosen.length}/{MAX_BATCH} · Hiện {shown.length}/{filtered.length} kết quả. Lọc tên để tìm thêm.</small>
+   </>}
+   <div className="rm-checklist" key={preview?'preview':'choose'}>
+    {shown.map(r=>{
+     const key=reviewKey(r),checked=selected.has(key);
+     return <div className="rm-choice" key={key}>
+      {!preview&&<input type="checkbox" checked={checked} disabled={!checked&&chosen.length>=MAX_BATCH}
+       aria-labelledby={'label-'+key} onChange={e=>toggle([r],e.target.checked)}/>}
+      <div id={'label-'+key} onClick={()=>!preview&&toggle([r],!checked)}><RelationshipLabel record={r} people={people}/></div>
+     </div>;
+    })}
+    {!shown.length&&<p>Không có quan hệ phù hợp.</p>}
+   </div>
+   {preview&&<>
+    <label>Căn cứ xác minh (ít nhất 3 ký tự)
+     <textarea rows={2} maxLength={1500} disabled={saving||stale} value={source} onChange={e=>setSource(e.target.value)}
+      placeholder="Ví dụ: Gia phả gốc, trang 12"/>
+    </label>
+    <small>{chosen.length===1?'Hãy đối chiếu đúng người trước khi xác minh. Kết quả sẽ được ghi vào nhật ký.':'Căn cứ này áp dụng cho toàn bộ danh sách trên. Mỗi quan hệ được ghi nhật ký riêng.'}</small>
+   </>}
+   {error&&<div role="alert" className="sc-error">{error.message}</div>}
+   <div className="sc-actions">
+    {!stale&&<button type="button" className="button primary" disabled={saving||!chosen.length}
+     onClick={preview?save:()=>setPreview(true)}>{saving?'Đang lưu…':(preview?'Xác minh ':'Xem lại ')+chosen.length+' quan hệ'}</button>}
+    {preview&&!direct&&!stale&&<button type="button" disabled={saving} className="button subtle" onClick={()=>{setPreview(false);setError(null);}}>Chọn lại</button>}
+    <button type="button" disabled={saving} className="button subtle" onClick={()=>close(stale)}>{stale?'Tải lại danh sách':'Hủy'}</button>
+   </div>
+  </div>
+ </dialog></div>;
+}
+
+export function useConfirmation(people,snapshot,setSnapshot,reload){
+ const [batch,setBatch]=useState(null),[message,setMessage]=useState('');
+ const pending=useMemo(()=>[...(snapshot?.partnerships||[]),...(snapshot?.parentSets||[])].filter(eligible),[snapshot]);
+ const open=record=>{
+  setMessage('');
+  setBatch({records:record?[record]:pending,direct:!!record});
+ };
+ const done=(chosen,source)=>{
+  const keys=new Set(chosen.map(reviewKey));
+  const update=r=>keys.has(reviewKey(r))?{...r,verification:'confirmed',source,revision:r.revision+1}:r;
+  setSnapshot(prev=>({...prev,partnerships:prev.partnerships.map(update),parentSets:prev.parentSets.map(update)}));
+  setBatch(null);setMessage('Đã xác minh '+chosen.length+' quan hệ.');reload();
+ };
+ return {
+  count:pending.length,
+  button:record=>eligible(record)?<button type="button" className="rm-verify" onClick={()=>open(record)}>Xác minh</button>:null,
+  bulk:pending.length?<button type="button" className="rm-verify" onClick={()=>open(null)}>Xác minh hàng loạt</button>:null,
+  panel:<>{message&&<div role="status" className="rm-done">{message}</div>}
+   {batch&&<ConfirmDialog {...batch} people={people} done={done} close={refresh=>{setBatch(null);if(refresh)reload();}}/>}</>
+ };
+}
+
 function ReviewDialog({record,people,onCancel,onSaved}){
  const dialog=React.useRef(null);
  const [decision,setDecision]=useState('confirmed'),[source,setSource]=useState('');
@@ -209,6 +318,7 @@ export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false
    setForm(empty);setTick(n=>n+1);
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
+ const confirmation=useConfirmation(people,state,setState,()=>setTick(n=>n+1));
  const [lastSaved,setLastSaved]=useState(null);
  const reviewed=record=>{
   const field=record.type==='partnership'?'partnerships':'parentSets';
@@ -258,7 +368,9 @@ export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false
   <Graph people={people} onOpen={openPerson} tick={tick}/>
   <section className="rm-section"><h3>Danh sách và xét duyệt</h3>
    <p className="rm-muted">Các thay đổi được lưu vào nhật ký; chỉ xác minh hoặc đánh dấu tranh chấp cho đề xuất đang chờ. Không tự sửa quan hệ cũ.</p>
-   {all.length?all.map(r=><article key={r.id} className="rm-record">
+   {confirmation.count>0&&<div className="rm-bulk-bar">{confirmation.bulk}<small>{confirmation.count} đang chờ trên trang {state.page}</small></div>}
+   {confirmation.panel}
+   {all.length?all.map(r=><article key={reviewKey(r)} className="rm-record">
      <RelationshipLabel record={r} people={people}/>
      {r.verification==='proposed'&&<button type="button" className="button subtle" disabled={busy}
        onClick={()=>setReview(r)}>Xét duyệt</button>}

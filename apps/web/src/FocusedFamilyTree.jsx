@@ -1,3 +1,4 @@
+import {useConfirmation} from './RelationshipManager.jsx';
 import {createPortal} from 'react-dom';
 import React,{useEffect,useMemo,useState} from 'react';
 import {focusedFamily,relationshipPath,FAMILY_RELATION_LABELS as LABELS} from './family-focus.mjs';
@@ -46,6 +47,8 @@ function PersonTile({person,relation,focus=false,onFocus,onProfile}){
 }
 export function FocusedFamilyTree({tools,people=[],focusId,onFocusChange,onSelect}){
   const [links,setLinks]=useState(EMPTY),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [reload,setReload]=useState(0);
+ const confirmation=useConfirmation(people,links,setLinks,()=>setReload(n=>n+1));
   const picker=React.useRef(null);
   const inTools=content=>tools?createPortal(content,tools):content;
   const [target,setTarget]=useState('');
@@ -59,7 +62,7 @@ export function FocusedFamilyTree({tools,people=[],focusId,onFocusChange,onSelec
       .catch(e=>{if(e.name!=='AbortError'){setLinks(EMPTY);setError(e.message);}})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return ()=>controller.abort();
-  },[]);
+  },[reload]);
   const focus=useMemo(()=>focusedFamily(people,links,current),[people,links,current]);
   const path=useMemo(()=>target?relationshipPath(people,links,current,target):null,[people,links,current,target]);
   const select=person=>{onFocusChange(person.id);onSelect(person);};
@@ -89,12 +92,14 @@ export function FocusedFamilyTree({tools,people=[],focusId,onFocusChange,onSelec
         <VerifiedStatus status="confirmed"/><VerifiedStatus status="proposed"/><VerifiedStatus status="legacy"/>
       </div>)}
     </div>
+    {confirmation.panel}
     {focus.found&&<div className="fft-layout">
       <section className="fft-group fft-ancestors" aria-label="Cha mẹ và người giám hộ">
         <h3>Cha mẹ và người giám hộ</h3>
         {focus.parents.length?focus.parents.map((group,index)=>
           <div key={[group.childId,group.parentA,group.parentB,group.kind,index].join(':')} className="fft-family-group">
             <div className="fft-group-caption"><b>{LABELS[group.kind]}</b><VerifiedStatus status={group.status}/></div>
+            {confirmation.button(group.review)}
             {group.source&&<small className="fft-source">Nguồn: {group.source}</small>}
             <div className="fft-people-grid">{group.people.map(p=><PersonTile key={p.id} person={p} relation={group.status} onFocus={focusOn} onProfile={select}/>)}</div>
           </div>
@@ -110,6 +115,7 @@ export function FocusedFamilyTree({tools,people=[],focusId,onFocusChange,onSelec
           <h3>Phối ngẫu</h3>
           {focus.partners.length?focus.partners.map(p=><div className="fft-family-group" key={p.id}>
             <PersonTile person={p.person} relation={p.status} onFocus={focusOn} onProfile={select}/>
+            {confirmation.button(p.review)}
             {p.source&&<small className="fft-source">Nguồn: {p.source}</small>}
           </div>):<p className="fft-empty">Chưa có liên kết phối ngẫu.</p>}
         </section>
@@ -125,6 +131,7 @@ export function FocusedFamilyTree({tools,people=[],focusId,onFocusChange,onSelec
             </div>
             <div className="fft-people-grid">
               {group.children.map(child=><div key={child.id}><PersonTile person={child.person} relation={group.status} onFocus={focusOn} onProfile={select}/>
+                {confirmation.button(child.review)}
                 {child.source&&<small className="fft-source">Nguồn: {child.source}</small>}</div>)}
             </div>
           </div>

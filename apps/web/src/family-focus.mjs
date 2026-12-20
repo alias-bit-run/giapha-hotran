@@ -48,7 +48,7 @@ function buildRelationships(people,snapshot={}) {
     if(seenPartners.has(key))continue;
     seenPartners.add(key);
     const [personA,personB]=sortIds(a,b);
-    partners.push({personA,personB,status:row.verification,source:row.source||'',origin:'v2'});
+    partners.push({personA,personB,status:row.verification,source:row.source||'',origin:'v2',...(row.id&&row.verification==='proposed'?{review:row}:{})});
   }
   for(const row of Array.isArray(snapshot?.parentSets)?snapshot.parentSets:[]) {
     const childId=row.childId,a=row.parentA,b=row.parentB??null;
@@ -60,7 +60,7 @@ function buildRelationships(people,snapshot={}) {
     if(seenParents.has(key))continue;
     seenParents.add(key);
     parents.push({childId,parentA,parentB,kind:row.kind,status:row.verification,
-      source:row.source||'',origin:'v2'});
+      source:row.source||'',origin:'v2',...(row.id&&row.verification==='proposed'?{review:row}:{})});
   }
   // Legacy links are unverified. Keep them visible unless already represented
   // by a v2 link, even when that v2 link has been marked as disputed.
@@ -122,7 +122,7 @@ export function focusedFamily(people,snapshot={},focusId) {
       kind:row.kind,status:row.status,children:[]});
     const group=groups.get(key);
     if(!group.children.some(item=>item.id===row.childId)){
-      group.children.push({id:row.childId,person:byId.get(row.childId),source:row.source});
+      group.children.push({id:row.childId,person:byId.get(row.childId),source:row.source,review:row.review});
     }
   }
   const childrenGroups=[...groups.values()].sort(sortGroups);

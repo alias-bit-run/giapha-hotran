@@ -1,3 +1,4 @@
+import {useConfirmation} from './RelationshipManager.jsx';
 import {createPortal} from 'react-dom';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {layoutWholeFamilyNetwork,NETWORK_LAYOUT} from './family-network.mjs';
@@ -23,6 +24,8 @@ export function TreeZoom({zoom,resize,className=""}){
 
 export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSelect,viewportRef,homeId,onReview}){
  const [snapshot,setSnapshot]=useState(EMPTY),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [reload,setReload]=useState(0);
+ const confirmation=useConfirmation(people,snapshot,setSnapshot,()=>setReload(n=>n+1));
  const [showUnreviewed,setShowUnreviewed]=useState(false),[term,setTerm]=useState(''),[limits,setLimits]=useState(750);
  const [zoom,setZoom]=useState(()=>viewportRef?.current?.zoom??100);
  const [fit,setFit]=useState(false);
@@ -65,7 +68,7 @@ export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSele
    .then(setSnapshot).catch(e=>{if(e.name!=='AbortError'){setSnapshot(EMPTY);setError(e.message);}})
    .finally(()=>{if(!ctrl.signal.aborted)setLoading(false);});
   return()=>ctrl.abort();
- },[]);
+ },[reload]);
  const nodes=useMemo(()=>new Map(graph.nodes.map(n=>[n.id,n])),[graph]);
  const matches=useMemo(()=>{
   if(!term.trim())return [];
@@ -123,6 +126,7 @@ export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSele
   {!loading&&!error&&!snapshot.available&&<p role="status" className="fnet-info">Đang hiển thị liên kết cũ bằng nét đứt. Các liên kết này chưa được xác minh.</p>}
   {snapshot.truncated&&<p role="alert" className="fnet-warning">Chỉ một phần quan hệ đã được tải. Các số liệu và đường nối dưới đây có thể chưa đầy đủ.</p>}
   {graph.truncated&&<p role="alert" className="fnet-warning">Đang hiển thị {graph.counts.people} người đầu tiên, còn {graph.hiddenPeople} người chưa hiển thị để bảo vệ hiệu năng. Hãy chọn Danh sách để xem toàn bộ.</p>}
+  {confirmation.panel}
   {!loading&&!error&&snapshot.available&&!!(pending+disputed)&&<>
    {tools&&<button type="button" className="tm-review" aria-haspopup="dialog" onClick={()=>dialog?.showModal()}>
     <span>{pending>0&&pending+' chờ xác minh'}{pending>0&&disputed>0&&' · '}{disputed>0&&disputed+' tranh chấp'} · {showUnreviewed?'Đang hiện':'Đang ẩn'}</span>
@@ -130,6 +134,7 @@ export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSele
    </button>}
    {inTools(<div className="network-review" role="status">
    <span>{pending} quan hệ chờ xác minh · {disputed} tranh chấp. {showUnreviewed?'Nét đứt biểu thị liên kết chưa xác minh.':'Các quan hệ này đang ẩn.'}</span>
+   {confirmation.bulk}
    {onReview&&<button className="fnet-small-button" onClick={()=>{dialog?.close();onReview()}}>Rà soát quan hệ</button>}
   </div>)}
   </>}

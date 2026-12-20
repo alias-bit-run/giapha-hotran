@@ -1,7 +1,7 @@
 /* Safety overlay: existing authentication, contact, posts and event routes remain intact. */
 import previous from './contact-worker.mjs';
 import { mapPerson } from './maps.mjs';
-import { stagingV2Enabled, relationshipSchemaReady, listRelationshipV2, planStagingImport, proposeStagingRelationshipV2, reviewRelationshipV2, personRelationshipsV2 } from './experimental/relationships-v2-api.mjs';
+import { stagingV2Enabled, relationshipSchemaReady, listRelationshipV2, planStagingImport, proposeStagingRelationshipV2, reviewRelationshipV2, confirmRelationshipBatch, personRelationshipsV2 } from './experimental/relationships-v2-api.mjs';
 import { demoV2Enabled, demoV2Preview, upgradeDemoV2 } from './experimental/relationships-v2-demo.mjs';
 import { familyRelationsV2 } from './experimental/relationships-v2-view.mjs';
 // Bulk safety integration v1
@@ -145,7 +145,7 @@ export default {async fetch(req,env,ctx){
     if(m!=='POST')fail('Chỉ hỗ trợ POST.',405);
     return json(await reviewDuplicatePair(db,user,await body(req,2400)));
   }
-  if(familyLinks)return json(await familyRelationsV2(db,{isAdmin:user.role==='admin'}));
+  if(familyLinks)return json(await familyRelationsV2(db,{isAdmin:user.role==='admin',canReview:user.role==='admin'&&v2Allowed&&await relationshipSchemaReady(db)&&await monitoringReady(db)}));
   if(family){const original=await previous.fetch(req,env,ctx);if(!original.ok)return original;const data=await original.json(),rows=await rowsOf(db),meta=new Map(rows.map(r=>[r.id,r]));return json({...data,people:data.people.filter(p=>!meta.get(p.id)?.is_trashed).map(p=>({...p,recordVersion:meta.get(p.id)?.record_version||0})),archivedCount:rows.filter(r=>r.is_trashed).length});}
   if(province)return json((await db.prepare("SELECT address AS province,COUNT(*) memberCount FROM people p WHERE address<>'' AND NOT EXISTS(SELECT 1 FROM safety_trash t WHERE t.person_id=p.id) GROUP BY address ORDER BY memberCount DESC").all()).results);
   if(bulk)return json(await bulkPeople(db,user,p,await body(req,500000)),p.endsWith("/import")?201:200);
@@ -188,7 +188,7 @@ export default {async fetch(req,env,ctx){
    fail('Phương thức nâng cấp không được hỗ trợ.',405);
   }
   const v2Person=p.match(/^\/api\/admin\/safety\/relationships\/person\/([^/]+)$/);
-  if(p==='/api/admin/safety/relationships'||p==='/api/admin/safety/relationships/preview'||p==='/api/admin/safety/relationships/review'||v2Person){
+  if(p==='/api/admin/safety/relationships'||p==='/api/admin/safety/relationships/preview'||p==='/api/admin/safety/relationships/review'||p==='/api/admin/safety/relationships/confirm-batch'||v2Person){
    // This endpoint must never accept production traffic, even if an attacker
    // guesses the path or experimental D1 tables were accidentally created.
    if(!v2Allowed)fail('Chức năng quan hệ v2 chỉ mở trên staging hoặc dữ liệu chạy thử được cho phép.',404);
@@ -207,6 +207,14 @@ export default {async fetch(req,env,ctx){
     catch(e){if(e.message==='DUPLICATE_RELATIONSHIP')fail('Quan hệ này đã có trong dữ liệu.',409);
      if(e.message==='INVALID_PROPOSAL')fail('Đề xuất quan hệ chưa hợp lệ; cần kiểm tra hồ sơ, nguồn xác minh và liên kết.',400);
      throw e;}
+   }
+   if(p==='/api/admin/safety/relationships/confirm-batch'&&m==='POST'){
+    try{return json(await confirmRelationshipBatch(db,user,await body(req,60000)));}
+    catch(e){
+     if(e.message==='INVALID_REVIEW')fail('Chọn từ 1 đến 100 quan hệ và nhập căn cứ hợp lệ.',400);
+     if(e.message==='STALE_REVIEW')fail('Có quan hệ đã thay đổi hoặc hồ sơ đã lưu trữ. Chưa lưu quan hệ nào trong lượt này. Hãy tải lại danh sách.',409);
+     throw e;
+    }
    }
    if(p==='/api/admin/safety/relationships/review'&&m==='POST'){
     try{return json(await reviewRelationshipV2(db,user,await body(req,5000)));}
