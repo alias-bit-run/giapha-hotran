@@ -43,7 +43,7 @@ function GoogleOAuthPanel(){
   <button type="button" className="button subtle" onClick={()=>setReload(n=>n+1)}>Kiểm tra lại Google OAuth</button>
  </section>;
 }
-export function SafetyCenter({initial,onFamilyChanged,onOpenPerson,people=[]}){
+export function SafetyCenter({initial,onFamilyChanged,onOpenPerson,onManageAccounts,people=[]}){
  const [tab,setTab]=useState(initial?.tab||'backup'),[status,setStatus]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[tick,setTick]=useState(0);
  const refresh=()=>setTick(n=>n+1);
  useEffect(()=>{let alive=true;const controller=new AbortController();setLoading(true);setError('');(async()=>{for(let i=0;i<10;i++){const ready=await api('/init',{method:'POST',body:'{}',signal:controller.signal});if(ready.ready)break;if(i===9)throw Error('Chưa hoàn tất kiểm tra cấu trúc. Hãy nhấn Làm mới.');}const result=await api('/status',{signal:controller.signal});if(alive)setStatus(result);})().catch(e=>{if(alive&&e.name!=='AbortError')setError(e.message);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;controller.abort();};},[tick]);
@@ -57,7 +57,7 @@ export function SafetyCenter({initial,onFamilyChanged,onOpenPerson,people=[]}){
    {tab==='backup'&&<ArchivePanel status={status} onChanged={changed}/>}
    {tab==='quality'&&<QualityPanel people={people} onOpen={open}/>}
     {tab==='duplicates'&&<DuplicateReviewPanel onChanged={changed} people={people} onOpen={open}/>}
-    {tab==='branches'&&<BranchGrantPanel/>}
+    {tab==='branches'&&<BranchGrantPanel onManageAccounts={onManageAccounts}/>}
    {tab==='trash'&&<TrashPanel onChanged={changed}/>}
    {tab==='history'&&<HistoryPanel initialId={initial?.id} people={people} onChanged={changed} onOpen={open}/>}
     {tab==='google-auth'&&<GoogleOAuthPanel/>}
