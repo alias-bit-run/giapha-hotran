@@ -429,7 +429,7 @@ test('safety platform integration',async t=>{
    {...stageEnv,APP_ENV:'production'});
   assert.equal(disabled.status,404);
  });
- await t.test('explicit demo mode upgrades legacy test links after password and snapshot confirmation',async()=>{
+ await t.test('explicit demo mode upgrades legacy test links after password and snapshot confirmation',async t=>{
   const demoOrigin='https://giapha-hotran.hotran.workers.dev';
   const demoEnv={...env,APP_ENV:'demo',RELATIONSHIP_V2_DEMO_MODE:'enabled',RELATIONSHIP_V2_DEMO_ORIGIN:demoOrigin};
   const demoRequest=async(path,method='GET',data,options={})=>{
@@ -463,6 +463,45 @@ test('safety platform integration',async t=>{
   const forbidden=await worker.fetch(new Request(demoOrigin+'/api/admin/safety/relationships',{headers:{Cookie:cookie}}),
    {...demoEnv,APP_ENV:'production'});
   assert.equal(forbidden.status,404);
+  await t.test('batch confirmation is admin-only, atomic across types and audited per relationship',async()=>{
+   const endpoint='/api/admin/safety/relationships/confirm-batch';
+   const graph=await okay(await demoRequest('/api/family/relationships'));
+   const pair=graph.partnerships.find(r=>r.id),parent=graph.parentSets.find(r=>r.id);
+   assert.equal(pair.type,'partnership');assert.equal(parent.type,'parent_set');
+   const items=[pair,parent].map(({id,type,revision})=>({id,type,revision}));
+   const submit=(items,options)=>demoRequest(endpoint,'POST',{items,reviewSource:'Test records'},options);
+   assert.equal((await submit(items,{cookie:member})).status,403);
+   assert.equal((await submit(items,{origin:'https://foreign.example.test'})).status,403);
+   assert.equal((await submit([items[0],items[0]])).status,400);
+   assert.equal((await submit(Array(101).fill(items[0]))).status,400);
+   const logs=count('genealogy_v2_change_log');
+   assert.equal((await submit([items[0],{...items[1],revision:999}])).status,409);
+   assert.equal(count('genealogy_v2_change_log'),logs);
+   assert.equal((await okay(await submit(items))).count,2);
+   assert.equal(count('genealogy_v2_change_log'),logs+2);
+   assert.equal((await submit(items)).status,409);
+   for(const item of items){
+    const event=sqlite.prepare("SELECT * FROM genealogy_v2_change_log WHERE action='confirm' AND entity_id=?").get(item.id);
+    assert.equal(JSON.parse(event.before_json).verification,'proposed');
+    assert.equal(JSON.parse(event.after_json).reviewSource,'Test records');
+    assert.equal(JSON.parse(event.after_json).revision,item.revision+1);
+   }
+   const visible=await okay(await demoRequest('/api/family/relationships','GET',undefined,{cookie:member}));
+   assert.ok([...visible.partnerships,...visible.parentSets].every(r=>!r.id&&!r.revision&&!r.source));
+   assert.deepEqual(rows('people'),beforePeople);
+   const hundred=[];
+   for(let i=0;i<100;i++){
+    const id='bulk-test-'+i,child='test-child-'+i;
+    sqlite.prepare("INSERT INTO people(id,name,generation,parent_ids) VALUES(?,?,2,'[]')").run(child,child);
+    sqlite.prepare("INSERT INTO genealogy_v2_parent_sets(id,child_id,parent_a,kind,created_at,created_by) VALUES(?,?,?,'biological',?,?)")
+     .run(id,child,parent.parentA,new Date().toISOString(),adminId);
+    hundred.push({type:'parent_set',id,revision:1});
+   }
+   const previous=count('genealogy_v2_change_log');
+   assert.equal((await okay(await submit(hundred))).count,100);
+   assert.equal(count('genealogy_v2_change_log'),previous+100);
+   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM genealogy_v2_parent_sets WHERE id LIKE 'bulk-test-%' AND verification='confirmed' AND revision=2").get().n,100);
+  });
  });
  console.log('Largest observed D1 request:',maxQueries,'queries; production writes: none');sqlite.close();
 });
@@ -510,3 +549,4 @@ test('duplicate preview compares scoped editors and photos without returning per
   assert.equal((await preview()).photoConflict,null);
  }finally{local.close();}
 });
+
