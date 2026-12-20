@@ -7,13 +7,19 @@ async function request(path,options={}){
  return data;
 }
 const send=(path,body)=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-export function BranchGrantPanel(){
+export function BranchGrantPanel({onManageAccounts}){
  const [data,setData]=useState(null),[member,setMember]=useState(''),[branch,setBranch]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [reload,setReload]=useState(0);
- useEffect(()=>{const ac=new AbortController();setError('');
-  request('/api/admin/safety/branch-editors',{signal:ac.signal}).then(setData)
-   .catch(e=>{if(e.name!=='AbortError')setError(e.message);});
+ const [reload,setReload]=useState(0),[loading,setLoading]=useState(true);
+ useEffect(()=>{const ac=new AbortController();setError('');setLoading(true);
+  request('/api/admin/safety/branch-editors',{signal:ac.signal}).then(next=>{
+   if(ac.signal.aborted)return;
+   if(!Array.isArray(next.members)||!Array.isArray(next.branches)||!Array.isArray(next.grants))throw Error('Máy chủ trả về danh sách không hợp lệ.');
+   setData(next);
+   setMember(current=>next.members.some(u=>u.id===current)?current:'');
+   setBranch(current=>next.branches.includes(current)?current:'');
+  }).catch(e=>{if(!ac.signal.aborted){setData(null);setError(e.message);}})
+   .finally(()=>{if(!ac.signal.aborted)setLoading(false);});
   return()=>ac.abort();
  },[reload]);
  async function change(userId,name,enabled){
@@ -30,21 +36,29 @@ export function BranchGrantPanel(){
   <p className="branch-warning">Đây là <b>phân quyền chỉnh sửa theo chi</b>, chưa phải phân quyền bảo mật xem dữ liệu theo chi. Thành viên vẫn có thể xem danh sách gia phả theo quyền hiện hành. Không sử dụng để lưu dữ liệu nhạy cảm cần giới hạn người xem.</p>
   {error&&<p role="alert" className="branch-error">{error}</p>}
   {notice&&<p role="status" className="branch-success">{notice}</p>}
-  {!data?<p>Đang đọc quyền theo chi họ…</p>:<>
+  <p>Chỉ tài khoản đăng nhập có vai trò <b>Thành viên</b> và trạng thái <b>Đang hoạt động</b> mới được ủy quyền. Hồ sơ trên phả đồ không tự tạo tài khoản đăng nhập; quản trị viên đã có quyền sửa mọi chi.</p>
+  <div className="branch-grant">
+   <span>{loading?'Đang cập nhật danh sách…':data?`${data.members.length} tài khoản đủ điều kiện · ${data.branches.length} chi họ`:'Chưa tải được danh sách tài khoản'}</span>
+   {onManageAccounts&&<button type="button" className="button subtle" onClick={onManageAccounts} disabled={busy}>Quản lý tài khoản</button>}
+   <button type="button" className="button subtle" onClick={()=>setReload(x=>x+1)} disabled={busy||loading}>Tải lại danh sách</button>
+  </div>
+  {!data?(loading?<p role="status">Đang đọc quyền theo chi họ…</p>:null):<>
+   {!data.members.length&&<p className="branch-warning" role="status"><b>Chưa có tài khoản đủ điều kiện.</b> Vào Quản lý tài khoản, tạo hoặc kiểm tra tài khoản của người phụ trách chi, chọn vai trò Thành viên và bảo đảm tài khoản đang hoạt động. Sau đó quay lại đây để cấp quyền.</p>}
+   {!data.branches.length&&<p className="branch-warning" role="status">Chưa có chi họ trong hồ sơ gia phả. Hãy cập nhật chi cho hồ sơ trước.</p>}
    <div className="branch-form">
-    <label>Thành viên
-     <select value={member} onChange={e=>setMember(e.target.value)}>
-      <option value="">Chọn thành viên</option>
+    <label>Tài khoản thành viên
+     <select aria-label="Tài khoản thành viên" value={member} disabled={loading||busy||!data.members.length} onChange={e=>setMember(e.target.value)}>
+      <option value="">{data.members.length?'Chọn thành viên':'Không có tài khoản đủ điều kiện'}</option>
       {data.members.map(u=><option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
      </select>
     </label>
     <label>Chi được ủy quyền
-     <select value={branch} onChange={e=>setBranch(e.target.value)}>
+     <select value={branch} disabled={loading||busy||!data.branches.length} onChange={e=>setBranch(e.target.value)}>
       <option value="">Chọn chi họ đang có</option>
       {data.branches.map(b=><option key={b} value={b}>{b}</option>)}
      </select>
     </label>
-    <button type="button" className="button primary" disabled={busy||!member||!branch}
+    <button type="button" className="button primary" disabled={loading||busy||!member||!branch}
      onClick={()=>change(member,branch,true)}>Cấp quyền theo chi</button>
    </div>
    <h4>Quyền đã cấp</h4>
@@ -52,7 +66,7 @@ export function BranchGrantPanel(){
    <div className="branch-grant-list">{data.grants.map(g=>
     <div className="branch-grant" key={g.userId+g.branch}>
      <span><b>{g.userName}</b><small>Chi: {g.branch}</small></span>
-     <button type="button" className="button subtle" disabled={busy}
+     <button type="button" className="button subtle" disabled={busy||loading}
       onClick={()=>change(g.userId,g.branch,false)}>Thu hồi quyền</button>
     </div>)}</div>
    {data.truncated&&<p className="branch-warning">Danh sách vượt giới hạn 1.000 quyền; cần dùng công cụ quản trị đầy đủ.</p>}
