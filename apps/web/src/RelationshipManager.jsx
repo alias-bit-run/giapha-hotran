@@ -10,7 +10,7 @@ async function request(path='',options={}){
  const res=await fetch(BASE+path,{credentials:'same-origin',cache:'no-store',...options,
   headers:{...(options.body?{'Content-Type':'application/json'}:{}),...options.headers}});
  const data=await res.json().catch(()=>({error:'Phản hồi máy chủ không hợp lệ.'}));
- if(!res.ok)throw Error(data.error||'Không thể thực hiện yêu cầu.');
+ if(!res.ok)throw Object.assign(Error(data.error||'Không thể thực hiện yêu cầu.'),{status:res.status});
  return data;
 }
 const post=(path,body)=>request(path,{method:'POST',body:JSON.stringify(body)});
@@ -125,6 +125,64 @@ function DemoUpgrade({onUpgraded}){
    </>}
  </section>;
 }
+function RelationshipLabel({record:r,people}){
+ const name=id=>idName(people,id);
+ return <div><strong>{r.type==='partnership'?'Phối ngẫu':TYPES[r.kind]}</strong>
+  <p>{r.type==='partnership'?name(r.personA)+' — '+name(r.personB):
+   name(r.childId)+' ← '+name(r.parentA)+(r.parentB?' & '+name(r.parentB):' (cha/mẹ thứ hai chưa rõ)')}</p>
+  <small>{STATES[r.verification]} · Nguồn: {r.source||'Chưa ghi'} · v{r.revision}</small>
+ </div>;
+}
+function ReviewDialog({record,people,onCancel,onSaved}){
+ const dialog=React.useRef(null);
+ const [decision,setDecision]=useState('confirmed'),[source,setSource]=useState('');
+ const [saving,setSaving]=useState(false),[failure,setFailure]=useState(null);
+ const stale=failure?.status===409||failure?.status===404;
+ React.useLayoutEffect(()=>{
+  const node=dialog.current;
+  node.showModal();
+  return ()=>node.close();
+ },[]);
+ const submit=async event=>{
+  event.preventDefault();
+  if(saving||stale)return;
+  const reviewSource=source.trim();
+  if(reviewSource.length<3){
+   setFailure(Error('Vui lòng nhập ít nhất 3 ký tự cho nguồn căn cứ.'));
+   return;
+  }
+  const {id,type,revision}=record;
+  setSaving(true);setFailure(null);
+  try{
+   const result=await post('/review',{id,type,revision,verification:decision,reviewSource});
+   if(!result.saved||result.id!==id||result.type!==type||result.verification!==decision)
+    throw Error('Chưa xác nhận được kết quả. Hãy tải lại danh sách để kiểm tra.');
+   onSaved({...record,revision:result.revision,verification:decision,
+    source:decision==='confirmed'?reviewSource:record.source});
+  }catch(e){setFailure(e);setSaving(false);}
+ };
+ return <dialog className="rm-review-dialog" ref={dialog} aria-labelledby="rm-review-title"
+   onCancel={e=>{e.preventDefault();if(!saving)onCancel(stale);}}>
+  <form className="rm-review" onSubmit={submit}>
+   <h3 id="rm-review-title" tabIndex={-1}>Xét duyệt quan hệ</h3>
+   <RelationshipLabel record={record} people={people}/>
+   <label>Quyết định<select disabled={saving||stale} value={decision} onChange={e=>setDecision(e.target.value)}>
+    <option value="confirmed">Đã kiểm tra và xác minh</option>
+    <option value="disputed">Có tranh chấp / chưa thống nhất</option>
+   </select></label>
+   <label>Nguồn căn cứ (tối thiểu 3 ký tự)
+    <textarea rows={3} required maxLength={1500} disabled={saving||stale} value={source}
+     placeholder="Ví dụ: Gia phả gốc, trang 12" onChange={e=>setSource(e.target.value)}/>
+   </label>
+   <small>Kiểm tra tư liệu trước khi ghi. Quyết định được lưu vào nhật ký và giữ nguyên hồ sơ cũ.</small>
+   {failure&&<div className="sc-error" role="alert">{failure.message}</div>}
+   <div className="sc-actions">
+    {!stale&&<button className="button primary" type="submit" disabled={saving}>{saving?'Đang lưu…':'Ghi quyết định'}</button>}
+    <button className="button subtle" type="button" disabled={saving} onClick={()=>onCancel(stale)}>{stale?'Tải lại danh sách':'Hủy'}</button>
+   </div>
+  </form>
+ </dialog>;
+}
 export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false,onUpgraded}){
  const [state,setState]=useState(null),[preview,setPreview]=useState(null),[page,setPage]=useState(1);
  const [form,setForm]=useState(empty),[busy,setBusy]=useState(false),[review,setReview]=useState(null);
@@ -151,14 +209,13 @@ export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false
    setForm(empty);setTick(n=>n+1);
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
- const approve=async event=>{
-  event.preventDefault();if(busy||!review)return;
-  setBusy(true);setError('');setNotice('');
-  try{
-   await post('/review',review);
-   setNotice(demoMode?'Đã ghi kết quả xét duyệt trên dữ liệu chạy thử.':'Đã ghi kết quả xét duyệt và nhật ký trên staging.');
-   setReview(null);setTick(n=>n+1);
-  }catch(e){setError(e.message);}finally{setBusy(false);}
+ const [lastSaved,setLastSaved]=useState(null);
+ const reviewed=record=>{
+  const field=record.type==='partnership'?'partnerships':'parentSets';
+  const count=record.type==='partnership'?'pendingPartnerships':'pendingParentSets';
+  setState(prev=>({...prev,[field]:prev[field].map(r=>r.id===record.id?record:r),
+   summary:{...prev.summary,[count]:Math.max(0,prev.summary[count]-1)}}));
+  setLastSaved(record);setNotice('');setReview(null);setTick(n=>n+1);
  };
  const all=useMemo(()=>[...(state?.partnerships||[]),...(state?.parentSets||[])], [state]);
  if(!ready&&demoMode)return <DemoUpgrade onUpgraded={onUpgraded}/>;
@@ -202,29 +259,19 @@ export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false
   <section className="rm-section"><h3>Danh sách và xét duyệt</h3>
    <p className="rm-muted">Các thay đổi được lưu vào nhật ký; chỉ xác minh hoặc đánh dấu tranh chấp cho đề xuất đang chờ. Không tự sửa quan hệ cũ.</p>
    {all.length?all.map(r=><article key={r.id} className="rm-record">
-     <div><strong>{r.type==='partnership'?'Phối ngẫu':TYPES[r.kind]}</strong>
-      <p>{r.type==='partnership'?idName(people,r.personA)+' — '+idName(people,r.personB):
-       idName(people,r.childId)+' ← '+idName(people,r.parentA)+(r.parentB?' & '+idName(people,r.parentB):' (cha/mẹ thứ hai chưa rõ)')}</p>
-      <small>{STATES[r.verification]} · Nguồn: {r.source||'Chưa ghi'} · v{r.revision}</small>
-     </div>
-     {r.verification==='proposed'&&<button type="button" className="button subtle"
-       onClick={()=>setReview({id:r.id,type:r.type,revision:r.revision,verification:'confirmed',reviewSource:''})}>Xét duyệt</button>}
+     <RelationshipLabel record={r} people={people}/>
+     {r.verification==='proposed'&&<button type="button" className="button subtle" disabled={busy}
+       onClick={()=>setReview(r)}>Xét duyệt</button>}
+     {lastSaved?.id===r.id&&lastSaved.type===r.type&&lastSaved.revision===r.revision&&
+      <span className="sc-success" role="status">Đã lưu · {STATES[r.verification]}</span>}
     </article>):<p>Chưa có quan hệ v2 được ghi trên staging.</p>}
    <div className="sc-pagination">
     <button type="button" className="button subtle" disabled={page===1} onClick={()=>setPage(n=>n-1)}>Trang trước</button>
     <span>Trang {page}</span>
     <button type="button" className="button subtle" disabled={!state.hasMorePartnerships&&!state.hasMoreParentSets} onClick={()=>setPage(n=>n+1)}>Trang sau</button>
    </div>
-   {review&&<form className="rm-review" onSubmit={approve}><h4>Xét duyệt quan hệ</h4>
-    <p>Cần kiểm tra tư liệu gốc trước khi xác nhận. Kết quả sẽ có nhật ký và không sửa hồ sơ cũ.</p>
-    <label>Quyết định<select value={review.verification} onChange={e=>setReview(v=>({...v,verification:e.target.value}))}>
-      <option value="confirmed">Đã kiểm tra và xác minh</option><option value="disputed">Có tranh chấp / chưa thống nhất</option>
-     </select></label>
-    <label>Nguồn căn cứ cho quyết định<textarea rows={3} maxLength={1500} required value={review.reviewSource}
-      onChange={e=>setReview(v=>({...v,reviewSource:e.target.value}))}/></label>
-    <div className="sc-actions"><button className="button primary" type="submit" disabled={busy}>Ghi quyết định</button>
-      <button className="button subtle" type="button" disabled={busy} onClick={()=>setReview(null)}>Hủy</button></div>
-   </form>}
+   {review&&<ReviewDialog record={review} people={people} onSaved={reviewed}
+     onCancel={reload=>{setReview(null);if(reload)setTick(n=>n+1);}}/>}
   </section>
   <section className="rm-section"><h3>Đối chiếu dữ liệu cũ (chỉ đọc)</h3>
    {preview?<p>Đang có {preview.summary.partnerships} cặp phối ngẫu và {preview.summary.parentSets} nhóm cha/mẹ hợp lệ có thể đưa sang trạng thái đề xuất. {preview.summary.reviewWarnings} cảnh báo cần đối chiếu. Không tự suy diễn cha mẹ ruột, nuôi hoặc giám hộ.</p>:<p>Chưa lấy được báo cáo dữ liệu cũ.</p>}
