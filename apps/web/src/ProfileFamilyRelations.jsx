@@ -39,7 +39,7 @@ export function ProfileFamilyRelations({person,people,onSelect,canManage,onEdit,
     <h2>Các mối quan hệ</h2></div></div>
   {pending&&<p className="fft-info" role="status">Đang đồng bộ quan hệ gia phả…</p>}
   {error&&<p className="fft-warning" role="alert">{error} Dưới đây là thông tin cũ chưa xác minh.</p>}
-  {!pending&&!links.available&&<p className="fft-info">Chưa có dữ liệu quan hệ v2; các liên kết đang được lấy từ gia phả cũ và chưa phân loại.</p>}
+  {!pending&&!links.available&&<p className="fft-info">Chưa có dữ liệu quan hệ mới. Các liên kết đang được lấy từ gia phả cũ và chưa phân loại.</p>}
   <div className="fft-profile-section">
    <h3>Phối ngẫu ({focus.partners.length})</h3>
    {focus.partners.length?focus.partners.map(p=><div key={p.id} className="fft-profile-relation">
@@ -74,6 +74,6 @@ export function ProfileFamilyRelations({person,people,onSelect,canManage,onEdit,
    {!siblings.length&&<p className="person-relation-empty">Chưa có thông tin.</p>}
   </div>
   {canManage&&<button className="button subtle" onClick={onEdit}>Chỉnh sửa quan hệ cũ trong hồ sơ</button>}
-  <p className="fft-footnote">Quan hệ chưa xác minh được gắn nhãn riêng. Phả đồ v2 và quan hệ cũ có thể cùng xuất hiện mà không nhân bản hồ sơ.</p>
+  <p className="fft-footnote">Quan hệ chưa xác minh được gắn nhãn riêng. Quan hệ mới và liên kết cũ có thể cùng xuất hiện mà không nhân bản hồ sơ.</p>
  </section>;
 }

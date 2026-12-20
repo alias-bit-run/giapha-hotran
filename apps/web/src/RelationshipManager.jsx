@@ -57,7 +57,7 @@ function Graph({people,onOpen,tick}){
  const children=parentSets.filter(x=>x.parentA===home||x.parentB===home);
  return <section className="rm-family">
   <h3>Sơ đồ quan hệ theo một người</h3>
-  <p className="rm-muted">Sơ đồ này phản ánh dữ liệu v2 trên staging, kể cả quan hệ đang chờ xác minh; chưa thay thế phả đồ chính thức.</p>
+  <p className="rm-muted">Sơ đồ đối chiếu gồm cả quan hệ đang chờ xác minh. Phả đồ chính thức vẫn được giữ nguyên.</p>
   <PersonSelect people={people} label="Thành viên trung tâm" value={home} onChange={setFocus}/>
   {graphError&&<p role="alert" className="sc-error">{graphError}</p>}
   {!links&&!graphError&&<p role="status" className="rm-muted">Đang tải các quan hệ của thành viên…</p>}
@@ -68,18 +68,18 @@ function Graph({people,onOpen,tick}){
      <small>{TYPES[x.kind]} · {STATES[x.verification]}</small>
      <PersonCard id={x.parentA} people={people} onOpen={onOpen}/>
      {x.parentB&&<PersonCard id={x.parentB} people={people} onOpen={onOpen}/>}
-    </div>):<p>Chưa có quan hệ v2 được khai báo.</p>}
+    </div>):<p>Chưa có quan hệ được khai báo.</p>}
    </div>
    <div className="rm-group rm-home"><h4>Thành viên đang xem</h4><PersonCard id={home} people={people} onOpen={onOpen}/></div>
    <div className="rm-group"><h4>Phối ngẫu</h4>
     {partners.length?partners.map(x=><div className="rm-set" key={x.id}><small>{STATES[x.verification]}</small>
      <PersonCard id={x.personA===home?x.personB:x.personA} people={people} onOpen={onOpen}/></div>)
-    :<p>Chưa có quan hệ v2 được khai báo.</p>}
+    :<p>Chưa có quan hệ được khai báo.</p>}
    </div>
    <div className="rm-group"><h4>Con và người được giám hộ</h4>
     {children.length?children.map(x=><div className="rm-set" key={x.id}><small>{TYPES[x.kind]} · {STATES[x.verification]}</small>
       <PersonCard id={x.childId} people={people} onOpen={onOpen}/></div>)
-    :<p>Chưa có quan hệ v2 được khai báo.</p>}
+    :<p>Chưa có quan hệ được khai báo.</p>}
    </div>
   </div>
  </section>;
@@ -109,7 +109,7 @@ function DemoUpgrade({onUpgraded}){
  };
  return <section className="rm-center" aria-label="Nâng cấp dữ liệu gia phả chạy thử">
   <div className="rm-intro"><span className="rm-stage">ĐÃ CHO PHÉP NÂNG CẤP DỮ LIỆU THỬ</span>
-   <h3>Khởi tạo quan hệ gia phả v2</h3>
+   <h3>Khởi tạo quan hệ gia phả</h3>
    <p>Dữ liệu hiện tại được xác nhận là dữ liệu chạy thử. Khi nâng cấp, hệ thống lưu điểm khôi phục nội dung cũ trước khi tạo các bảng quan hệ mới. Hồ sơ, tài khoản và phiên đăng nhập không bị xóa.</p>
    <p>Đây là bản sao dự phòng trong D1, <strong>chưa thay thế bản sao độc lập ngoài Cloudflare.</strong></p>
   </div>
@@ -205,7 +205,7 @@ export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false
    if(form.type==='parent_set'&&(form.childId===form.parentA||form.childId===form.parentB||form.parentA===form.parentB&&!!form.parentB))
     throw Error('Không thể khai báo chính mình hoặc hai cha/mẹ trùng nhau.');
    await post('',form);
-   setNotice(demoMode?'Đã ghi đề xuất trên dữ liệu chạy thử, chờ xác minh nguồn.':'Đã ghi đề xuất trên staging, chờ xác minh nguồn.');
+   setNotice(demoMode?'Đã ghi đề xuất trên dữ liệu chạy thử, chờ xác minh nguồn.':'Đã ghi đề xuất trên môi trường kiểm thử, chờ xác minh nguồn.');
    setForm(empty);setTick(n=>n+1);
   }catch(e){setError(e.message);}finally{setBusy(false);}
  };
@@ -219,11 +219,11 @@ export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false
  };
  const all=useMemo(()=>[...(state?.partnerships||[]),...(state?.parentSets||[])], [state]);
  if(!ready&&demoMode)return <DemoUpgrade onUpgraded={onUpgraded}/>;
- if(!ready)return <section className="rm-center"><h3>Quản lý quan hệ v2</h3>
-  <p role="status" className="sc-warning">Môi trường staging chưa có đầy đủ bảng quan hệ và bộ kiểm tra sao lưu. Chức năng ghi đang khóa, không có thao tác nào trên dữ liệu chính thức.</p></section>;
- return <section className="rm-center" aria-label="Quản lý quan hệ v2 trên staging">
-  <div className="rm-intro"><span className="rm-stage">{demoMode?"DỮ LIỆU CHẠY THỬ ĐƯỢC PHÉP CẬP NHẬT":"CHỈ DÀNH CHO STAGING"}</span>
-   <h3>Quan hệ gia phả thế hệ mới</h3><p className="rm-muted">Quản lý nhiều phối ngẫu, con chung/con riêng và cha mẹ ruột, nuôi, giám hộ. Chỉ lưu đề xuất vào bảng quan hệ v2; không xóa hồ sơ cũ hoặc cập nhật dữ liệu cha/mẹ chưa xác minh.</p></div>
+ if(!ready)return <section className="rm-center"><h3>Quản lý quan hệ</h3>
+  <p role="status" className="sc-warning">Môi trường kiểm thử chưa có đầy đủ bảng quan hệ và bộ kiểm tra sao lưu. Chức năng ghi đang khóa, không có thao tác nào trên dữ liệu chính thức.</p></section>;
+ return <section className="rm-center" aria-label="Quản lý quan hệ gia phả">
+  <div className="rm-intro"><span className="rm-stage">{demoMode?"DỮ LIỆU CHẠY THỬ ĐƯỢC PHÉP CẬP NHẬT":"MÔI TRƯỜNG KIỂM THỬ"}</span>
+   <h3>Quan hệ gia phả</h3><p className="rm-muted">Quản lý nhiều phối ngẫu, con chung/con riêng và cha mẹ ruột, nuôi, giám hộ. Đề xuất được lưu riêng. Hệ thống không xóa hồ sơ cũ hoặc cập nhật dữ liệu cha/mẹ chưa xác minh.</p></div>
   {error&&<p role="alert" className="sc-error">{error}</p>}{notice&&<p role="status" className="sc-success">{notice}</p>}
   {state&&<><dl className="rm-metrics">
    <div><dt>Cặp phối ngẫu</dt><dd>{state.summary.partnerships}</dd></div>
@@ -264,7 +264,7 @@ export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false
        onClick={()=>setReview(r)}>Xét duyệt</button>}
      {lastSaved?.id===r.id&&lastSaved.type===r.type&&lastSaved.revision===r.revision&&
       <span className="sc-success" role="status">Đã lưu · {STATES[r.verification]}</span>}
-    </article>):<p>Chưa có quan hệ v2 được ghi trên staging.</p>}
+    </article>):<p>Chưa có quan hệ nào trong danh sách.</p>}
    <div className="sc-pagination">
     <button type="button" className="button subtle" disabled={page===1} onClick={()=>setPage(n=>n-1)}>Trang trước</button>
     <span>Trang {page}</span>
@@ -275,7 +275,7 @@ export function RelationshipManager({people=[],ready,onOpenPerson,demoMode=false
   </section>
   <section className="rm-section"><h3>Đối chiếu dữ liệu cũ (chỉ đọc)</h3>
    {preview?<p>Đang có {preview.summary.partnerships} cặp phối ngẫu và {preview.summary.parentSets} nhóm cha/mẹ hợp lệ có thể đưa sang trạng thái đề xuất. {preview.summary.reviewWarnings} cảnh báo cần đối chiếu. Không tự suy diễn cha mẹ ruột, nuôi hoặc giám hộ.</p>:<p>Chưa lấy được báo cáo dữ liệu cũ.</p>}
-   <p className="rm-muted">Việc chuyển hàng loạt phải đi qua quy trình sao lưu và đối chiếu D1 staging riêng; sau khi được xác nhận, dữ liệu thử có thể được nhập vào v2 từ bản sao phục hồi.</p>
+   <p className="rm-muted">Cần sao lưu và đối chiếu dữ liệu trước khi nhập hàng loạt. Chỉ nhập dữ liệu thử từ bản sao phục hồi sau khi xác nhận.</p>
   </section>
   </>}
  </section>;

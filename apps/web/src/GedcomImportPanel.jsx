@@ -60,7 +60,7 @@ export function GedcomImportPanel({existingPeople=[],onImported}){
   </label>
   {busy&&<p role="status" className="gedimport-info">Đang kiểm tra dữ liệu GEDCOM…</p>}
   {error&&<p className="gedimport-danger" role="alert">{error}</p>}
-  {complete&&<p className="gedimport-success" role="status">Đã nhập {complete.imported} hồ sơ mới, {complete.relationships} liên kết. Không thay đổi hồ sơ cũ hoặc tài khoản. {complete.proposedV2?'Quan hệ mới đã chuyển vào hàng chờ xác minh v2.':'Quan hệ cha mẹ/phối ngẫu đơn giản được lưu vào liên kết cũ và cần đối chiếu.'}</p>}
+  {complete&&<p className="gedimport-success" role="status">Đã nhập {complete.imported} hồ sơ mới, {complete.relationships} liên kết. Không thay đổi hồ sơ cũ hoặc tài khoản. {complete.proposedV2?'Quan hệ mới đã chuyển vào hàng chờ xác minh.':'Quan hệ cha mẹ/phối ngẫu đơn giản được lưu vào liên kết cũ và cần đối chiếu.'}</p>}
   {plan&&review&&<div className="gedimport-preview">
    <h3>Xem trước kế hoạch nhập</h3>
    <div className="gedimport-stats">
@@ -70,7 +70,7 @@ export function GedcomImportPanel({existingPeople=[],onImported}){
     <span><strong>{plan.summary.parentSets}</strong> nhóm cha mẹ/con</span>
    </div>
    <p className={review.canImport?'gedimport-info':'gedimport-danger'} role="status">{review.rationale}</p>
-   {review.requiresV2&&<p className="gedimport-info">Tệp này có quan hệ phức tạp. Trạng thái mô hình v2: <strong>{review.v2Ready?'Có thể lưu dưới dạng đề xuất chờ xét duyệt':'Chưa sẵn sàng, không được phép nhập thiếu quan hệ'}</strong>.</p>}
+   {review.requiresV2&&<p className="gedimport-info">Tệp này có quan hệ phức tạp. Khả năng nhập quan hệ: <strong>{review.v2Ready?'Có thể lưu dưới dạng đề xuất chờ xét duyệt':'Chưa sẵn sàng, không được phép nhập thiếu quan hệ'}</strong>.</p>}
    {matches.length>0&&<section className="gedimport-matches">
     <h4><span aria-hidden="true">⚠</span> {matches.length} trường hợp có khả năng trùng</h4>
     <p>Hệ thống không tự coi hai hồ sơ cùng tên là cùng một người; các kết quả này phải đối chiếu thủ công. Không có thao tác tự gộp.</p>

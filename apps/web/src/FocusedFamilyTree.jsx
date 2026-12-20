@@ -54,7 +54,7 @@ export function FocusedFamilyTree({tools,people=[],focusId,onFocusChange,onSelec
     const controller=new AbortController();
     setLoading(true);setError('');
     fetch('/api/family/relationships',{credentials:'same-origin',cache:'no-store',signal:controller.signal})
-      .then(async res=>{if(!res.ok)throw Error(res.status===401?'Phiên đăng nhập đã hết hạn.':'Không thể tải quan hệ v2.');return res.json();})
+      .then(async res=>{if(!res.ok)throw Error(res.status===401?'Phiên đăng nhập đã hết hạn.':'Không thể tải quan hệ.');return res.json();})
       .then(data=>setLinks(data))
       .catch(e=>{if(e.name!=='AbortError'){setLinks(EMPTY);setError(e.message);}})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
@@ -73,7 +73,7 @@ export function FocusedFamilyTree({tools,people=[],focusId,onFocusChange,onSelec
     </div>)}
     {loading&&<p className="fft-info" role="status">Đang đồng bộ các liên kết được xác minh…</p>}
     {error&&<p className="fft-warning" role="alert">{error} Đang hiển thị liên kết cũ chưa xác minh để bạn vẫn có thể tra cứu.</p>}
-    {!loading&&!error&&!links.available&&<p className="fft-info" role="status">Chưa kích hoạt bảng quan hệ v2. Sơ đồ đang dùng liên kết gia phả cũ, được đánh dấu chưa xác minh.</p>}
+    {!loading&&!error&&!links.available&&<p className="fft-info" role="status">Chưa kích hoạt quản lý quan hệ. Sơ đồ đang dùng liên kết gia phả cũ, được đánh dấu chưa xác minh.</p>}
     {links.truncated&&<p className="fft-warning" role="alert">Bản xem quan hệ bị giới hạn vì dữ liệu quá lớn. Không coi đây là toàn bộ phả hệ.</p>}
     <div className="fft-toolbar">
       {tools?<details ref={picker} className="tm-person">

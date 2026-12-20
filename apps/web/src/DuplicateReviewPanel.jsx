@@ -82,7 +82,7 @@ function DuplicateActions({pair,review,onSaved,people,onChanged}){
     {currentInventory.records.map((row,i)=><div key={row.id}>
      <strong>{i===0?'Hồ sơ giữ lại':'Hồ sơ nguồn'}</strong>
      <p>Tham chiếu phối ngẫu: {row.spouseReferences}; tham chiếu cha/mẹ: {row.parentReferences}; mục lịch sử: {row.historyEntries}.</p>
-     <p>Phối ngẫu v2: {row.v2Partnerships??'Chưa có bảng'}; nhóm cha/mẹ v2: {row.v2ParentSets??'Chưa có bảng'}.</p>
+     <p>Phối ngẫu (liên kết mới): {row.v2Partnerships??'Chưa có bảng'}; nhóm cha/mẹ (liên kết mới): {row.v2ParentSets??'Chưa có bảng'}.</p>
      <p>Ảnh đại diện: {row.hasPhoto?'Có, cần bảo toàn':'Không có'}.</p>
     </div>)}
     {currentInventory.photoConflict&&<p className="dupes-warning">Dữ liệu hai ảnh đại diện khác nhau. Hãy lưu cả hai ảnh và đối chiếu trước khi chọn.</p>}
@@ -102,7 +102,7 @@ function DuplicateActions({pair,review,onSaved,people,onChanged}){
      {currentInventory.graph.issues.length?<ul>{currentInventory.graph.issues.map(code=>
       <li key={code}>{graphWarnings[code]||code}</li>)}</ul>:
       <p>Không phát hiện các xung đột đã kiểm tra; không đồng nghĩa được phép gộp.</p>}
-     <small>Kiểm tra thận trọng cả quan hệ v2 chưa xác minh. {currentInventory.graph.checked?'Đã kiểm tra đồ thị trong giới hạn.':'Chưa kiểm tra đầy đủ đồ thị.'}</small>
+     <small>Kiểm tra thận trọng cả quan hệ chưa xác minh. {currentInventory.graph.checked?'Đã kiểm tra đồ thị trong giới hạn.':'Chưa kiểm tra đầy đủ đồ thị.'}</small>
     </section>}
     {currentInventory.invalidParentRecords>0&&<p role="alert">Có {currentInventory.invalidParentRecords} hồ sơ có dữ liệu cha mẹ lỗi.</p>}
     <small>Ảnh chụp kiểm tra tại phiên bản dữ liệu {currentInventory.revision??'chưa rõ'}; hãy kiểm tra lại nếu dữ liệu thay đổi.</small>
