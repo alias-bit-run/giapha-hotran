@@ -34,9 +34,13 @@ export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSele
  useLayoutEffect(()=>{
   const el=canvas.current;
   if(!el)return;
-  const watch=new ResizeObserver(()=>setBounds({width:el.clientWidth,height:el.clientHeight}));
+  const root=document.documentElement;
+  const measure=()=>setBounds({width:el.clientWidth,height:el.clientHeight,rem:parseFloat(getComputedStyle(root).fontSize)});
+  const watch=new ResizeObserver(measure);
+  const reading=new MutationObserver(measure);
   watch.observe(el);
-  return ()=>watch.disconnect();
+  reading.observe(root,{attributes:true,attributeFilter:['style','data-senior']});
+  return ()=>{watch.disconnect();reading.disconnect()};
  },[people.length]);
  const graph=useMemo(()=>layoutWholeFamilyNetwork(people,snapshot,
   {includeUnreviewed:showUnreviewed,maxPeople:limits}),[people,snapshot,showUnreviewed,limits]);
@@ -113,13 +117,43 @@ export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSele
  const inTools=content=>tools?createPortal(content,tools):content;
  const goTo=id=>{dialog?.close();center(id)};
  if(!people.length)return <section className="fnet-panel" role="status">Chưa có hồ sơ gia phả.</section>;
+ // On phones the tools sheet already hosts the secondary actions.
+ const reviewNeeded=!loading&&!error&&snapshot.available&&!!(pending+disputed);
+ const controlsWidth=670+(reviewNeeded?530:0)+(nodes.has(homeId)?120:0)+(graph.truncated?190:0);
+ const compact=!tools&&bounds.width>0&&bounds.width<controlsWidth*Math.max(1,(bounds.rem||18)/18);
+ const reviewStatus=[pending&&pending+' chờ xác minh',disputed&&disputed+' tranh chấp',showUnreviewed?'Đang hiện':'Đang ẩn'].filter(Boolean).join(' · ');
+ const reviewMessage=`${pending} quan hệ chờ xác minh · ${disputed} tranh chấp. ${showUnreviewed?'Nét đứt biểu thị liên kết chưa xác minh.':'Các quan hệ này đang ẩn.'}`;
+ const reviewButtons=reviewNeeded&&<>
+   {confirmation.bulk}
+   {onReview&&<button className="fnet-small-button" onClick={()=>{dialog?.close();onReview()}}>Rà soát quan hệ</button>}
+ </>;
+ const options=<div className="fnet-options">
+     {snapshot.available&&!!(pending+disputed)&&
+      <label><input type="checkbox" checked={showUnreviewed} onChange={e=>setShowUnreviewed(e.target.checked)}/> Hiện quan hệ chưa xác minh</label>}
+     {graph.truncated&&limits<2000&&<button className="fnet-small-button" onClick={()=>setLimits(n=>Math.min(2000,n+250))}>Hiện thêm 250 người</button>}
+     {nodes.has(homeId)&&<button className="fnet-small-button" onClick={()=>goTo(homeId)}>Vị trí của tôi</button>}
+     <button className="fnet-small-button" onClick={()=>goTo(graph.nodes[0]?.id)}>Về thế hệ đầu</button>
+     <button type="button" className="fnet-small-button" aria-pressed={fit} onClick={()=>{dialog?.close();fit?resize(100):setFit(true)}}>{fit?'Về 100%':'Vừa màn hình'}</button>
+    </div>;
+ const guide=<details className="network-guide"><summary aria-label="Chú giải và cách sử dụng">{tools?'Chú giải và cách sử dụng':'Chú giải'}</summary>
+  <div className="fnet-legend" aria-label="Chú giải đường nối">
+    <span><i className="fnet-swatch fnet-swatch-parent"/> Cha/mẹ → con</span>
+    <span><i className="fnet-swatch fnet-swatch-partner"/> Phối ngẫu</span>
+    <span><i className="fnet-swatch fnet-swatch-legacy"/> Dữ liệu cũ, chưa xác minh</span>
+    <span><i className="fnet-swatch fnet-swatch-adoptive"/> Nuôi dưỡng/giám hộ</span>
+    {showUnreviewed&&<span><i className="fnet-swatch fnet-swatch-proposed"/> Chờ duyệt/tranh chấp</span>}
+  </div>
+  <p className="fnet-instruction">Kéo để di chuyển · Chụm hoặc mở hai ngón tay để thu phóng · Dùng ô tìm kiếm để đưa người vào giữa · Chọn hồ sơ trên thẻ để xem chi tiết.</p>
+  </details>;
  return <section className="fnet-panel" aria-label="Phả đồ toàn họ nhiều quan hệ">
   {inTools(<div className="fnet-header">
    <h2>Liên kết nhiều nhánh gia đình</h2>
+   {!tools&&reviewNeeded&&<span className="fnet-review-status" role="status" title={reviewMessage}>{compact?reviewStatus:`${pending} chờ xác minh · ${disputed} tranh chấp · ${showUnreviewed?'Đang hiện':'Đang ẩn'}`}</span>}
    <div className="fnet-totals" role="status">
     <strong>{graph.counts.people}</strong> người · <strong>{graph.counts.partners}</strong> phối ngẫu
     · <strong>{graph.counts.parentEdges}</strong> đường cha/mẹ
    </div>
+   {!tools&&guide}
   </div>)}
   {loading&&<p role="status" className="fnet-info">Đang tải các quan hệ đã xác minh…</p>}
   {error&&<p role="alert" className="fnet-warning">{error} Bản xem hiện dùng liên kết cũ và đánh dấu chưa xác minh.</p>}
@@ -127,16 +161,13 @@ export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSele
   {snapshot.truncated&&<p role="alert" className="fnet-warning">Chỉ một phần quan hệ đã được tải. Các số liệu và đường nối dưới đây có thể chưa đầy đủ.</p>}
   {graph.truncated&&<p role="alert" className="fnet-warning">Đang hiển thị {graph.counts.people} người đầu tiên, còn {graph.hiddenPeople} người chưa hiển thị để bảo vệ hiệu năng. Hãy chọn Danh sách để xem toàn bộ.</p>}
   {confirmation.panel}
-  {!loading&&!error&&snapshot.available&&!!(pending+disputed)&&<>
-   {tools&&<button type="button" className="tm-review" aria-haspopup="dialog" onClick={()=>dialog?.showModal()}>
-    <span>{pending>0&&pending+' chờ xác minh'}{pending>0&&disputed>0&&' · '}{disputed>0&&disputed+' tranh chấp'} · {showUnreviewed?'Đang hiện':'Đang ẩn'}</span>
-    <b aria-hidden="true">›</b>
-   </button>}
+  {tools&&reviewNeeded&&<>
+   <button type="button" className="tm-review" aria-haspopup="dialog" onClick={()=>dialog?.showModal()}>
+    <span>{reviewStatus}</span><b aria-hidden="true">›</b>
+   </button>
    {inTools(<div className="network-review" role="status">
-   <span>{pending} quan hệ chờ xác minh · {disputed} tranh chấp. {showUnreviewed?'Nét đứt biểu thị liên kết chưa xác minh.':'Các quan hệ này đang ẩn.'}</span>
-   {confirmation.bulk}
-   {onReview&&<button className="fnet-small-button" onClick={()=>{dialog?.close();onReview()}}>Rà soát quan hệ</button>}
-  </div>)}
+    <span>{reviewMessage}</span>{reviewButtons}
+   </div>)}
   </>}
   {!loading&&!error&&snapshot.available&&!graph.links.length&&!(pending+disputed)&&<p className="fnet-info">Chưa có đường nối trong phạm vi hiển thị. Hãy kiểm tra quan hệ trong từng hồ sơ.</p>}
   <div className="fnet-controls">
@@ -151,14 +182,7 @@ export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSele
      {term&&matches.length===0&&<small>Không có kết quả trong phần phả đồ đang hiển thị.</small>}
     </div>
     {tools&&createPortal(<TreeZoom zoom={zoom} resize={resize}/>,tools)}
-    {inTools(<div className="fnet-options">
-     {snapshot.available&&!!(pending+disputed)&&
-      <label><input type="checkbox" checked={showUnreviewed} onChange={e=>setShowUnreviewed(e.target.checked)}/> Hiện quan hệ chưa xác minh</label>}
-     {graph.truncated&&limits<2000&&<button className="fnet-small-button" onClick={()=>setLimits(n=>Math.min(2000,n+250))}>Hiện thêm 250 người</button>}
-     {nodes.has(homeId)&&<button className="fnet-small-button" onClick={()=>goTo(homeId)}>Vị trí của tôi</button>}
-     <button className="fnet-small-button" onClick={()=>goTo(graph.nodes[0]?.id)}>Về thế hệ đầu</button>
-     <button type="button" className="fnet-small-button" aria-pressed={fit} onClick={()=>{dialog?.close();fit?resize(100):setFit(true)}}>{fit?'Về 100%':'Vừa màn hình'}</button>
-    </div>)}
+    {tools?inTools(options):!compact&&options}
     <div className="network-scale">
      {tools?<div className="tm-scale" role="group" aria-label="Thu phóng nhanh">
        <button type="button" disabled={fit||zoom<=50} aria-label="Thu nhỏ phả đồ" onClick={()=>resize(zoom-10)}>−</button>
@@ -166,17 +190,17 @@ export function WholeFamilyNetwork({tools,people=[],focusId,onFocusChange,onSele
        <button type="button" disabled={!fit&&zoom>=200} aria-label="Phóng to phả đồ" onClick={()=>resize(fit?100:zoom+10)}>+</button>
      </div>:fit?<span role="status">Toàn cảnh · {+(scale*100).toFixed(1)}%</span>:<TreeZoom zoom={zoom} resize={resize}/>}
     </div>
+    {!tools&&(compact?<details className="fnet-more" onKeyDown={event=>{
+      if(event.key==='Escape'){
+       event.currentTarget.open=false;
+       event.currentTarget.querySelector('summary').focus();
+      }
+     }}>
+     <summary>{reviewNeeded?'Tác vụ':'Tùy chọn'}</summary>
+     <div>{options}{reviewButtons}</div>
+    </details>:reviewButtons)}
   </div>
-  {inTools(<details className="network-guide"><summary>Chú giải và cách sử dụng</summary>
-  <div className="fnet-legend" aria-label="Chú giải đường nối">
-    <span><i className="fnet-swatch fnet-swatch-parent"/> Cha/mẹ → con</span>
-    <span><i className="fnet-swatch fnet-swatch-partner"/> Phối ngẫu</span>
-    <span><i className="fnet-swatch fnet-swatch-legacy"/> Dữ liệu cũ, chưa xác minh</span>
-    <span><i className="fnet-swatch fnet-swatch-adoptive"/> Nuôi dưỡng/giám hộ</span>
-    {showUnreviewed&&<span><i className="fnet-swatch fnet-swatch-proposed"/> Chờ duyệt/tranh chấp</span>}
-  </div>
-  <p className="fnet-instruction">Kéo để di chuyển · Chụm hoặc mở hai ngón tay để thu phóng · Dùng ô tìm kiếm để đưa người vào giữa · Chọn hồ sơ trên thẻ để xem chi tiết.</p>
-  </details>)}
+  {tools&&inTools(guide)}
   <div className="fnet-scroll" data-fit={fit}
    onPointerDown={e=>{
     if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button'))return;

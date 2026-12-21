@@ -428,3 +428,80 @@ html[data-contrast=true] :is(.lookup-shortcuts button,.network-review,.relative-
  .app-shell[data-page=tree] .tree-card .tm-find label input::placeholder {font-weight:400}
  .app-shell[data-page=tree] .tree-card .tm-find label .icon {display:none}
 }
+
+/* Toàn họ: view switch and page actions, summary, then working controls. */
+@media screen and (min-width:801px) and (min-height:541px),screen and (min-width:1025px) {
+ .app-shell[data-page=tree] .tree-card[data-mode=network] {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;container-type:inline-size;
+ }
+ .app-shell[data-page=tree] .tree-card[data-mode=network]>.tree-filters {
+  grid-area:1/1;min-width:0;background:#faf5eb;padding:4px 0 4px 8px!important;
+  border-bottom:1px solid var(--line);
+ }
+ .app-shell[data-page=tree] .tree-card[data-mode=network]>.tree-topline {
+  grid-area:1/2;align-self:stretch;
+ }
+ .app-shell[data-page=tree] .tree-card[data-mode=network]>.tree-topline :is(.tree-expand,.export-box>summary) {
+  min-height:var(--tree-control)!important;
+ }
+ .app-shell .tree-card[data-mode=network] .tree-topline .export-box .tree-actions {
+  width:min(380px,100cqi - 24px)!important;
+ }
+ .tree-card[data-mode=network]>:not(.tree-topline,.tree-filters) {grid-column:1/-1;min-width:0}
+ .tree-card[data-mode=network] .fnet-header {
+  gap:4px 10px;padding:3px 8px;justify-content:space-between;
+ }
+ .tree-card[data-mode=network] .fnet-header h2 {font-size:max(15px,.86rem)!important}
+ .tree-card .fnet-review-status {
+  color:#71421a;background:#fff2d2;border-radius:6px;padding:4px 7px;
+  font-size:var(--tree-label);line-height:1.3;
+ }
+ .tree-card .fnet-header .network-guide summary {
+  padding:4px 6px;white-space:nowrap;
+ }
+ .tree-card .fnet-header .network-guide[open] {flex:1 0 100%}
+ .tree-card .fnet-controls:has(>.fnet-more) {display:grid;grid-template-columns:minmax(0,1fr) minmax(max(244px,calc(170px + 5rem)),32%) auto}
+ .tree-card .fnet-controls:has(>.fnet-more) .network-scale {max-width:none}
+ .tree-card .fnet-controls:has(>.fnet-more) .fnet-find {max-width:none;min-width:0}
+ .tree-card .fnet-more {display:contents}
+ .tree-card .fnet-controls:has(>.fnet-more) .fnet-zoom {min-width:0}
+ @container (max-width:24rem) {
+  .tree-card .fnet-controls:has(>.fnet-more) {display:flex}
+  .tree-card .fnet-controls:has(>.fnet-more) .fnet-find {flex-basis:100%}
+  .tree-card .fnet-more[open]>div {flex-basis:100%}
+ }
+ .tree-card .fnet-more>div {grid-column:1/-1}
+ .tree-card .fnet-more:not([open])>div {display:none}
+ @container (max-width:900px) {
+  .tree-card .fnet-header h2 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .tree-card[data-mode=network] .fnet-header {gap:4px}
+ }
+ @container (max-width:700px) {
+  .app-shell[data-page=tree] .tree-card[data-mode=network] .tree-filters .tree-view-switch {
+   display:flex!important;overflow-x:auto!important;scrollbar-width:thin;
+  }
+  .app-shell[data-page=tree] .tree-card[data-mode=network] .tree-filters .tree-view-switch button {
+   flex:none;white-space:nowrap!important;padding-inline:9px!important;
+  }
+  .tree-card .fnet-header .fnet-totals {flex:1;min-width:0;text-align:center}
+  .tree-card[data-mode=network] .fnet-review-status {max-width:38%}
+ }
+ .tree-card[data-mode=network] .fnet-controls {gap:5px;padding:4px 8px}
+ .tree-card[data-mode=network] .fnet-find {flex:1 1 158px;min-width:min(100%,145px);max-width:320px}
+ .tree-card[data-mode=network] .fnet-options {gap:5px}
+ .tree-card[data-mode=network] .fnet-options input[type=checkbox] {width:17px;height:17px;margin:0}
+ .tree-card[data-mode=network] .network-scale {
+  flex:1 1 220px;min-width:min(100%,max(244px,calc(170px + 5rem)));max-width:max(285px,calc(170px + 5rem));
+ }
+ .tree-card[data-mode=network] .fnet-controls :is(.fnet-small-button,.rm-verify),
+ .tree-card[data-mode=network] .fnet-more summary {
+  font-size:var(--tree-label)!important;line-height:1.25!important;min-height:var(--tree-control)!important;
+  padding:4px 6px!important;white-space:normal;border-radius:8px;align-content:center;
+ }
+ .tree-card .fnet-more summary {
+  cursor:pointer;border:1px solid #ad8f68;color:#65442e;background:#fff9ed;font-weight:650;
+ }
+ .tree-card .fnet-more[open]>div {
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 0 2px;
+ }
+}
