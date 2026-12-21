@@ -272,14 +272,14 @@ html[data-contrast=true] :is(.lookup-shortcuts button,.network-review,.relative-
 }
 
 /* Keep member portraits and chevrons inside each mobile roster row. */
-@media screen and (max-width:800px) {
+@media screen and (max-width:800px), screen and (max-width:1024px) and (max-height:540px) {
  html body .app-shell[data-page=members] .members-page .roster-cards {
   box-sizing:border-box;min-width:0;padding-inline:8px!important;
  }
  html body .app-shell[data-page=members] .members-page .roster-cards>button {
   box-sizing:border-box;width:100%;min-width:0;
-  grid-template-columns:36px minmax(0,1fr) 18px!important;
-  align-items:center;gap:10px!important;padding-inline:10px!important;
+  grid-template-columns:34px minmax(0,1fr) 18px!important;
+  align-items:center;gap:10px!important;padding-inline:14px 10px!important;
  }
  html body .app-shell[data-page=members] .roster-cards>button>.avatar {
   box-sizing:border-box;position:relative;inset:auto!important;
