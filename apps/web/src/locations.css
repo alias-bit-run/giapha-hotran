@@ -207,12 +207,19 @@
 }
 
 .lv-person:hover { background: #fbf7ee; }
-.lv-person > span { min-width: 0; flex: 1; }
+.lv-person > span:not(.avatar) { min-width: 0; flex: 1; }
 .lv-person strong,
-.lv-person small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-person small { display: block; white-space: normal; overflow-wrap: anywhere; }
 .lv-person strong { font-size: 0.78rem; }
 .lv-person small { margin-top: 3px; color: #8d8376; font-size: 0.78rem; }
-.lv-person .avatar { width: 32px; height: 32px; }
+.lv-person > .avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  object-fit: cover;
+}
 .lv-person > b { color: #b2aaa0; }
 
 .lv-empty,
