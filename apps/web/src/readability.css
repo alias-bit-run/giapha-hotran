@@ -195,7 +195,8 @@ html[data-contrast=true] :is(.lookup-shortcuts button,.network-review,.relative-
  .app-shell[data-page=tree] .tree-card .tm-bar .icon svg {width:16px!important;height:16px!important}
  .app-shell[data-page=tree] .tree-card .tm-find label {
   box-sizing:border-box;min-height:40px!important;height:40px!important;
-  padding:0 7px!important;
+  flex-basis:max(150px,8.25rem);
+  padding:0 7px!important;border-radius:9px;border-color:#d6c3aa;
  }
  .app-shell[data-page=tree] .tree-card .tm-find label input {
   min-height:0!important;height:36px!important;font-size:max(16px,.85rem)!important;
@@ -207,7 +208,15 @@ html[data-contrast=true] :is(.lookup-shortcuts button,.network-review,.relative-
  .app-shell[data-page=tree] .tree-card .tm-controls .fnet-zoom button {
   box-sizing:border-box;min-width:40px!important;min-height:40px!important;height:40px!important;
  }
+ /* Draw the frame inside the row so the full button height remains tappable. */
+ .app-shell[data-page=tree] .tree-card .tm-controls .tm-find .fnet-zoom {
+  flex-basis:max(240px,calc(120px + 5rem));
+  border:0;outline:1px solid #d6c3aa;outline-offset:-1px;
+ }
  .app-shell[data-page=tree] .tree-card .tm-controls .fnet-zoom input[type=range] {height:40px}
+ .app-shell[data-page=tree] .tree-card .tm-find .fnet-zoom input[type=range] {
+  min-height:0!important;
+ }
 }
 /* Keep larger controls and stacked filters when senior reading mode is selected. */
 @media screen and (max-width:800px) {
