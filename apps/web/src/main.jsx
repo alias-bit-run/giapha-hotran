@@ -2017,7 +2017,7 @@ function PersonProfilePage({ pinned,onPin,onHistory,person, people, returnTitle,
         <div>
           <button className="button subtle" onClick={onPin} aria-pressed={pinned} title="Chỉ dùng trong phiên này, không liên kết tài khoản">{pinned?"Bỏ vị trí của tôi":"Đặt làm vị trí của tôi"}</button>
           {canManage&&<button className="button subtle" onClick={onHistory}>Lịch sử hồ sơ</button>}
-          <button className="button subtle" onClick={shareProfile}>↗ Chia sẻ hồ sơ</button>
+          <button className="button subtle" onClick={shareProfile}>Chia sẻ hồ sơ</button>
           {canManage && <><button className="button danger" onClick={onDelete}>Đưa vào thùng rác</button><button className="button primary" onClick={onEdit}>Chỉnh sửa hồ sơ</button></>}
         </div>
       </div>
